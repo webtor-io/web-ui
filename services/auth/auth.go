@@ -335,6 +335,9 @@ type User struct {
 	// should still treat a zero value as "don't know" rather than "very old",
 	// since it only occurs when there is no user row at all.
 	CreatedAt time.Time
+	// OnboardingDoneAt mirrors models.User.OnboardingDoneAt, so that a page
+	// can skip the checklist without a query.
+	OnboardingDoneAt *time.Time
 	// NotificationEmail mirrors models.User.NotificationEmail -- the
 	// confirmed address a self-hosted operator verified, kept separate from
 	// Email (identity) for the reasons on that field's doc comment. Nil on
@@ -364,6 +367,7 @@ func makeUserFromContext(c *gin.Context) *User {
 		u.PatreonLinkedAt = su.PatreonLinkedAt
 		u.Tier = su.Tier
 		u.CreatedAt = su.CreatedAt
+		u.OnboardingDoneAt = su.OnboardingDoneAt
 		u.NotificationEmail = su.NotificationEmail
 	}
 	inc := c.Request.Context().Value(IsNewContext{})
@@ -922,9 +926,9 @@ func HasAuth(c *gin.Context) {
 	u := GetUserFromContext(c)
 	if !u.HasAuth() {
 		if IsNavigation(c.Request) {
-			target := "/login"
+			target := "/login?from=protected"
 			if p := c.Request.URL.Path; IsSafeReturnPath(p) {
-				target += "?return-url=" + url.QueryEscape(p)
+				target += "&return-url=" + url.QueryEscape(p)
 			}
 			c.Redirect(http.StatusFound, target)
 			c.Abort()

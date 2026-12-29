@@ -69,20 +69,6 @@ func runWarmUp(t *testing.T, frames []warmFrame, closeAfter bool, slowSec int, c
 	s := &ActionScript{api: directAPI(t), c: &web.Context{Lang: "en"}, i18n: warmI18n(),
 		warmup: WarmupSettings{TimeoutMin: 1, NoPeersTimeoutSec: 60, SlowPeersTimeoutSec: slowSec}}
 	j := job.New(context.Background(), t.Name(), "test", nil, &job.NilStorage{}, false, nil)
-	var (
-		mu       sync.Mutex
-		statuses []string
-	)
-	o := j.ObserveLog()
-	go func() {
-		for it := range o.C {
-			if it.Level == job.StatusUpdate {
-				mu.Lock()
-				statuses = append(statuses, it.Status)
-				mu.Unlock()
-			}
-		}
-	}()
 	ctx, cancel := context.WithTimeout(context.Background(), ctxTimeout)
 	defer cancel()
 	speed, _, err := s.warmUp(ctx, j, "warming up", su, 700<<20, 10<<20, 0, 2<<20, true, log.Fields{"phase": "test"})
@@ -95,9 +81,13 @@ func runWarmUp(t *testing.T, frames []warmFrame, closeAfter bool, slowSec int, c
 			line = e
 		}
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	return speed, err, slices.Clone(statuses), line
+	var statuses []string
+	for _, it := range j.Items() {
+		if it.Level == job.StatusUpdate {
+			statuses = append(statuses, it.Status)
+		}
+	}
+	return speed, err, statuses, line
 }
 
 // A range inside one 16 MiB piece: the chunks arrive, the verified counter

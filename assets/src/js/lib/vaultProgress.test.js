@@ -220,3 +220,12 @@ test('a tab hidden for a minute lets the rows\' streams go; back, they open agai
     setVisibility('visible');
     assert.equal(sources.length, n + 2, 'back: a stream for each live row again');
 });
+
+test('a free copy\'s date is in the page\'s language, with no live row too', async () => {
+    const el = document.createElement('div');
+    el.innerHTML = '<time datetime="2026-12-27T12:00:00Z" data-localize-date="date">2026-12-27</time>';
+    document.body.appendChild(el);
+    await init.call(el);
+    assert.match(el.textContent, /^27 декабря/);
+    el.remove();
+});

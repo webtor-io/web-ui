@@ -4,18 +4,19 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	"github.com/webtor-io/web-ui/jobs/scripts"
 	"github.com/webtor-io/web-ui/models"
-	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/thumbnail"
@@ -30,7 +31,6 @@ const (
 	warmupNoPeersTimeoutSecFlag     = "warmup-no-peers-timeout-sec"
 	warmupSlowPeersTimeoutSecFlag   = "warmup-slow-peers-timeout-sec"
 	warmupSeederProbeTimeoutSecFlag = "warmup-seeder-probe-timeout-sec"
-	graceRulesEnabledFlag           = "grace-rules-enabled"
 	graceDurationSecFlag            = "grace-duration-sec"
 	graceRateFlag                   = "grace-rate"
 )
@@ -60,11 +60,6 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Usage:  "warmup seeder fast-path probe budget (sec): time to wait for the first stats SSE event; if all head/tail pieces are already Complete on the pod, the full torrent warmup is skipped. 0 disables the probe.",
 			EnvVar: "WARMUP_SEEDER_PROBE_TIMEOUT_SEC",
 			Value:  3,
-		},
-		cli.BoolFlag{
-			Name:   graceRulesEnabledFlag,
-			Usage:  "enable grace rules",
-			EnvVar: "GRACE_RULES_ENABLED",
 		},
 		cli.IntFlag{
 			Name:   graceDurationSecFlag,
@@ -97,9 +92,11 @@ type Jobs struct {
 	// poster makes a resource's picture (thumbnail.Service.Generate): a
 	// link's load waits for it (waitPoster). nil without the thumbnail service.
 	poster func(context.Context, *api.Claims, string) (*models.Thumbnail, error)
-	// vaultRead is vault.Vault.GetResource, the action key's Vault read
-	// (vaultKey). nil without Vault.
-	vaultRead func(context.Context, string) (*vaultModels.Resource, error)
+	// vault is what the action key (vaultKey) and the no-seeders card's free
+	// copy (freeCopy) read of the Vault, nil without one; rewards is what the
+	// latter reads of the account's reward.
+	vault   vaultReads
+	rewards rewardReads
 	// secret is SESSION_SECRET: a link's redirect carries the own add signed
 	// with it (session.SignOwnAdd).
 	secret string
@@ -110,6 +107,15 @@ type Jobs struct {
 	uploads   map[string]*job.Job
 	// linkRuns are the link runs this pod holds a slot for (linkJobsPerPod).
 	linkRuns atomic.Int32
+}
+
+// BoostMbps is the speed the viewer of cl starts to watch a torrent at, 0
+// without a free window (scripts.GraceSettings).
+func (s *Jobs) BoostMbps(cl *api.Claims) int {
+	if s == nil {
+		return 0
+	}
+	return s.grace.BoostMbps(cl)
 }
 
 // T translates a message key using the language from web.Context.
@@ -134,7 +140,7 @@ func (s *Jobs) errorFormatter(c *web.Context) job.ErrorFormatter {
 	}
 }
 
-func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault) *Jobs {
+func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api *api.Api, enricher *enrich.Enricher, i18nSvc *i18n.Service, userSubtitles *us.Service, thumb *thumbnail.Service, uc *claims.Claims, prefs *streamprefs.Service, cacheIndex scripts.CacheIndexer, v *vault.Vault, rw *reward.Service) *Jobs {
 	s := &Jobs{
 		q: q,
 		// Jobs render their own cards (load/errors/*): views are registered
@@ -153,20 +159,23 @@ func New(c *cli.Context, q *job.Queues, tm *template.Manager[*web.Context], api 
 			NoPeersTimeoutSec:     c.Int(warmupNoPeersTimeoutSecFlag),
 			SlowPeersTimeoutSec:   c.Int(warmupSlowPeersTimeoutSecFlag),
 			SeederProbeTimeoutSec: c.Int(warmupSeederProbeTimeoutSecFlag),
+			VaultTryDays:          int(c.Duration(vault.VaultResourceTransferTimeoutPeriodFlag) / (24 * time.Hour)),
 		},
 		grace: scripts.GraceSettings{
-			Enabled:     c.Bool(graceRulesEnabledFlag),
+			Enabled:     c.Bool(common.GraceRulesEnabledFlag),
 			DurationSec: c.Int(graceDurationSecFlag),
 			Rate:        c.String(graceRateFlag),
 		},
+		rewards:   rw,
 		secret:    c.String(common.SessionSecretFlag),
 		uploadsOn: uploads.Enabled(c),
 	}
 	if thumb.Enabled() {
 		s.poster = thumb.Generate
 	}
+	// A nil *vault.Vault in the interface would not be nil.
 	if v != nil {
-		s.vaultRead = v.GetResource
+		s.vault = v
 	}
 	return s
 }

@@ -190,6 +190,17 @@ func GetInfoByIMDBID(ctx context.Context, db *pg.DB, imdbID string) (*Info, erro
 	return &info, nil
 }
 
+// MovieRuntime is a film's runtime in minutes by either id, 0 when unknown.
+// imdb_id is not unique and a series row may carry a film's, so only film
+// rows count.
+func MovieRuntime(ctx context.Context, db *pg.DB, tmdbID int, imdbID string) (float64, error) {
+	var runtime float64
+	_, err := db.QueryOneContext(ctx, pg.Scan(&runtime), `
+		SELECT coalesce(max((metadata->>'runtime')::float), 0) FROM tmdb.info
+		WHERE type = ? AND (tmdb_id = ? OR imdb_id = ?)`, TmdbTypeMovie, tmdbID, imdbID)
+	return runtime, err
+}
+
 // ListRecentPopular returns films released on or after minYear, sorted by
 // TMDB vote_average descending. Used by the AI recommendations service to
 // build the "recent releases" prompt block that compensates for Claude's

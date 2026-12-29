@@ -447,6 +447,11 @@ var (
 	MagnetLinksRequireSignIn = "magnet-links-require-sign-in"
 )
 
+// GraceRulesEnabledFlag answers "does a free viewer's stream start with a fast
+// window?" (GRACE_RULES_ENABLED, docs/grace_token.md). The stream jobs set the
+// window, and the try of a film (services/reward) is a window of the whole file.
+const GraceRulesEnabledFlag = "grace-rules-enabled"
+
 // LinksFlag answers "does the form pass an http(s) link to rest-api?" (LINKS).
 // rest-api decides whether it opens one (LINK_DOORS).
 const LinksFlag = "links"
@@ -511,7 +516,7 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 		},
 		cli.StringFlag{
 			Name:   DemoIMDBIDFlag,
-			Usage:  "the IMDb id of DEMO_MAGNET's film, for the imdb embed example; empty, that example is off",
+			Usage:  "the IMDb id of DEMO_MAGNET's film: its page keeps that film's description and poster, and the imdb embed example uses it; empty, the film is searched by the file's name and that example is off",
 			EnvVar: "DEMO_IMDB_ID",
 		},
 		cli.StringFlag{
@@ -663,6 +668,11 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 			Usage:  "disable embed",
 			EnvVar: "DISABLE_EMBED",
 		},
+		cli.BoolFlag{
+			Name:   GraceRulesEnabledFlag,
+			Usage:  "enable grace rules",
+			EnvVar: "GRACE_RULES_ENABLED",
+		},
 	)
 
 	return f
@@ -676,4 +686,18 @@ func EscapePath(path string) string {
 		parts[i] = url.PathEscape(part)
 	}
 	return strings.Join(parts, "/")
+}
+
+// Session store flags: the Redis behind the session cookie. Registered by
+// handlers/session; kept here so other packages can ask whether it is set.
+const (
+	SessionRedisHostFlag = "session-redis-host"
+	SessionRedisPortFlag = "session-redis-port"
+	SessionRedisPassFlag = "session-redis-pass"
+)
+
+// SessionRedisConfigured answers whether sessions live in Redis -- the one
+// condition that also picks the Redis store in handlers/session.
+func SessionRedisConfigured(c *cli.Context) bool {
+	return c.String(SessionRedisHostFlag) != "" && c.Int(SessionRedisPortFlag) != 0
 }

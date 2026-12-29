@@ -11,8 +11,12 @@ const catalogID = "Webtor.io"
 
 // manifestVersion goes up whenever what the manifest says changes: Stremio
 // keeps the manifest it installed, and a new version is what makes clients
-// and addon catalogues pick up the new text.
-const manifestVersion = "0.1.0"
+// and addon catalogues pick up the new text. manifestTryVersion is of the text
+// with the offer in it; the two go up together.
+const (
+	manifestVersion    = "0.1.0"
+	manifestTryVersion = "0.2.0"
+)
 
 // manifestDescription says what the addon is without promising speed: how
 // fast a stream starts depends on the swarm. It quotes no free-plan cap
@@ -29,6 +33,7 @@ type Manifest struct {
 	domain string
 	u      *auth.User
 	ht     bool
+	try    string // what may be watched without a plan, no full stop; "": nothing
 }
 
 func NewManifest(domain string, u *auth.User, hasToken bool) *Manifest {
@@ -40,11 +45,15 @@ func NewManifest(domain string, u *auth.User, hasToken bool) *Manifest {
 }
 
 func (s *Manifest) GetManifest(c context.Context) (*ManifestResponse, error) {
+	version, description := manifestVersion, manifestDescription
+	if s.try != "" {
+		version, description = manifestTryVersion, manifestDescription+" "+s.try+"."
+	}
 	m := &ManifestResponse{
 		Id:          "org.stremio.webtor.io",
-		Version:     manifestVersion,
+		Version:     version,
 		Name:        "Webtor.io",
-		Description: manifestDescription,
+		Description: description,
 		Types:       []string{"movie", "series"},
 		Catalogs: []CatalogItem{
 			{"movie", catalogID},

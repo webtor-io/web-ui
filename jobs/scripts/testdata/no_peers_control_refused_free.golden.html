@@ -1,0 +1,30 @@
+<div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
+    <div class="flex items-start gap-3 flex-wrap">
+        <div class="flex items-start gap-3 flex-1 min-w-[200px]">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <h3 class="font-semibold text-base text-base-content leading-snug">This private tracker isn&#39;t letting us through</h3>
+        </div>
+    </div>
+    <p class="text-sm text-w-sub mt-3 leading-relaxed">This torrent comes from a private tracker, and the tracker refused our request or didn&#39;t answer. Without it we can&#39;t reach any peers, so trying again won&#39;t help for now. If you&#39;re a member of that tracker, open the torrent in your own torrent client.</p>
+</div>
+
+<div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
+    <button type="button" class="close closeable-close">Got it</button>
+</div>
+<script>
+(function () {
+    if (!window.umami) return;
+    window.umami.track('no-peers-shown', {
+        tier: 'free',
+        reason: 'refused',
+        peers:  0 ,
+        seeders:  0 ,
+        leechers:  0 ,
+        bytes:  0 ,
+        elapsed_s:  60 
+    });
+})();
+</script>

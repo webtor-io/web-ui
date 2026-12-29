@@ -58,9 +58,12 @@ export async function fetchWatchlist() {
 }
 
 // addToWatchlist returns:
-//   { ok: true, added: bool, message } — server accepted; message is the
+//   { ok: true, added: bool, stepDone: bool, message }
+//                                      — server accepted; message is the
 //                                        server-localised toast string
-//                                        (empty when added=false on conflict)
+//                                        (empty when added=false on conflict),
+//                                        stepDone: an open step of the
+//                                        checklist is finished
 //   { ok: false, code, message, limit? } — server-localised error
 //
 // Error message ALWAYS comes from the server so the toast stays in the
@@ -76,7 +79,7 @@ export async function addToWatchlist(videoId, type, source) {
         let body = {};
         try { body = await res.json(); } catch (_) { /* ignore */ }
         if (res.ok) {
-            return { ok: true, added: !!body.added, message: body.message || '' };
+            return { ok: true, added: !!body.added, stepDone: !!body.step_done, message: body.message || '' };
         }
         return {
             ok: false,

@@ -49,13 +49,16 @@ func TestSlowDownloadWatchAsIsCarriesThePurge(t *testing.T) {
 func TestActionCarriesPurgeToTheModalNotToTheID(t *testing.T) {
 	pinClock(t)
 	start := func(purge bool) (*ErrorWrapperScript, string) {
-		r, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "13579bdf02468ace13579bdf02468ace13579bdf", "item-1", "stream-video", &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{}, GraceSettings{}, true, purge, "", "", nil, "")
+		r, id := Action(nil, nil, nil, nil, nil, nil, nil, nil, jobKeyContext(), "13579bdf02468ace13579bdf02468ace13579bdf", "item-1", "stream-video", &models.StreamSettings{}, nil, jobKeyVSUD(), WarmupSettings{VaultTryDays: 7}, GraceSettings{}, true, purge, "", "", nil, "")
 		return r.(*ErrorWrapperScript), id
 	}
 	plain, plainID := start(false)
 	purged, purgedID := start(true)
 	if plainID != purgedID {
 		t.Errorf("purge changed the job id: %s vs %s", plainID, purgedID)
+	}
+	if plain.vaultTryDays != 7 {
+		t.Errorf("vaultTryDays = %d, want the settings' 7: the no-peers card needs it", plain.vaultTryDays)
 	}
 	var d SlowDownloadData
 	plain.resubmitContext(&d)

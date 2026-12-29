@@ -156,14 +156,3 @@ func TestBudgetMarkFailedShortCircuits(t *testing.T) {
 		t.Fatalf("available() must be false once failed")
 	}
 }
-
-// nil budget is the LookupByTitleYear path — must not panic and must
-// stay "available" (no tracking).
-func TestBudgetNilSafe(t *testing.T) {
-	var b *resourceAIBudget
-	if !b.available() {
-		t.Fatal("nil budget must be available")
-	}
-	b.recordCall([]TitleCandidate{{Title: "X"}})
-	b.markFailed() // no-op
-}

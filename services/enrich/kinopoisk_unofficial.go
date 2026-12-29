@@ -19,8 +19,11 @@ type KinopoiskUnofficial struct {
 	api *ku.Api
 }
 
+// kpuName is the Kinopoisk mapper's name; the precision rules read it.
+const kpuName = "Kinopoisk Unofficial"
+
 func (s *KinopoiskUnofficial) GetName() string {
-	return "Kinopoisk Unofficial"
+	return kpuName
 }
 
 // NewKinopoiskUnofficial returns nil when there is no API to talk to, the
@@ -46,6 +49,7 @@ func NewKinopoiskUnofficial(pg *cs.PG, api *ku.Api) *KinopoiskUnofficial {
 func (s *KinopoiskUnofficial) makeVideoMetadata(mi *km.Info) *models.VideoMetadata {
 	description, _ := mi.Metadata["description"].(string)
 	posterURL, _ := mi.Metadata["posterUrl"].(string)
+	original, _ := mi.Metadata["nameOriginal"].(string)
 	var rating *float64
 	ratingFloat, ok := mi.Metadata["ratingImdb"].(float64)
 	if !ok {
@@ -74,16 +78,18 @@ func (s *KinopoiskUnofficial) makeVideoMetadata(mi *km.Info) *models.VideoMetada
 		Plot:      description,
 		PosterURL: posterURL,
 		Rating:    rating,
+
+		OriginalTitle: original,
 	}
 }
 
 // quotaMiss turns a spent KPU quota into a miss with a Warn (2026-12-20). As
-// an error it ended the resource in Error, retried only by hand; as a miss the
-// resource ends Done and is enriched again on its first visit a day or more
-// later, which finds KPU answering only if that day's quota is not spent yet. It
-// returns before any cache write: the title went unanswered, it was not found
-// absent, and a NULL kp_id row in kinopoisk_unofficial.query would keep it
-// from being searched again until --force.
+// an error it would mark in media_info.error every title no mapper has on a day
+// the quota is out. The resource is enriched again on its first visit a day or
+// more later, which finds KPU answering only if that day's quota is not spent
+// yet. It returns before any cache write: the title went unanswered, it was not
+// found absent, and a NULL kp_id row in kinopoisk_unofficial.query would keep
+// it from being searched again until --force.
 func quotaMiss(err error, l *log.Entry) bool {
 	if !errors.Is(err, ku.ErrQuota) {
 		return false

@@ -3,6 +3,7 @@ package claims
 import (
 	"time"
 
+	proto "github.com/webtor-io/claims-provider/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -56,4 +57,22 @@ func asTime(ts *timestamppb.Timestamp) *time.Time {
 	}
 	t := ts.AsTime()
 	return &t
+}
+
+// HadTrial: the account already had the membership's free trial once, so it
+// cannot start another. It means something only on a free answer (!Paid(d)).
+// false on a paid one, without an answer or a provider, and from a provider
+// that could not read it or is older than the field.
+func HadTrial(d *Data) bool { return d.GetContext().GetHadTrial() }
+
+// TrialTerms is what the tier of this answer lets its account try free of the
+// kind; nil when nothing: no such row, a provider that is absent, older than
+// the field or could not read it.
+func TrialTerms(d *Data, kind proto.TrialKind) *proto.Trial {
+	for _, t := range d.GetClaims().GetTrials() {
+		if t.GetKind() == kind {
+			return t
+		}
+	}
+	return nil
 }

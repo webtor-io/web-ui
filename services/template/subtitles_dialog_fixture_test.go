@@ -362,6 +362,7 @@ func renderSubtitlesDialog(t *testing.T) string {
 	if err != nil {
 		t.Fatalf("failed to parse templates: %v", err)
 	}
+	template.Must(tpl.Parse(`{{ define "grace/offer" }}{{ end }}`))
 
 	// Japanese audio and an English dub, an embedded Japanese subtitle
 	// stream, a Japanese sidecar, OpenSubtitles in six more languages, the

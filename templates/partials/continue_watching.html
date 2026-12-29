@@ -13,7 +13,8 @@
         <!-- Card Ribbon -->
         <div class="flex gap-4 overflow-x-auto pb-4 scrollbar-none">
             {{ range .Data }}
-            <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}?file={{ .Path }}#action=stream" data-async-target="main" data-umami-event="continue-watching-click" class="shrink-0 w-[140px] group cursor-pointer">
+            <div class="relative shrink-0 w-[140px] group">
+            <a href="{{ langPath $.Ctx.Lang (printf "/%s" .ResourceID) }}?file={{ .Path }}#action=stream" data-async-target="main" data-umami-event="continue-watching-click" class="block cursor-pointer">
                 <div class="relative aspect-[2/3] rounded-xl overflow-hidden border border-w-line group-hover:border-w-pink/30 group-hover:shadow-[0_0_20px_rgba(232,67,147,0.1)] transition-all duration-300">
                     <!-- Placeholder layer (always rendered). When the
                          poster endpoint returns a real image, the <img>
@@ -38,6 +39,16 @@
                 <p class="mt-2 text-sm font-medium text-w-text truncate group-hover:text-w-pinkL transition-colors">{{ .DisplayName }}</p>
                 <p class="text-xs text-w-muted">{{ timeAgoLang $.Ctx.Lang .UpdatedAt }}</p>
             </a>
+            <form method="post" enctype="multipart/form-data" action="{{ langPath $.Ctx.Lang "/watch/remove" }}" data-async-target="#continue-watching" data-async-push-state="false">
+                <input type="hidden" name="_csrf" value="{{ $.Ctx.CSRF }}" />
+                <input type="hidden" name="resource_id" value="{{ .ResourceID }}" />
+                <button type="submit" class="w-card-badge-ghost top-2 right-2 hover:text-w-pinkL" title="{{ t $.Ctx.Lang "library.continueWatchingRemove" }}" aria-label="{{ t $.Ctx.Lang "library.continueWatchingRemove" }}: {{ .DisplayName }}" onclick="return confirm({{ t $.Ctx.Lang "library.continueWatchingRemoveConfirm" | json }})">
+                    <svg class="size-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </form>
+            </div>
             {{ end }}
         </div>
     </div>

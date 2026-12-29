@@ -5,7 +5,7 @@
 </h3>
 {{ if eq .Data.Status "success" }}
 	<p class="pt-4 pb-2 text-sm text-w-sub">
-		{{ t .Ctx.Lang "vault.removeSuccess" }}
+		{{ t .Ctx.Lang (or .Data.Removed "vault.removeSuccess") }}
 	</p>
 
 	<div class="modal-action justify-center">

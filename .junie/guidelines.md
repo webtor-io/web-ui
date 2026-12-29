@@ -232,7 +232,7 @@ Frontend Development Philosophy
   - Leverage data-async attributes for progressive enhancement without breaking core functionality.
   - Use `data-async-target` and `data-async-push-state="false"` for partial page updates when needed.
   - Include `X-Return-Url` header handling in handlers to redirect back to the originating page after form submissions.
-  - Handlers should use `c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))` pattern for form processing.
+  - After a form, handlers answer with `web.RedirectWithSuccess*` / `web.RedirectWithError`; a redirect of their own goes to `web.ReturnURL(c)`, never to the raw `X-Return-Url` header.
 
 - Auto-updating components pattern
   - **Direct reload method**:

@@ -1,8 +1,10 @@
 {{ define "file" }}
 {{ with .Data }}
+{{- $end := .EndKind }}
 {{- /* group/card: the stream button reads its player's state from here
-     (partials/button.html, lib/streamToggle.js). */}}
-<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3">
+     (partials/button.html, lib/streamToggle.js). data-file-path: whether an
+     archive of the listing has this file (lib/nextStep.js). */}}
+<div class="group/card bg-base-200/40 rounded-2xl p-4 sm:p-6 border border-w-line/50 mb-3" data-file-path="{{ .Item.PathStr }}"{{ with $end }} data-end-kind="{{ . }}"{{ end }}>
     {{- /* A clip's one file is the clip: the page's title (its h1), not the
          name the platform made of the post's caption, cut mid-word with an
          ellipsis on the extension (audit m8, 2026-12-11). */}}
@@ -115,14 +117,47 @@
          only (.Demo, services/common DemoOf). */}}
     {{- if and .Demo $fileInfo }}
     <template data-demo-end>
-        <a href="{{ langPath $.Lang "/" }}" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="own-link">{{ t $.Lang "home.demo.endTitle" }}</a>
+        <a href="{{ langPath $.Lang "/" }}" class="wt-resume-btn wt-resume-btn--primary" data-async-target="main" data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="own-link">{{ t $.Lang "home.demo.endTitle" }}</a>
         <div class="wt-page-card-row">
-            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-action="replay">{{ t $.Lang "home.demo.endReplay" }}</button>
+            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="replay">{{ t $.Lang "home.demo.endReplay" }}</button>
             {{- if not ($.User | hasAuth) }}
-            <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
+            <a href="{{ langPath $.Lang "/login" }}?from=demo-end&return-url={{ langPath $.Lang $.Path }}" class="wt-resume-btn wt-resume-btn--ghost" data-async-target="main" data-umami-event="demo-end" data-umami-event-kind="demo" data-umami-event-action="sign-in">{{ t $.Lang "home.demo.endSignIn" }}</a>
             {{- end }}
         </div>
     </template>
+    {{- else if and $end (ne $end "demo") (ne $.Arm "control") }}
+    {{- /* The end of any other video, in the demo's place: save next to Watch
+         again (GetData.NextVideoEnd). Not for the control group. For an episode
+         with one after it too: the player puts the save alone into the card of
+         its next file, and after a move to that file in fullscreen this card is
+         still the page's. The player brings it up at the credits, in the
+         corner, with Not now (data-demo-later), and at the end in the middle,
+         with Watch again (data-demo-replay): player.css hides the other. Two
+         buttons in one row, and no --more text in a small window: the player's
+         picture is short there. */}}
+    {{- with .NextVideoEnd.Main }}
+    {{- if eq .Key "save" }}
+    <template data-demo-end data-step="save">
+        <p class="wt-page-card-text font-semibold">{{ t $.Lang "nextStep.download.title" }}</p>
+        <p class="wt-page-card-text wt-page-card-text--more">{{ t $.Lang "nextStep.videoEnd.text" }}</p>
+        <div class="wt-page-card-row">
+            {{- /* data-demo-save: what the player puts into the next file's card. The library button's own form; no _csrf field: the card
+                 exists only with scripts, which send the header. data-saved, data-failed: what the player says of the answer. Without
+                 an account, its sign-in link. */}}
+            {{- if $.User | hasAuth }}
+            <form method="post" enctype="multipart/form-data" data-demo-save data-async-push-state="false" action="{{ langPath $.Lang "/lib/add" }}" data-async-target="#library-button" data-saved="{{ t $.Lang "toast.addedToLibrary" }}" data-failed="{{ t $.Lang "error.generic" }}">
+                <input type="hidden" name="resource_id" value="{{ $.Data.Resource.ID }}" />
+                <button type="submit" class="wt-resume-btn wt-resume-btn--primary" data-umami-event="demo-end" data-umami-event-kind="{{ $end }}" data-umami-event-action="save">{{ template "file/save_icon" }}{{ t $.Lang "library.addToLibrary" }}</button>
+            </form>
+            {{- else }}
+            <a href="{{ signInURL $.Lang "library" $.Path }}" class="wt-resume-btn wt-resume-btn--primary" data-demo-save data-async-target="main" data-save-at-sign-in="{{ $.Data.Resource.ID }}" data-umami-event="demo-end" data-umami-event-kind="{{ $end }}" data-umami-event-action="save">{{ template "file/save_icon" }}{{ t $.Lang "library.addToLibrary" }}</a>
+            {{- end }}
+            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-replay data-umami-event="demo-end" data-umami-event-kind="{{ $end }}" data-umami-event-action="replay">{{ t $.Lang "nextStep.videoEnd.replay" }}</button>
+            <button type="button" class="wt-resume-btn wt-resume-btn--ghost" data-demo-later data-umami-event="demo-end" data-umami-event-kind="{{ $end }}" data-umami-event-action="later">{{ t $.Lang "nextStep.download.notNow" }}</button>
+        </div>
+    </template>
+    {{- end }}
+    {{- end }}
     {{- end }}
     {{/* Download's job (partials/button.html), in a dialog of its own: a
          press while the player above plays leaves it playing. After the
@@ -199,3 +234,8 @@
 </div>
 {{ end }}
 {{ end }}
+
+{{/* The library button's bookmark (partials/library/button.html). */}}
+{{ define "file/save_icon" -}}
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="16" height="16" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z" /></svg>
+{{- end }}

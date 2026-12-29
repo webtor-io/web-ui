@@ -280,12 +280,7 @@ type donateData struct {
 	PatreonLinkEnabled bool
 }
 
-func fmtUSD(v float64) string {
-	if v == math.Trunc(v) {
-		return strconv.FormatFloat(v, 'f', 0, 64)
-	}
-	return strconv.FormatFloat(v, 'f', 2, 64)
-}
+var fmtUSD = offer.FormatUSD
 
 func buildCards(cat *np.Catalog, patreonOn, cryptoOn bool, now time.Time) *donateData {
 	var prices []np.Price
@@ -580,7 +575,7 @@ func (h *Handler) payments(c *gin.Context) {
 	}
 	u := auth.GetUserFromContext(c)
 	if !u.HasAuth() {
-		c.Redirect(http.StatusFound, "/login")
+		web.RedirectToSignIn(c, "payments")
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)

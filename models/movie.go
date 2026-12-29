@@ -81,6 +81,9 @@ func (s *Movie) GetEpisode(season int, episode int) *Episode {
 	return nil
 }
 
+// ReplaceMoviesForResource writes the resource's movie rows anew. The row of the
+// same file keeps its movie_id, by which the Stremio addon knows a title without
+// metadata; created_at tells it from the row that was there.
 func ReplaceMoviesForResource(ctx context.Context, db *pg.DB, resourceID string, movies []*Movie) error {
 	tx, err := db.BeginContext(ctx)
 	if err != nil {
@@ -91,12 +94,25 @@ func ReplaceMoviesForResource(ctx context.Context, db *pg.DB, resourceID string,
 	}()
 
 	// Delete existing movies for the resource
-	_, err = tx.Model((*Movie)(nil)).
+	var old []*Movie
+	_, err = tx.Model(&old).
 		Where("resource_id = ?", resourceID).
+		Returning("movie_id, path").
 		Context(ctx).
 		Delete()
 	if err != nil {
 		return err
+	}
+	ids := map[string]uuid.UUID{}
+	for _, m := range old {
+		if m.Path != nil {
+			ids[*m.Path] = m.MovieID
+		}
+	}
+	for _, m := range movies {
+		if m.Path != nil {
+			m.MovieID = ids[*m.Path] // none: the column's default
+		}
 	}
 
 	// Insert new movies if any
@@ -121,6 +137,40 @@ func DeleteMediaByResourceID(ctx context.Context, db *pg.DB, resourceID string) 
 	return ReplaceSeriesForResource(ctx, db, resourceID, nil)
 }
 
+// GetLinkedEntries returns the entries the resource's rows are linked to: the
+// films' by file path, and the series'.
+func GetLinkedEntries(ctx context.Context, db *pg.DB, resourceID string) (films map[string]*VideoMetadata, series *VideoMetadata, err error) {
+	var movies []*Movie
+	err = db.ModelContext(ctx, &movies).
+		Relation("MovieMetadata").
+		Where("movie.resource_id = ?", resourceID).
+		Where("movie.movie_metadata_id IS NOT NULL").
+		Select()
+	if err != nil {
+		return nil, nil, err
+	}
+	films = map[string]*VideoMetadata{}
+	for _, m := range movies {
+		if m.Path != nil {
+			films[*m.Path] = m.GetMetadata()
+		}
+	}
+	var linked []*Series
+	err = db.ModelContext(ctx, &linked).
+		Relation("SeriesMetadata").
+		Where("series.resource_id = ?", resourceID).
+		Where("series.series_metadata_id IS NOT NULL").
+		Limit(1).
+		Select()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, s := range linked {
+		series = s.GetMetadata()
+	}
+	return films, series, nil
+}
+
 func GetMoviesByResourceID(ctx context.Context, db *pg.DB, resourceID string) ([]*Movie, error) {
 	var movies []*Movie
 
@@ -136,6 +186,8 @@ func GetMoviesByResourceID(ctx context.Context, db *pg.DB, resourceID string) ([
 	return movies, nil
 }
 
+// GetMovieWithMetadataByResourceID returns one movie row of the resource, a
+// linked one if there is any: an extra without a link must not hide the film.
 func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID string) (*Movie, error) {
 	var m Movie
 
@@ -143,6 +195,7 @@ func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID
 		Context(ctx).
 		Where("resource_id = ?", resourceID).
 		Relation("MovieMetadata").
+		OrderExpr("movie.movie_metadata_id IS NULL").
 		Limit(1).
 		Select()
 
@@ -159,7 +212,7 @@ func GetMovieWithMetadataByResourceID(ctx context.Context, db *pg.DB, resourceID
 // GetMovieWithMetadataByResourceIDAndPath resolves the movie row that
 // belongs to one file of a torrent. A resource can hold several movie
 // rows (a multi-film pack), and GetMovieWithMetadataByResourceID picks
-// an arbitrary one — fine for the poster/title fallback it was written
+// any linked one — fine for the poster/title fallback it was written
 // for, wrong for anything keyed to the file being played, such as the
 // OpenSubtitles imdb hint.
 //

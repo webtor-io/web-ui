@@ -27,7 +27,16 @@
         <script>
             window._CSRF = "{{ .CSRF }}";
             window._sessionID = "{{ .SessionID }}";
+            {{- /* A new session is short until a browser asks to keep it (handlers/session). */}}
+            {{- if .KeepSession }}
+            fetch("/session/keep", {keepalive: true}).catch(() => {});
+            {{- end }}
             window._domain = "{{ domain }}";
+            {{- /* the next-steps split (docs/analytics.md); a number, never quoted */}}
+            window._nxBucket = {{ .NxBucket }};
+            window._nxArm = "{{ .Arm }}";
+            {{- /* at most one hint per page (lib/hint.js); control sees the page without it */}}
+            window._oneHint = {{ if and oneHintOn (ne .Arm "control") }}true{{ else }}false{{ end }};
             window._showAdult = {{ if and .UserSettings .UserSettings.ShowAdult }}true{{ else }}false{{ end }};
             {{- /* Not on the expired-session interstitial (.SessionRefresh): it reloads into the
                    real page at once, which records the visit itself. */}}

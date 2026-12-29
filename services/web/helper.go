@@ -8,6 +8,7 @@ import (
 	h "github.com/dustin/go-humanize"
 	"github.com/webtor-io/web-ui/helpers"
 	"html/template"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -61,6 +62,18 @@ func LongErr(err error) template.HTML {
 
 func wantsJSON(c *gin.Context) bool {
 	return strings.Contains(c.GetHeader("Accept"), "application/json")
+}
+
+// RefuseTooMany turns a visitor away from a route that takes forms. The page's
+// own scripts get TooManyRequests and leave the page as it is: a redirect would
+// replace the card a retry was pressed in, or reload a page that shows no
+// ?err=. A browser's own navigation gets the redirect.
+func RefuseTooMany(c *gin.Context, retryAfter time.Duration, serr *UserError) {
+	if wantsJSON(c) || c.GetHeader("X-Requested-With") == "XMLHttpRequest" {
+		TooManyRequests(c, retryAfter, ClassifyError(serr))
+		return
+	}
+	RedirectWithError(c, serr)
 }
 
 func RedirectWithErrorAndPath(c *gin.Context, path string, serr error) {
@@ -121,7 +134,31 @@ func ErrArgsFromQuery(q url.Values) *ErrArgs {
 }
 
 func RedirectWithError(c *gin.Context, serr error) {
-	RedirectWithErrorAndPath(c, c.GetHeader("X-Return-Url"), serr)
+	RedirectWithErrorAndPath(c, ReturnURL(c), serr)
+}
+
+// ReturnURL is the page a form was on (X-Return-Url, lib/async.js), for the
+// redirect that follows its action; "" when the form came without a script.
+// The page's address is anyone's to write in a link: at webtor.io//host/x its
+// path is "//host/x", and a redirect there sends the script to that host, whose
+// answer it puts into the page. Such an address becomes the home page. It is
+// checked as it came and as the redirects write it anew: url.URL turns
+// "/%2Fhost/a|b" into "//host/a%7Cb".
+func ReturnURL(c *gin.Context) string {
+	ret := c.GetHeader("X-Return-Url")
+	u, err := url.Parse(ret)
+	if ret == "" || auth.IsSafeReturnPath(ret) && (err != nil || auth.IsSafeReturnPath(u.String())) {
+		return ret
+	}
+	return i18n.LangPath(i18n.GetLang(c), "/")
+}
+
+// TooManyRequests answers a script's call that a limiter turned away: 429, when
+// to come back, and the text of key as "error", for the script to show.
+func TooManyRequests(c *gin.Context, retryAfter time.Duration, key string) {
+	log.WithField("error_key", key).WithField("path", c.FullPath()).Warn("too many requests")
+	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(retryAfter.Seconds()))))
+	c.JSON(http.StatusTooManyRequests, gin.H{"error": i18n.T(c, key)})
 }
 
 func RedirectWithSuccess(c *gin.Context) {
@@ -129,6 +166,13 @@ func RedirectWithSuccess(c *gin.Context) {
 }
 
 func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
+	RedirectWithStepDone(c, message, false)
+}
+
+// RedirectWithStepDone is RedirectWithSuccessAndMessage for an action that may
+// have finished a step of the checklist: with step (StepPending, asked before
+// the action) the toast comes with confetti (app/layout.js).
+func RedirectWithStepDone(c *gin.Context, message string, step bool) {
 	message = i18n.T(c, message)
 	if wantsJSON(c) {
 		resp := gin.H{"status": "success"}
@@ -138,10 +182,11 @@ func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
 		c.JSON(http.StatusOK, resp)
 		return
 	}
-	u, err := url.Parse(c.GetHeader("X-Return-Url"))
+	ret := ReturnURL(c)
+	u, err := url.Parse(ret)
 	if err != nil || u == nil {
 		// if return url is invalid, attempt a plain redirect without query mutation
-		c.Redirect(http.StatusFound, c.GetHeader("X-Return-Url"))
+		c.Redirect(http.StatusFound, ret)
 		return
 	}
 	q := u.Query()
@@ -149,6 +194,11 @@ func RedirectWithSuccessAndMessage(c *gin.Context, message string) {
 	q.Set("from", c.Request.URL.Path)
 	if message != "" {
 		q.Set("message", message)
+	}
+	// The return URL may be the answer to an earlier action.
+	q.Del("step_done")
+	if step {
+		q.Set("step_done", "1")
 	}
 	u.RawQuery = q.Encode()
 	c.Redirect(http.StatusFound, u.String())
@@ -386,6 +436,13 @@ func (s *Helper) IsPaid(c *claims.Data) bool {
 	return c.Context.Tier.Id != 0
 }
 
+// HadTrial: the account is on no plan and has spent the plan's trial, so
+// nothing it is offered may say "free".
+// Template usage: {{ hadTrial $.Claims }}
+func (s *Helper) HadTrial(c *claims.Data) bool {
+	return !claims.Paid(c) && claims.HadTrial(c)
+}
+
 // UploadCap is the account's upload quota for people ("50 GB"), or "" with
 // no claims to read the tier from.
 // Template usage: {{ with uploadCap $.Claims }}
@@ -412,6 +469,27 @@ func (s *Helper) TierSource(c *claims.Data) string {
 		return "pass"
 	}
 	return ""
+}
+
+// Viewer is who is looking, for Umami's viewer: one word where tier, is_authed
+// and tier_source take three, and the only one that tells a running trial
+// from a paid plan. Free goes by the tier's name, not its id: the claims made
+// up without a provider are tier 1 "free". docs/analytics.md has the words.
+// Template usage: {{ .Claims | viewer .User }}
+func (s *Helper) Viewer(u *auth.User, c *claims.Data) string {
+	switch {
+	case !u.HasAuth():
+		return "guest"
+	case claims.PassExpiresAt(c) != nil:
+		return "gift"
+	case s.TierName(c) == "free" && claims.HadTrial(c):
+		return "former"
+	case s.TierName(c) == "free":
+		return "free"
+	case c.GetContext().GetTierPeriod().GetState() == "trial":
+		return "trial"
+	}
+	return "paid"
 }
 
 func (s *Helper) UseSuperTokens() bool {
@@ -519,6 +597,19 @@ func (s *Helper) Pwd(in string) string {
 
 func (s *Helper) Now() time.Time {
 	return time.Now()
+}
+
+// NewYear reports whether the hero wears its New Year look
+// (views/index.html, "hero_snow").
+func (s *Helper) NewYear() bool {
+	return isNewYear(time.Now())
+}
+
+// isNewYear holds for the two weeks on either side of 1 January, every year:
+// 18 December to 14 January, both days included, in UTC.
+func isNewYear(t time.Time) bool {
+	_, m, d := t.UTC().Date()
+	return m == time.December && d >= 18 || m == time.January && d <= 14
 }
 
 // LocalTimeHTML is the package's LocalTimeHTML for templates: a moment that
@@ -909,4 +1000,9 @@ func (s *Helper) CanonicalURL(lang string, path string) string {
 		return s.domain + "/" + lang + "/"
 	}
 	return s.domain + "/" + lang + path
+}
+
+// SignInURL is the template form of the package function: {{ signInURL $.Lang "library" $.Path }}.
+func (s *Helper) SignInURL(lang, from, returnPath string) string {
+	return SignInURL(lang, from, returnPath)
 }

@@ -136,6 +136,36 @@ func TestDemoExamplesStartLine(t *testing.T) {
 	}
 }
 
+// The demo's films are known by resource id, in lower case: DEMO_MAGNET's with
+// both values, an example's by its torrent's infohash or its link's id.
+func TestDemoFilms(t *testing.T) {
+	const film, other = "tt9000641", "tt9000642"
+	magnet := "magnet:?xt=urn:btih:" + strings.ToUpper(v1Hash) + "&dn=Demo"
+	for _, c := range []struct {
+		magnet, id, examples string
+		want                 map[string]string
+	}{
+		{magnet, film, "", map[string]string{v1Hash: film}},
+		{magnet, "", "", map[string]string{}},
+		{"", film, "", map[string]string{}},
+		{magnet, film, `[{"kind":"page","url":"https://example.org/p","hash":"` + strings.ToUpper(pageHash) + `","imdb":"` + other + `"},` +
+			`{"kind":"file","url":"https://example.org/f.mp4","id":"` + linkID + `","imdb":"` + other + `"},` +
+			`{"kind":"file","url":"https://example.org/g.mp4"}]`, map[string]string{v1Hash: film, pageHash: other, linkID: other}},
+		{"", "", `[{"kind":"torrent","url":"` + v1Hash + `","imdb":"9000641"}]`, map[string]string{}},
+	} {
+		var got map[string]string
+		app := cli.NewApp()
+		app.Flags = RegisterFlags(nil)
+		app.Action = func(ctx *cli.Context) { got = DemoFilms(ctx) }
+		if err := app.Run([]string{"web-ui", "--" + DemoMagnetFlag, c.magnet, "--" + DemoIMDBIDFlag, c.id, "--" + DemoExamplesFlag, c.examples}); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q, %q, %s: %v, want %v", c.magnet, c.id, c.examples, got, c.want)
+		}
+	}
+}
+
 // pageHash is the torrent behind the page examples here.
 const (
 	pageHash = "0123456789abcdef0123456789abcdef01234567"

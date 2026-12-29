@@ -83,7 +83,7 @@ All tables in `vault` schema.
 |---------|----------|-------------|--------------|
 | 1 | OpTypeChangeTier | Tier change | +/- |
 | 2 | OpTypeFund | Pledge creation | always - |
-| 3 | OpTypeClaim | Pledge removal | always + |
+| 3 | OpTypeClaim | Pledge removal, or its replacement by a new one | always + |
 
 Logging rules: no tx_log for unlimited (NULL) or free tier (0) transitions.
 
@@ -107,15 +107,15 @@ Located in `models/vault/`. All methods accept `ctx context.Context` and `db *pg
 
 ### UserVP — `models/vault/user_vp.go`
 
-Methods: `GetUserVP`, `CreateUserVP`, `UpdateUserVP`
+Methods: `GetUserVP`, `LockUserVP`, `CreateUserVP`, `UpdateUserVP`
 
 ### Pledge — `models/vault/pledge.go`
 
-Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResourcePledges`, `GetUserResourcePledge`, `GetFundedResourcePledges`, `GetUserPledgesOrderedByCreation`, `CreatePledge`, `UpdatePledgeFunded`, `DeletePledge`, `SumFundedPledgesForResource`
+Methods: `GetPledge`, `GetUserPledges`, `GetUserPledgesWithResources`, `GetResourcePledges`, `GetUserResourcePledge`, `GetFundedResourcePledges`, `GetUserPledgesOrderedByCreation`, `CreatePledge`, `UpdatePledgeFunded`, `DeletePledge`, `DeleteUnfundedPledge`, `SumFundedPledgesForResource`
 
 ### Resource — `models/vault/resource.go`
 
-Methods: `GetResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `UpdateResourceFundedVP`, `AdjustResourceFundedVP`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
+Methods: `GetResource`, `LockResource`, `GetFundedResources`, `GetVaultedResources`, `GetExpiredResources`, `CreateResource`, `RecountResourceFundedVP`, `RepairFunding`, `MarkResourceFunded`, `MarkResourceVaulted`, `UpdateResourceVaulted`, `MarkResourceExpired`, `MarkResourceExpiredAndUnfunded`, `MarkResourceUnexpiredAndFunded`, `DeleteResource`
 
 ### TxLog — `models/vault/tx_log.go`
 
@@ -180,6 +180,8 @@ type UserStats struct {
 
 Always syncs balance first via `UpdateUserVP`. Pledges are loaded with their resources via `GetUserPledgesWithResources` so content counters can be derived in the same pass as VP totals.
 
+The pledges running rewards pay for, and a trial copy past its days that is about to go (`docs/rewards.md`), are left out of `Frozen`, `Funded` and its two halves, `Claimable`, and so of `Available`; the content counters count them. `EnrichedPledge.Reward` is the user's reward on its own funded pledge while the copy is to be deleted at the end of the reward's days; nil on any other, and once the balance keeps the copy (`RewardStays`).
+
 #### VaultSaved, SavedOf, LoadSaved — `services/vault/saved.go`
 
 What a Friends Pass recipient has saved, for the line about what goes once the gift ends (`docs/friends_pass.md`, «Vault at the gift's end»). `VaultSaved{Count, Bytes, DeleteAfter}`: the pledges that have a resource, their `amount` as bytes (1 VP = 1 GiB), and `DeleteAfter` = `GetExpirePeriod()` (`VAULT_RESOURCE_EXPIRE_PERIOD`); `Size()` is `helpers.Bytes`, `Days()` rounds up. `SavedOf(pledges, deleteAfter)` is nil when no pledge has a resource. `LoadSaved(ctx, db, userID, deleteAfter)` only reads (`GetUserPledgesWithResources`); unlike `GetUserStats` it never writes the balance. The profile takes the pledges `GetUserStats` already returned instead; the gift's end strip calls `LoadSaved` (`handlers/gift` `GiftVaultSaved`).
@@ -187,18 +189,43 @@ What a Friends Pass recipient has saved, for the line about what goes once the g
 #### CreatePledge
 
 Creates pledge in transaction with `SELECT FOR UPDATE`:
-1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges, under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
-2. Creates pledge (`funded=true`, `frozen_at=now()`)
-3. Creates tx_log entry (`OpTypeFund`, negative balance)
-4. Updates `resource.funded_vp`
-5. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed
+1. Checks available VP (skip for unlimited): `requireVP`, total less the funded pledges (without those a running reward pays for and a trial copy past its days that the total does not hold), under `required_vp` → `ErrInsufficientVP` (site: `vault.noPoints` through `handlers/vault` `pledgeErr`; JSON API: 403 `forbidden`). The same function checks an upload before its seal (below), so the two cannot count differently
+2. Deletes the user's own pledge on the resource if it lost its points (`DeleteUnfundedPledge`, with its `OpTypeClaim` in the tx_log): a user has one pledge per resource (`pledge_resource_user_unique`), and points that came back without a balance change (another pledge removed) do not fund it again by themselves. A funded pledge stays, and a second one is refused by the index. The resource's row is locked first, in `RemovePledge`'s order: the other way round a removal of the same pledge would deadlock with this. `POST /api/v1/vault/pledges` still answers 409 to any pledge the user has
+3. Creates pledge (`funded=true`, `frozen_at=now()`)
+4. Creates tx_log entry (`OpTypeFund`, negative balance)
+5. Recounts `resource.funded_vp` (below)
+6. If resource becomes funded → calls `putResourceToVaultAPI`, marks vaulted if already completed. `funded_at` is set anew, and with it the transfer timeout. A copy the Vault is deleting (statuses 4–6) counts as none: it is queued again
+7. If this pledge queued the transfer, takes off the row's `vaulted` mark: it may be left from a copy that is gone
+8. A failure after step 6 rolls back and deletes the resource from the Vault only if this pledge queued it and nobody has a funded pledge on it by then (`takeBackTransfer`): any other transfer or copy is somebody else's. The resource's row is locked from that check until the Vault has answered the DELETE: a pledge under way at that moment is either counted, or asks the Vault after the DELETE and queues the transfer itself
+
+The transaction is `pledge`, shared with `CreateRewardPledge`.
+
+#### CreateRewardPledge — `services/vault/reward.go`
+
+The pledge of a Vault reward (`docs/rewards.md`): `CreateRewardPledge(ctx, user, resource, maxGB, start)`. `POST /vault/add` with `reward=1` calls it. `UpdateUserVP` first, so the balance row exists; then the same transaction as above with its own check in place of `requireVP`, in this order:
+1. The user's balance row is locked; no points are asked for
+2. `start(tx)` writes the reward. Its error (`reward.ErrUnavailable`) comes back as it is. It comes before the resource is judged: a second click is told the reward is taken, not what the first click did to the resource
+3. The resource is read again under `FOR UPDATE`: a finished copy → `ErrRewardStored`, larger than `maxGB` or of unknown size → `ErrRewardTooBig`. Somebody else's unfinished transfer is no obstacle. The lock is taken before the pledge is inserted: the insert holds a shared lock on that row (`pledge_resource_fk`), and two of them asking for the full one after it would deadlock
+
+The locks are always taken in this order: the balance row, the account's rewards (`reward.Service.Start`), the resource. So two pledges of one account wait for each other and do not deadlock.
+
+Any refusal rolls everything back, the reward included. What else differs from a paid pledge:
+- The transfer is queued with `low_priority`
+- On a transfer already under way `funded_at` stays: free pledges joining one after another would keep a dead transfer from ever timing out. A paid pledge moves it, as always
+
+**`funded_vp` is counted, never added to or subtracted from**: `RecountResourceFundedVP` (`models/vault/resource.go`) sets it to the sum of the resource's funded pledges and says whether that covers `required_vp`. Every change of a pledge calls it after the change, in the same transaction; it locks the row itself. Until 2026-12-24 each caller did its own arithmetic: a pledge that had lost its points was subtracted again when it was removed, and the copy another member still paid for was marked expired and would have been deleted a week later; two pledges made at once counted as one. An account deletion takes its pledges along without a recount; the reaper's `RepairFunding` (below) sets that right within the hour.
 
 #### RemovePledge
 
 Removes pledge in transaction:
 1. Deletes pledge, creates tx_log (`OpTypeClaim`, positive balance)
-2. Updates `resource.funded_vp` (min 0)
-3. If underfunded → marks resource expired and unfunded
+2. If the resource is not `vaulted`, deletes the pledger's reward on it that has no `ends_at` (`models.DeletePendingVaultReward`): the trial copy never came, so the account can take one again (`docs/rewards.md`). The same for a transfer that timed out and for a pledger who gave up on it; a reward whose copy is in stays, dated or not
+3. Recounts `resource.funded_vp`; an unfunded pledge had left it already
+4. If underfunded → marks resource expired and unfunded. A trial copy past its days that the balance does not keep (`overdue`) expires at the end of them, not now: the next reap takes it, as it would have with the pledge there
+
+It returns whether a reward went back, and logs `vault reward returned` (Info, `user_id`, `resource_id`): the row is gone, so the line is the only trace.
+
+Removing a pledge that is gone already changes nothing and returns `false`, without an error. The caller read the pledge earlier (two requests at once, `vault reap` walking its list), and by now the account may have a new pledge and a new reward on the same resource.
 
 #### GetOrCreateResource
 
@@ -221,16 +248,19 @@ Dynamic check: `FrozenFor(pledge)` is what is left of the freeze, `frozen_at + f
 
 #### recalculatePledgeFunding (internal)
 
-Called when user's total changes. Processes pledges in creation order (oldest first):
-- Accumulates amounts until exceeding `total`
-- Funds pledges within budget, defunds those beyond it
+Called when user's total changes. `planFunding` decides, for the pledges in creation order (oldest first), which are funded; the ones that differ are funded or defunded:
+- The pledges running rewards pay for (`onTrial`, `docs/rewards.md`) are funded and take no points
+- The others are funded while `total` lasts; one that does not fit is skipped and the next tried
+- A trial copy past its days that the balance before did not hold either (`heldBy`: of the pledges that were funded; one that waited for points took none) is left funded for "Vault reward end (reaper)": defunded here, by a small plan taken in the hour before the reap or one that ended in it, it would live out the expire period with its letters
 
 #### putResourceToVaultAPI (internal)
 
 Called when resource transitions to funded. Checks Vault API status:
-- If `StatusCompleted` → returns `true` (caller marks vaulted)
-- If not found → calls `PutResource` to queue, returns `false`
-- If exists but not completed → returns `false`
+- If `StatusCompleted` → returns `vaulted` (caller marks the row)
+- If not found, or being deleted (statuses 4–6) → calls `PutResource` to queue, returns `started`
+- If queued, processing or failed (the Vault tries again by itself) → returns neither. When that transfer is at low priority and this pledge is a paid one, `PutResource` is called again without `low_priority`: it raises the transfer, which stays somebody else's (not `started`)
+
+A trial that starts funding a reward's pledge meanwhile does not raise its transfer: no pledge is made, so nothing is put.
 
 ## Notification System
 
@@ -240,8 +270,11 @@ Called when resource transitions to funded. Checks Vault API status:
 |---------|-----|----------|------|
 | Resource Vaulted | `vaulted-{resource_id}` | `vaulted.html` | Event `resource.vaulted` |
 | Expiring Resources | `expiring-{days}` | `expiring.html` | Periodic CLI command, <7/3/1 days |
+| Trial copy ending | `reward-ending-{resource_id}` | `reward-ending.html` | The same command, 24 to 48 hours before the end of a trial copy the balance does not keep |
 | Transfer Timeout | `transfer-timeout-{resource_id}` | `transfer-timeout.html` | `vault reap` command |
 | Resource Expired | `expired-{resource_id}` | `expired.html` | `vault reap` command |
+
+An account whose trial copy the resource is (`docs/rewards.md`, "Letters") gets its own line in the first and in the transfer timeout: the date the copy is deleted, and that another can be taken. Everybody else's letters do not change by a byte (`TestVaultLettersTellTheRewardApart`).
 
 ### CLI Commands
 
@@ -258,17 +291,20 @@ Called when resource transitions to funded. Checks Vault API status:
 Selects resources where:
 - `expired_at < now - VAULT_RESOURCE_EXPIRE_PERIOD` AND has pledges (unfunded), or
 - `expired_at < now - VAULT_RESOURCE_ABANDONED_EXPIRE_PERIOD` AND has no pledges (abandoned), or
+- `expired_at` is set, no pledges, and a `vault` reward on it is over (`ends_at <= now()`) that had not ended when it expired (`ends_at >= expired_at`): a trial copy, at the end of its days, or
 - `funded_at < now - VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD AND vaulted = false`
 
 For each: removes pledges (returns VP), sends notifications, deletes resource. Partial failures logged and skipped.
 
-Before that, each run resyncs balances — see "Balance resync (reaper)".
+Before that, each run resyncs balances — see "Balance resync (reaper)" —, settles the rewards — "Vault reward end (reaper)" — and then recounts the resources that disagree with their funded pledges (`RepairFunding`): sets `funded_vp`, and takes the expired mark off a resource they cover (Info `recounted funding` with the ids). If the recount fails, nothing is reaped in that run.
+
+A resource written since the run listed it (a new pledge, a copy that has arrived) is left to the next run. `RemoveResource` deletes the row before it asks the Vault to delete the copy, in one transaction: a pledge made meanwhile refuses it, and the copy stays.
 
 ## HTTP Endpoints
 
 Handler: `handlers/vault/handler.go` (registered only if vault service is not nil).
 
-Files: `handler.go`, `index.go`, `add.go`, `remove.go`.
+Files: `handler.go`, `index.go`, `add.go`, `reward.go`, `remove.go`.
 
 Auth model: the route is registered without group middleware so the GET handler can do its own auth check; mutating `POST /vault/add` and `POST /vault/remove` are gated by per-route `auth.HasAuth`. Anonymous GET requests redirect to `/login?from=vault&return-url=/vault` (lang-prefixed via `i18n.LangPath` so `/ru/vault` round-trips correctly). The login page renders a contextual info card built from `vault.signInCard.intro` + `vault.signInCard.feature1..4` keys — the same keys are also rendered on the dedicated `/instructions/vault` page, single source of truth. The `signInCard` namespace is uniform across vault/library/discover; the card descriptor (which keys to render for a given `from`) lives in `handlers/auth/handler.go::loginCardFor` so the template stays declarative.
 
@@ -279,6 +315,8 @@ Creates a new pledge. Auth required.
 - Form: `resource_id` (required)
 - Header: `X-Return-Url` for redirect
 - Calls `GetOrCreateResource` → `CreatePledge`
+- `reward=1`, optional `surface`: the account's trial copy instead of points (`handlers/vault/reward.go`, `docs/rewards.md`, "The Vault reward"). `createRewardPledge` refuses a link and an upload (`RewardTorrent`), a reward that is not `available`, and a torrent the user has a pledge on, all before `CreateRewardPledge`; the refusals read `vault.reward.unavailable` or, for the size, `vault.reward.tooBig`. A finished copy in the Vault reads `unavailable` too: it is somebody else's. The arm is not asked: a link from the offer may open in a control browser. A second click, in turn or at once with the first, is answered as the first. The start is logged: `reward started` with `kind`, `surface` (`reward.SurfaceOf`) and `user_id`
+- Two requests for one torrent at once share the row the first of them made (`CreateResource`)
 - Redirects with `status=success` or `err=<message>`
 
 ### POST /vault/remove
@@ -296,14 +334,16 @@ Removes pledges. Auth required (middleware).
 
 Reachable from the top nav via the dedicated Vault button (`templates/partials/nav.html`, layered-diamond icon matching the canonical Vault icon used in profile and the Save-to-Vault button, visible to everyone — `aria-label="Vault"`). The library button next to it shortened from "My Library" → "Library" (key `nav.library`) to make room.
 
+
 Dashboard shows three blocks (the third with its "remove selected"):
 1. **Content stats** (primary): Saved (vaulted), Loading (funded, transfer in progress — hidden when 0), Expiring (lost backing). Numbers tinted purple/cyan/pink to mirror the badge palette.
 2. **Vault Points stats** (secondary, compact): Total / Available / Funded / Frozen.
 3. **Active torrents table** with per-pledge status badges. When the table is empty, what gets rendered depends on tier:
    - **Free tier** (`Claims.Context.Tier.Id == 0`, mirrors `services/claims.IsPaid`): inline upsell card — vault icon + `vault.dashboard.upsellTitle`/`upsellSub` on the left, `btn-soft` CTA "Get a plan" linking to `/donate` (`data-umami-event="donate-vault"`, `data-umami-event-tier="free"`). Replaces the empty-state hint because a free user has zero VP and can't act on it.
+   - **Free tier with a trial copy** (`docs/rewards.md`; not the control group of the next steps, for whom the reward is not even read): an offer card (`docs/uikit.html` §29). While the account can have one (`PledgeListData.Reason` `try`) the terms, "Open a torrent" to `/` and the plan button outlined; once it is spent (`used`) that the next torrent takes a subscription, and the button filled (`vault-page` in `docs/offers.md`). Any other answer, and a reward that cannot be read: the upsell card above (`TestEmptyVault`, `TestEmptyVaultIsUnchanged`).
    - **Paid tier**: empty-state illustration with hint pointing back to the "Save to Vault" CTA on resource pages.
    - The library marks its rows and cards with the same status (`docs/library.md`, "The Vault mark"): `vault.Pledge.State` repeats this column's order (not funded, then loading, else saved), and the column's `ShowProgress` and the mark's "Loading" ask the same `vault.Resource.Loading`. The column does not call `Pledge.State`: change its order and `Pledge.State` together.
-   - **Remove selected** (`templates/partials/bulk_select.html`, `assets/src/js/app/bulk_select.js` — the same component as the library's, `docs/uikit.html` §23). "Select" beside the table's title puts the table in select mode: each row's first cell trades its icon for a checkbox, the title row sticks under the nav with "Select all / Remove (N) / Cancel", and Remove asks `vault.bulkRemoveConfirm` (points come back; a torrent left underfunded may be removed) before posting the checked ids, comma-joined as `resource_ids`, to `POST /vault/remove`. A **frozen** pledge's box is rendered disabled with `vault.pledges.frozenDesc` as its title — "Select all" skips it, and the server would refuse it anyway. Offered only while at least one pledge is out of its freeze (`$removable` in the view): otherwise select mode would have nothing to select. JS-only: without it the toggle stays hidden and single removal stays in the resource page's modal. The selection survives the table's own reload when its status tokens are renewed (the ids are put back on the rows still there).
+   - **Remove selected** (`templates/partials/bulk_select.html`, `assets/src/js/app/bulk_select.js` — the same component as the library's, `docs/uikit.html` §23). "Select" beside the table's title puts the table in select mode: each row's first cell trades its icon for a checkbox, the title row sticks under the nav with "Select all / Remove (N) / Cancel", and Remove asks `vault.bulkRemoveConfirm` (points come back; a torrent left underfunded may be removed), or `vault.bulkRemoveTrial`, without the points, where one of those that can go is a trial copy, before posting the checked ids, comma-joined as `resource_ids`, to `POST /vault/remove`. A **frozen** pledge's box is rendered disabled with `vault.pledges.frozenDesc` as its title — "Select all" skips it, and the server would refuse it anyway. Offered only while at least one pledge is out of its freeze (`$removable` in the view): otherwise select mode would have nothing to select. JS-only: without it the toggle stays hidden and single removal stays in the resource page's modal. The selection survives the table's own reload when its status tokens are renewed (the ids are put back on the rows still there).
 
 Data structures:
 
@@ -319,6 +359,7 @@ type PledgeDisplay struct {
     CreatedAt    string        // formatted
     ExpiresIn    time.Duration // for unfunded pledges with expired resources
     ShowProgress bool          // funded but not yet vaulted — wires up live SSE row
+    Reward       *reward.Status // a trial copy that goes when its days are over, nil otherwise
 }
 
 type PledgeListData struct {
@@ -328,12 +369,23 @@ type PledgeListData struct {
     ExpirePeriod          time.Duration
     TransferTimeoutPeriod time.Duration
     IsFree                bool // tier-id 0 → render upsell instead of empty-state hint
+    Reason                vault.Reason   // an empty page's, for a viewer without a plan
+    Reward                *reward.Status // the terms Reason is of
 }
 ```
 
 Per-pledge states in the table: `Frozen` (the VP cell, cyan snowflake — not a pill — with the time left under the amount), `Expiring` (pink pill, clock, the time to removal under it), `Saved` (Vault's purple pill with its layers). These describe **VP claimability**, not the resource's content state — the dashboard subtitle calls this out for users.
 
 **Frozen row** (2026-10-26). The amount keeps its snowflake (`role="img"` added to its `aria-label` `vault.pledges.frozen`: without the role some screen readers skip the label; not checked with one), and under it, as visible text — a `title` is all a phone never shows — `vault.pledges.frozenLeft` ("13 h 20 min left", `text-[11px] text-w-sub`, its own line like Expiring's time under its pill). The VP column is a fixed `w-24`, its cell `px-1`: daisyUI's td padding left 64 of the 96px to the text, which wrapped "13 h 20 min / left" even at 1280px and could not hold de's or pl's duration whole (77 and 82px at 11px Inter). Measured in a 360px iframe viewport (a real one: `sm:` off) with the built CSS, every locale's line fits without overflowing and its duration never splits: one line in en, nl, ru and tr, two in cs, de, es, fr, it, pl and pt ("noch / 13 Std. 20 Min."); the columns keep their widths (32/14/96/144px: the name column's 14px is the squeeze described under Width, not this line), no horizontal page scroll; at 1280px en is one line. The status guide's Frozen row (`vault.pledges.frozenDesc`, also the disabled box's title in select mode) states the configured period: "A new pledge is frozen for 24 h and can't be removed until then. The time left is shown under its points." — absent when no freeze is configured. `handlers/vault` `TestVaultFrozenRowSaysTimeLeft`.
+
+**The trial copy's row** (`docs/rewards.md`). Under the badge the pledge taken as the Vault reward says until when the copy is kept (`data-vault-reward`, `text-[11px] text-w-sub` as Expiring's time, the text `vault/reward-state` shares with the modal), by `reward.StateOf` of `EnrichedPledge.Reward`:
+
+- pending: "the days start once we have it" — the copy is still loading, nothing is counted yet;
+- otherwise: until which date. Over, the same: the row goes with the next `vault reap`.
+
+Not said once the balance keeps the copy, on a plan or not: the pledge is then one like any other (`EnrichedPledge.Reward` is nil).
+
+It stands in the status cell and not under the name: at 320–360px the name's column is 0–14px wide. Measured 2026-12-24 in headless Chrome with the built CSS at 320, 360 and 1024px: every locale's line stays inside the cell, in two to four lines on a phone. `isFreeTier` is the tier's and knows nothing of the reward: the upsell stands where the table is empty, and an account with a trial copy has a row. The date is localized by `progress.js`, on a page with no live row too. A row without a trial copy did not change (`TestVaultPageFixtureIsCurrent`, `TestVaultRowSaysTheReward`).
 
 **Durations** — the template func `duration $.Lang d` (`web.Helper.Duration`), here and on the help page: the two largest units in the page's language, from the download ETA's keys (`offer.eta.*`: abbreviated, so no plural forms and short enough for this column), one unbreakable token: every space in it is a no-break one, the one between its parts too — the strings keep a plain space there for the download ETA, and a phone broke "13 h / 20 min", the number a frozen pledge's line is there to say, in every modal. Rounded up to the minute (to the hour from 48 h), rounding before splitting ("1 h", never "60 min"): it counts a wait, and a rounded-down "13 h" of 13 h 20 min sends the user back into a refusal. Under a minute is "1 min". Days only from 48 h, so the 24 h freeze reads "24 h" and the 7-day expiry "6 d 23 h". It replaced `durafmt`, which is English only: the Russian help page said "замораживаются на 1 day", the dashboard's Expiring time "5 hours" in every language (`services/web` `TestDurationRoundsUpInTheViewersLanguage`). The Expiring time rounds up too — up to a minute (an hour beyond 48 h) more than is left before removal. A duration can end in a dot (de "Std.", pl "godz." and "d.", ru "дн."), so no sentence ends right on its placeholder: four ru and pl help-page sentences read "7 дн.." and "7 d.." (`handlers/instructions` `TestVaultHelpNamesTheRealButton` fails on a double stop in any locale; `TestVaultFreezeLinesInEveryLocale` on the modal's lines).
 
@@ -371,7 +423,9 @@ Shown in the resource page's header for authenticated users when vault is availa
 
 The help page (`templates/views/instructions/vault.html`) names the button by `vault.keepAvailable`, put into `instructions.vault.howStep1` as `{{.Action}}` at render time — the step had its own copy of the label, which stayed "Keep This Torrent Available" long after the button was renamed (`handlers/instructions` `TestVaultHelpNamesTheRealButton`).
 
-### Pledge Add Modal — `templates/partials/vault/pledge-modal/add.html`, `add/success.html`
+### Pledge Add Modal — `templates/partials/vault/pledge-modal/add.html`, `add/success.html`, `card.html`
+
+Two looks of one form. The control group of the next steps (`docs/next_steps.md`) has the one of this section's first half; everybody else the framed one ("The framed window" below), which says the same with other words and no points.
 
 States: sufficient VP → confirm form; insufficient VP → upgrade link; success (just pledged: `?from=/vault/add&status=success`, honoured only over a pledge of the viewer's own, 2026-12-18) and saved (`Funded`: the viewer's own pledge is funded) — both `add/success.html`, vaulted or not; error.
 
@@ -386,16 +440,36 @@ The lines are one partial, `vault/pledge-modal/freeze-note` (`freeze-note.html`,
 **Vault's word only to the resource's pledgers** (owner, 2026-12-18). Vault is per-user storage deduplicated per resource. On 2026-12-13 the badge above was shown to every viewer, anonymous ones included, and a signed-in viewer without a pledge read in the modal "Already stored in Vault. Your pledge adds it to My Vault and keeps it there even if others remove theirs." (`vault.storedByOthers`); a private torrent's refusal said "A copy of this torrent is kept in Vault" to any signed-in viewer without a tracker record. To a stranger all of it read as Webtor sharing one user's stored files with others. Now the resource's Vault state is said only to a viewer with a pledge of their own on it: a `vault.pledge` row of theirs, funded or not (`vault.GetPledge` non-nil — the library's Vault mark asks the same; the header's "Saved to Vault" also needs that pledge funded, and the resource). Anonymous viewers never have one, and nothing is read for them; nor for a resource without a `vault.resource` row. Anyone else:
 
 - **the status** shows a stored copy as the file whole in our cache ("Cached" / «В кэше», 100%, the cache node, no Vault word, no purple, no date) and a transfer under way, queued or failed not at all — the seeder's own status, as if nobody had pledged (`vaultShown`, `docs/transfer_status.md` "Who is shown Vault's states"). The bytes still come from the copy: dedup and serving do not change (rest-api's `~v`).
-- **the pledge modal** says nothing of the resource's state: the line is gone, and `vault.storedByOthers` with it from all 12 locales. What the click costs is still said by the freeze line (`vault.freezeNotice`).
+- **the pledge modal** says nothing of the resource's state, but for a viewer with a trial left, whom the framed window tells the torrent is cached, the badge's own word (`vault.plan.cached`, below): the line is gone, and `vault.storedByOthers` with it from all 12 locales. What the click costs is still said by the freeze line (`vault.freezeNotice`).
 - **the saved view** (`add/success.html`, which says `vault.alreadyStored` for a vaulted row) opens only over a pledge of the viewer's: `?from=/vault/add&status=success` is anyone's to type, and without one it is the ordinary form (`prepareVaultPledgeAddForm` reads the viewer's pledge whenever the row exists, funded or not).
 - **the private refusal**'s `private.page.vaultKept` is added only over a pledge of the viewer's (`Handler.vaultKept`, the status's `ownPledge` read).
 - **Remove Pledge** with nothing of the viewer's to remove answers the same whether the resource has a row or not (`deletePledge`'s `errNoPledge`, `error.not_found` "Resource not found."), as the JSON API's 404 "no pledge for this resource" already did. It said "Resource not found." for no row and the generic error over someone else's: two clicks on `?pledge-remove-form=true` told any signed-in user whether someone else had the resource in Vault (`TestRemoveUploadPledgeRefused`, its last step).
 
 The pledger's view does not change: the badge "Stored in Vault", Vault's node, the hints, a link's "Vault copy of <date>", the saved view, the My Vault rows. Not changed either, and not Vault's word: Discover's "Instant" chip and Stremio's `[⚡WT]` (`docs/cache_index.md`: they never name Vault), the Save to Vault button's label (per viewer already), the JSON API's `funded_vp` (pledgers only). Umami's `stored` stays the resource's fact at render, whoever the viewer (`docs/analytics.md`). `TestPledgeModalSaysNothingOfOthers`, `TestPledgeFormPageSaysStored`, `TestPrivateRefusalPage` ("kept in Vault"), and the status's in `handlers/resource/vault_shown_test.go`.
 
-### Pledge Remove Modal — `templates/partials/vault/pledge-modal/remove.html`
+**The framed window** — `pledge-modal/card.html`, an offer card (`docs/uikit.html` §29) instead of the box above. `pledge-modal.html` draws it for everyone but the control group of the next steps, and for `?surface=no-peers` in either (below); the control group's box is byte for byte as it was (`TestVaultModalWithoutRewardIsUnchanged`, `TestVaultRemovalIsUnchanged`). One form at a time: after a removal on a page with `?pledge-form=true` in its address both are here, and the removal is drawn. No points in it but in the texts of uploads and links: a torrent takes gigabytes. The first row that holds:
 
-States: frozen; confirmation; success; error. Frozen — still reachable by its URL (`?pledge-remove-form=true`) and from a page an older deploy rendered: the same `vault.frozenFor` line with the time left (`VaultPledgeRemoveForm.FrozenFor`, `FreezePeriod`) in place of "come back later when the freeze period expires", which gave no time (`vault.frozen`, deleted).
+| State | Says | Action | Lower row, left to right |
+|---|---|---|---|
+| success, or `Funded` | the saved view's texts (`saved-text`, shared with `add/success.html`) | — | on a trial copy, not on a plan: the plan button, outlined; "Got it!"; Remove unless frozen or an upload's |
+| error | `vault.error` and the reason | — | "Ok" |
+| an upload with nothing finished | `vault.uploadEmpty` | — | "Ok" |
+| `Reason` `try` | `vault.reward.lead` + `.terms`: the size and the days of the terms; a private torrent's warning | starts the trial copy: `reward=1`, `surface`, `_csrf` to `POST /vault/add` | the plan button, outlined; "Cancel" |
+| `Space.Fits` | what it does, what it takes and what is free, the bar, a private torrent's warning; small: kept while subscribed (`hasPlans` and on a plan), when it can be removed (an upload's `vault.uploadNotice`) | `POST /vault/add` for points | "Cancel" |
+| `Reason` `too-big`, `used`, `plan` | the trial's limit and the torrent's size; that more, or any, takes a subscription; with a trial left and a finished copy here (`Vaulted`), that the torrent is cached and the trial is for another one (`vault.plan.cached`: the page's own word, not Vault's, whoever keeps the copy) | disabled | the plan button, filled; "Cancel" |
+| no room | `vault.plan.short` with the numbers, the bar; to remove something, a larger plan, or both | disabled | "Compare plans" to `/donate` when a larger plan has room; "Cancel" |
+
+- The plan button is `vault/plan-cta`, surface `vault-window` (`docs/offers.md`). The button of the action says `vault.startInBackground` for a torrent, `vault.storeInVault` for an upload and a link: their bytes are here or a click away, there is nothing to wait for.
+- **`VaultPledgeAddForm.Reason`** (`addReward`) is `vault.RewardReason`'s answer for a viewer without a plan, `Reward` the whole status with the terms. A pledge on a trial that the balance does not keep (`EnrichedPledge.Reward`, what `/vault` says its row by) is `own` for anybody: on a plan whose points are taken, and in the hour between the end of the days and the next reap. The saved view then has the copy's state (`vault/reward-state`) in place of `vault.pledgeSuccess` and `vault.alreadyStored`: a copy on its way may never come, and one that is in goes on its date. On its way, `action.noPeers.wait.kept` stands above it. In either group.
+- **`Space`** (`VaultSpace`), read for this window alone: the sizes (`vault.GB`: what it takes is rounded up where it does not fit, so it never reads as less than what is free), the bar's percents, and `Larger`, the Vault of the smallest plan on sale with room for the torrent beside the rest (`offer.Service.VaultAbove`). Unlimited points: no bar, no "free".
+- **`?surface=no-peers`** is written only by an offer of the trial copy, the no-seeders card's for a guest and for a private torrent (`docs/warmup.md`; the rest start it on the card). The arm is a browser's, and such a link may be opened in another one, so the form is the treatment's in either. The surface goes on with the start; without one it is `modal`. A guest gets here only in the browser that asked for the sign-in letter: the way back is kept in its session (`return-url`, `handlers/auth`), not in the letter. A letter opened in another browser ends at the library and the profile, as after any other sign-in, and the trial copy is still to be taken from the torrent's page.
+- **A refused start** (`vault.reward.unavailable`, `vault.reward.tooBig`: the trial was taken in another tab, the size turned out larger) is no error where the window itself says why and what next: with `Reason` `too-big`, `used` or `plan` the status is dropped (`saysWhy`). So it is for `vault.reward.unavailable` on a plan, taken in another tab: the window is the ordinary one of a member, with the space and the form on points. In the control group, for any other key and while the trial can still be had it is the error it was.
+
+A reward that cannot be read is `plan`, with a Warn: a subscription is the way that holds for sure. `handlers/resource/reward_modal_test.go`: every state in every language (`TestVaultWindowFrame`), the words and the buttons (`TestVaultModalSaysWhy`, `TestVaultModalForAMember`), the numbers (`TestNewVaultSpace`), the refusals (`TestVaultModalAfterARefusal`).
+
+### Pledge Remove Modal — `templates/partials/vault/pledge-modal/remove.html`, `card.html`
+
+States: frozen; an upload's (never removed, `vault.uploadNotice`); confirmation; success; error. Outside the control group the same states and events in the frame of an offer (`card-remove`): Remove is the card's action, the way out stands in the lower row. Frozen — still reachable by its URL (`?pledge-remove-form=true`) and from a page an older deploy rendered: the same `vault.frozenFor` line with the time left (`VaultPledgeRemoveForm.FrozenFor`, `FreezePeriod`) in place of "come back later when the freeze period expires", which gave no time (`vault.frozen`, deleted). Success says the points are back (`vault.removeSuccess`), unless there were none. `POST /vault/remove` decides it from the pledge it takes out (`Vault.TrialOf`), not from the viewer's plan: a trial copy (`docs/rewards.md`) took no points, whatever its owner has bought since. It says `vault.reward.removed` — saving the torrent again takes a plan — or, where that is not so (the copy was still on its way, which leaves the try to the account, or the owner is on a plan), `vault.removed` alone. The redirect carries the words in `message`, and the window knows them by it (`removedKey`, `VaultPledgeRemoveForm.Removed`).
 
 `handlers/resource` `TestVaultConfirmSaysTheFreezeBeforeTheClick`, `TestVaultFrozenPledgeSaysWhenRemoveWorks`, `TestVaultJustFrozenPledgeSaysThePeriodOnce`, `TestVaultFreezeLinesInEveryLocale` (all 11 locales fill both lines' placeholders with their own durations, with no double stop). Measured from these templates with the built CSS in a 360px iframe viewport, all 11 locales: a line takes three to six lines (pl's frozen line six), nothing overflows, no duration splits across lines; screenshots at 360 and 1280px for en, de, ru, pl.
 
@@ -403,7 +477,7 @@ States: frozen; confirmation; success; error. Frozen — still reachable by its 
 
 - Sets `d.Vault = s.vault != nil`
 - `prepareVaultButton` → determines button text based on pledge status
-- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge
+- `prepareVaultPledgeAddForm` → calculates VP stats, required VP, torrent size; the freeze period, and `FrozenFor` of the viewer's own pledge; what a viewer without a plan can have and how much space the torrent takes (`addReward`)
 - `prepareVaultPledgeRemoveForm` → `FrozenFor` of the viewer's pledge and the freeze period
 
 ## Vault API SDK — `services/vault/api.go`
@@ -427,16 +501,16 @@ Helper methods: `IsStored()`, `IsFailed()`, `IsProcessing()`, `GetProgress()`.
 |--------|------|----------|---------|
 | `GetResource` | GET | `/resource/{id}` | Resource or 404 |
 | `GetResourceCached` | GET | `/resource/{id}` | Cached (1min TTL) |
-| `PutResource` | PUT | `/resource/{id}` | 202 Accepted |
+| `PutResource` | PUT | `/resource/{id}` | 202 Accepted. `low_priority: true` in the body for a transfer nobody pays for: the Vault runs at most `LOW_PRIORITY_MAX` (its own setting) of those at a time. `GetResource` answers the field. A Vault without it ignores it and fetches the resource as any other |
 | `DeleteResource` | DELETE | `/resource/{id}` | 202 Accepted |
 
 Constructor `NewApi` returns `nil` if `VAULT_SERVICE_HOST` is empty.
 
 ## Business Rules
 
-1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access
+1. **Balance**: non-negative, `NULL` = unlimited, synced with claims on every access; never pays for the pledge of a running reward
 2. **Pledges**: cannot exceed available VP; cannot remove frozen pledge; one per user per resource; freeze determined dynamically
-3. **Resources**: funded when `funded_vp >= required_vp`; abandoned expired resources deleted after 1 day, expired with unfunded pledges after 7 days; vaulted resources can expire if underfunded
+3. **Resources**: funded when `funded_vp >= required_vp`; abandoned expired resources deleted after 1 day, a trial copy nobody pledges for at the end of its days, expired with unfunded pledges after 7 days; vaulted resources can expire if underfunded
 4. **Transactions**: all balance ops logged in tx_log; balance never zero; OpTypeFund always negative, OpTypeClaim always positive
 5. **Concurrency**: `SELECT FOR UPDATE` for all balance-changing operations
 6. **Copyright**: if torrent is blocked/removed by copyright holders, it may disappear from vault
@@ -494,6 +568,31 @@ Three guards, because a lowered balance ends in content deleted from S3:
 
 Every run logs `balance resync done` with `checked` / `changed` / `lowered` / `skipped` (users whose claims failed or came with `pass_unknown`). For agents reading the log: `skipped` close to `checked` is a `part="pass"` failure in claims-provider (`claims_context_errors_total{part="pass"}`), not a wave of claims errors per user — there are no per-user lines for it.
 
+
+It returns the accounts whose balance is now what this run's claims give, already or after `UpdateUserVP`: "Vault reward end" below ends the trial copies of these alone. An account whose claims failed, whose update failed or kept the balance, is not among them, and nobody is when the claims look broken.
+
+## Vault reward end (reaper)
+
+A reward's free days (`docs/rewards.md`) start when `resource.vaulted` arrives: `handlers/event/resource.go` calls `models.StampVaultRewardEnds`, which dates every reward whose resource is `vaulted` and that has no date yet: `vaulted_at` plus the days in the reward's own row, the claims are not asked (Info `vault reward dated`, or Warn `failed to date vault rewards`).
+
+Every `vault reap` run then calls `Vault.SettleRewards` with the accounts whose balance it knows:
+
+1. `StampVaultRewardEnds` again, for what the event failed to date and for a pledge that found the finished copy in the Vault. It goes by the row's `vaulted`: an event that never came leaves the row saying the transfer is on its way, for a reward as for a paid pledge, and this does not help
+2. `DeleteVaultRewardsWithoutPledge`: a reward left without a date and without its pledge goes back, with the same `vault reward returned` line as in `RemovePledge`. Two ways lead there: a copy that arrives while the reaper is timing its transfer out is deleted with the resource, and a release older than rewards, run on the same database, removes pledges without looking at `reward`. After step 1, so a reward whose copy is still there gets its date and stays spent
+3. For each account whose reward is over with its pledge still funded and more funded than the balance covers (`GetOverfundedVaultRewardUsers`): `settleRewardUser` on the balance read under the row's lock. A plan that raised it since the account was chosen counts. The pledge of a reward that is over and that this balance does not hold beside the other funded pledges (`heldBy`) loses its funding and is deleted in the same transaction, with its `tx_log` entry (`EndFreeCopy`), and the resource's `expired_at` becomes the reward's `ends_at` when no pledge is left. The list of expired resources is read after that, so the copy goes with the same run. If the Vault does not answer, the row stays and the next run lists it again
+
+This is the only place that deletes a pledge for its reward's end, so what it leaves alone matters as much:
+
+- **An account whose balance is not known** ("Balance resync") waits for the next run with its pledge funded, whatever the reason: failed claims, a gift the claims could not read (`pass_unknown`), too many drops at once. Otherwise a paid plan nobody has told us of would lose its copy. One Warn a run, `vault rewards left: balance not known` with `count`
+- **A reward's pledge without its funding before the pass** is one a paid plan covered and no longer does: `UpdateUserVP` took it off. It lives out `VAULT_RESOURCE_EXPIRE_PERIOD` like any other pledge of that plan
+- **Somebody else's pledge** on the resource, funded or not, keeps the copy: unfunded ones for the expire period from now
+- **The account's own ordinary pledges**. Points go to them first, by age, then to those started as a trial in the order their days end (`freeLast`), so the end of a trial takes nothing away from a copy the points pay for. The pass touches no other pledge: one that waits for points goes on waiting, and takes no copy's place, a kept trial's included. A pledge made on the torrent of a reward after the reward's own was removed is an ordinary one, whether the days are over or not (`rewardOf`)
+
+A trial's pledge removed by hand while its days run leaves the copy until the end of the days or the abandoned period, whichever is first; removed after them, before the reap, until that reap.
+
+Nothing else ends it: `UpdateUserVP` recalculates only when the balance changes, the end of a reward changes none, and a change of it leaves such a pledge funded unless the balance before held it. The pledge goes through `defundPledge` first, not a bare `funded = false`, which would leave `funded_vp` without a funded pledge: a ghost.
+
+The order in a run: balances, rewards, `RepairFunding`, the list of expired resources. If the pass fails (Warn `failed to settle vault rewards`; for one account `failed to settle vault reward`), the run goes on and the trial pledges stay funded until the next one. Otherwise every run logs `vault rewards settled` with `dated` and `settled`, the accounts whose funding changed.
 
 ## Links (url-import Э3)
 

@@ -250,7 +250,7 @@ func TestPrivateRefusalPartialRenders(t *testing.T) {
 	}
 
 	out := render("en", signIn)
-	if !strings.Contains(out, `/login?return-url=%2f`+privHash) {
+	if !strings.Contains(out, `/login?from=private&return-url=%2f`+privHash) {
 		t.Errorf("no sign-in link back to the page:\n%s", out)
 	}
 	for _, banned := range []string{`enctype="multipart/form-data"`, tr("en", "private.page.vaultKept")} {

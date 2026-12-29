@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -126,4 +128,75 @@ func callPositions(t *testing.T, file, fn string) map[string]token.Pos {
 		})
 	}
 	return pos
+}
+
+// The bucket is read from the session's id: mounted before the session
+// middleware, every new browser's first page has none. Right after it, ahead
+// of everything that renders a page.
+func TestNextStepControlComesRightAfterTheSession(t *testing.T) {
+	pos := callPositions(t, "serve.go", "serve")
+	mw := pos["nsc.Middleware"]
+	if mw == 0 || mw < pos["sess.RegisterHandler"] || mw > pos["a.RegisterHandler"] {
+		t.Errorf("nsc.Middleware at %v; want after sess.RegisterHandler (%v), before a.RegisterHandler (%v)",
+			mw, pos["sess.RegisterHandler"], pos["a.RegisterHandler"])
+	}
+}
+
+// The route that hides the checklist needs the CSRF check and the request's
+// arm, and its error page draws the navbar, with the settings, the checklist,
+// the Vault link and the unread badge of the request. All of that is mounted in serve.go and not by the handler:
+// its own tests pass with the route above the middleware or exempt from CSRF.
+func TestVisibilityNeedsTheCSRFToken(t *testing.T) {
+	const route = "/onboarding/visibility"
+	pos := callPositions(t, "serve.go", "serve")
+	handler := pos["wob.RegisterHandler"]
+	if handler == 0 {
+		t.Fatal("serve does not call wob.RegisterHandler")
+	}
+	for _, mw := range []string{"sess.RegisterHandler", "nsc.Middleware", "usettings.Middleware", "w.OnboardingMiddleware", "w.SetVaultEnabled", "w.SetUnreadNotifications"} {
+		if p := pos[mw]; p == 0 || p > handler {
+			t.Errorf("%s must be mounted before wob.RegisterHandler", mw)
+		}
+	}
+
+	f, err := parser.ParseFile(token.NewFileSet(), "serve.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exempt []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) != 3 {
+			return true
+		}
+		if sel, ok := call.Fun.(*ast.SelectorExpr); !ok || sel.Sel.Name != "RegisterHandler" {
+			return true
+		} else if x, ok := sel.X.(*ast.Ident); !ok || x.Name != "sess" {
+			return true
+		}
+		list, ok := call.Args[2].(*ast.CompositeLit)
+		if !ok {
+			t.Fatal("the CSRF exemptions of sess.RegisterHandler are no longer a literal")
+		}
+		for _, el := range list.Elts {
+			lit, ok := el.(*ast.BasicLit)
+			if !ok {
+				t.Fatal("a CSRF exemption is not a string literal")
+			}
+			s, err := strconv.Unquote(lit.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			exempt = append(exempt, s)
+		}
+		return false
+	})
+	if len(exempt) == 0 {
+		t.Fatal("no CSRF exemptions found in serve.go")
+	}
+	for _, prefix := range exempt {
+		if strings.HasPrefix(route, prefix) {
+			t.Errorf("%s is exempt from CSRF by the prefix %q", route, prefix)
+		}
+	}
 }

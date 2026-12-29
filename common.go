@@ -2,11 +2,13 @@ package main
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	enr "github.com/webtor-io/web-ui/services/enrich"
 	ku "github.com/webtor-io/web-ui/services/kinopoisk_unofficial"
 	"github.com/webtor-io/web-ui/services/omdb"
@@ -29,6 +31,8 @@ func configureRecommendations(f []cli.Flag) []cli.Flag {
 func makeEnricher(c *cli.Context, cl *http.Client, pg *cs.PG, sapi *api.Api, aiCl ac.Client) *enr.Enricher {
 	var mdMappers []enr.MetadataMapper
 	var epMappers []enr.EpisodeMapper
+
+	cl = &http.Client{Transport: &outageGuard{next: cl.Transport}, Timeout: 20 * time.Second}
 
 	// Setting TMDB API (first priority)
 	tmdbApi := tmdb.New(c, cl)
@@ -64,11 +68,13 @@ func makeEnricher(c *cli.Context, cl *http.Client, pg *cs.PG, sapi *api.Api, aiC
 	}
 
 	// Setting AI Resolver — last-resort identifier when every title-search
-	// provider misses. Returns nil when the feature flag is off or the
-	// shared AI client is missing; the Enricher then skips the AI
-	// fallback path entirely.
+	// provider misses, the reader of film packs and the judge of doubtful
+	// matches. Returns nil when the feature flag is off or the shared AI
+	// client is missing; the Enricher then skips all three.
 	aiResolver := enr.New(c, aiCl, pg)
 
 	// Setting Enricher
-	return enr.NewEnricher(pg, sapi, mdMappers, epMappers, aiResolver)
+	en := enr.NewEnricher(pg, sapi, mdMappers, epMappers, aiResolver)
+	en.Known = common.DemoFilms(c)
+	return en
 }

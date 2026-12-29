@@ -66,3 +66,22 @@ func TestUserFromContextCarriesPatreonLinkedAt(t *testing.T) {
 		}
 	}
 }
+
+func TestUserFromContextCarriesOnboardingDoneAt(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	for name, c := range map[string]struct {
+		row  *models.User
+		want *time.Time
+	}{
+		"marked":     {&models.User{UserID: uuid.NewV4(), OnboardingDoneAt: &at}, &at},
+		"not marked": {&models.User{UserID: uuid.NewV4()}, nil},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req = req.WithContext(context.WithValue(req.Context(), UserContext{}, c.row))
+		got := GetUserFromContext(&gin.Context{Request: req}).OnboardingDoneAt
+		if (got == nil) != (c.want == nil) || got != nil && !got.Equal(*c.want) {
+			t.Errorf("%s: OnboardingDoneAt = %v, want %v", name, got, c.want)
+		}
+	}
+}

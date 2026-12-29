@@ -16,6 +16,7 @@ import (
 
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics/metricstest"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -33,6 +34,11 @@ var trialPlan = &offer.Offer{Tier: "silver", PeriodDays: 30, TrialDays: 7, URL: 
 // default noindex, and a resource catch-all like handlers/resource's, which
 // must not win over /trial.
 func serve(t *testing.T, o *offer.Offer, target string) *httptest.ResponseRecorder {
+	return serveAs(t, nextstep.Assignment{Bucket: -1, Arm: nextstep.ArmTreatment}, o, target)
+}
+
+// serveAs is serve for a browser the next-steps middleware has assigned.
+func serveAs(t *testing.T, a nextstep.Assignment, o *offer.Offer, target string) *httptest.ResponseRecorder {
 	t.Helper()
 	root, err := os.OpenRoot("../../locales")
 	if err != nil {
@@ -41,6 +47,9 @@ func serve(t *testing.T, o *offer.Offer, target string) *httptest.ResponseRecord
 	defer root.Close()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		c.Request = c.Request.WithContext(nextstep.WithAssignment(c.Request.Context(), a))
+	})
 	r.Use(web.NoindexDefault(false))
 	r.Use(i18n.GinMiddleware(i18n.New(root.FS())))
 	h := &Handler{offers: fakePromo{o}}
@@ -128,7 +137,7 @@ func TestTrialIsNoindex(t *testing.T) {
 // button on the site it came from.
 func TestTrialVisitsAreCounted(t *testing.T) {
 	get := func(target, campaign, from string) float64 {
-		return metricstest.Counter(t, "webui_trial_shortlink_total", map[string]string{"target": target, "campaign": campaign, "from": from})
+		return metricstest.Counter(t, "webui_trial_shortlink_total", map[string]string{"target": target, "campaign": campaign, "from": from, "arm": "treatment"})
 	}
 	type series struct{ target, campaign, from string }
 	cases := []struct {
@@ -219,6 +228,49 @@ func TestTrialLogsTheSurface(t *testing.T) {
 		}
 		if c.raw != "" && raw != c.raw {
 			t.Errorf("%s: from_raw=%q, want %q", c.path, raw, c.raw)
+		}
+	}
+}
+
+// The line and the counter say which side of the next-steps split the click
+// came from: the bucket in the log (never -1; 0 is a bucket), the arm on the
+// counter. docs/analytics.md, "Next-steps control group".
+func TestTrialCarriesTheBucket(t *testing.T) {
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	count := func(arm string) float64 {
+		return metricstest.Counter(t, "webui_trial_shortlink_total", map[string]string{"target": "checkout", "campaign": "none", "from": "grace", "arm": arm})
+	}
+	cases := []struct {
+		a      nextstep.Assignment
+		bucket any
+	}{
+		{nextstep.Assignment{Bucket: 7, Arm: nextstep.ArmControl}, 7},
+		{nextstep.Assignment{Bucket: 0, Arm: nextstep.ArmControl}, 0},
+		{nextstep.Assignment{Bucket: -1, Arm: nextstep.ArmTreatment}, nil},
+	}
+	for _, c := range cases {
+		hook.Reset()
+		before := count(c.a.Arm)
+		serveAs(t, c.a, trialPlan, "/trial?from=grace")
+		if d := count(c.a.Arm) - before; d != 1 {
+			t.Errorf("%+v: counter moved by %v, want 1", c.a, d)
+		}
+		var e *log.Entry
+		for _, x := range hook.AllEntries() {
+			if x.Message == "trial shortlink" {
+				e = x
+			}
+		}
+		if e == nil {
+			t.Fatalf("%+v: no trial shortlink line", c.a)
+		}
+		got, has := e.Data["nx_bucket"]
+		if c.bucket == nil && has {
+			t.Errorf("%+v: nx_bucket=%v on a browser without a bucket", c.a, got)
+		}
+		if c.bucket != nil && got != c.bucket {
+			t.Errorf("%+v: nx_bucket=%v, want %v", c.a, got, c.bucket)
 		}
 	}
 }

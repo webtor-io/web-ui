@@ -1,6 +1,14 @@
+{{/* The Save to Vault window and the one that takes a torrent out. The control
+     group's box is as it was, byte for byte; everybody else's, and that of a
+     trial copy promised by a link opened in a control browser, is an offer card,
+     one form at a time: after a removal both may be here. */}}
 {{ define "vault/pledge-modal" }}
 {{ if or .Data.VaultPledgeAddForm .Data.VaultPledgeRemoveForm }}
+{{- $framed := ne .Ctx.Arm "control" }}{{ with .Data.VaultPledgeAddForm }}{{ if eq .RewardSurface "no-peers" }}{{ $framed = true }}{{ end }}{{ end }}
 <dialog class="modal" open>
+    {{ if $framed -}}
+    {{ template "vault/pledge-modal/framed" . }}
+    {{- else -}}
     <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
         {{ if .Data.VaultPledgeAddForm }}
             {{ template "vault/pledge-modal/add" withContext .Ctx .Data.VaultPledgeAddForm }}
@@ -9,6 +17,7 @@
             {{ template "vault/pledge-modal/remove" withContext .Ctx .Data.VaultPledgeRemoveForm }}
         {{ end }}
     </div>
+    {{- end }}
     <form method="dialog" class="modal-backdrop">
         <button tabindex="-1" aria-hidden="true">close</button>
     </form>

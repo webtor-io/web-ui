@@ -4,15 +4,19 @@ import (
 	"context"
 	"html/template"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
 	uuid "github.com/satori/go.uuid"
+	proto "github.com/webtor-io/claims-provider/proto"
 	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/models/pgtest"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	w "github.com/webtor-io/web-ui/services/web"
 )
 
@@ -318,6 +322,56 @@ func TestLibraryButtonOwnUpload(t *testing.T) {
 	for _, id := range []string{torrentT, kind1} {
 		for _, f := range []*CollectForm{coll(), nil} {
 			checkPage(t, render(t, id, true, f, writable), []string{"In library", `action="/lib/remove"`, "Remove from library"}, []string{"/upload/delete", "Delete all"})
+		}
+	}
+}
+
+// Without an account "Add to library" is the sign-in and back to the page. The
+// torrent it names is saved by lib/saveAtSignIn.js then; the control group's
+// link names none.
+func TestLibraryButtonGuest(t *testing.T) {
+	res := &ExtendedResource{ResourceResponse: &ra.ResourceResponse{ID: torrentT}}
+	tpl, err := template.New("button.html").Funcs(intentFuncs(t)).ParseFiles("../../templates/partials/library/button.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for arm, saves := range map[string]bool{nextstep.ArmTreatment: true, "": true, nextstep.ArmControl: false} {
+		ctx := &w.Context{Lang: "en", CSRF: "tok", Path: "/" + torrentT, User: &auth.User{}, Arm: arm}
+		out := execute(t, tpl, "library/button", &w.CtxData{Ctx: ctx, Data: res})
+		if !strings.Contains(out, `href="/login?from=library&return-url=%2f`+torrentT+`"`) ||
+			!strings.Contains(out, `data-umami-event="add-to-library-anonymous"`) ||
+			strings.Contains(out, "<form") || strings.Contains(out, "/lib/") {
+			t.Errorf("arm %q: %q", arm, out)
+		}
+		if strings.Contains(out, ` data-save-at-sign-in="`+torrentT+`"`) != saves || strings.Contains(out, "data-save-at-sign-in") != saves {
+			t.Errorf("arm %q: saves at the sign-in, want %v: %q", arm, saves, out)
+		}
+	}
+	// A member's form has no _csrf field: gin-csrf reads it before the header
+	// the script sends, so a stale tab's would refuse a request the header lets
+	// through.
+	out := libraryButton(t, signedIn, res)
+	if !strings.Contains(out, `action="/lib/add"`) || strings.Contains(out, "_csrf") || strings.Contains(out, "data-save-at-sign-in") {
+		t.Errorf("member: %q", out)
+	}
+}
+
+// A save may finish the library step of the checklist: the button's container
+// asks for the nav, whose counter shows it, as #content does.
+func TestLibraryButtonUpdatesTheNav(t *testing.T) {
+	tpl := resourceTemplates(t)
+	update := regexp.MustCompile(`data-async-update-nav="[^"]*"`)
+	for name, enriched := range map[string]bool{"plain": false, "enriched": true} {
+		gd := intentPage("", false)
+		if enriched {
+			gd.Movie = creditsMovie("tt1")
+		}
+		ctx := pageContext("en", gd)
+		ctx.Claims = &claims.Data{Context: &proto.Context{Tier: &proto.Tier{Id: 0}}, Claims: &proto.Claims{Site: &proto.Site{NoAds: false}}}
+		out := execute(t, tpl, "main", ctx)
+		want := update.FindString(openTag(t, out, `id="content"`))
+		if got := update.FindString(openTag(t, out, `id="library-button"`)); want == "" || got != want {
+			t.Errorf("%s: #library-button has %q, #content %q", name, got, want)
 		}
 	}
 }

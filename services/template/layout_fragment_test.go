@@ -17,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/recommendations"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/turnstile"
@@ -63,7 +64,8 @@ func TestLayoutNamingAnotherPagesFragment(t *testing.T) {
 		WithHelper(helpers.NewVideoContentHelper()).
 		WithHelper(action.NewHelper()).
 		WithHelper(resource.NewHelper("secret")).
-		WithHelper(&gift.Helper{})
+		WithHelper(&gift.Helper{}).
+		WithHelper(&reward.Helper{})
 	for _, p := range []string{"*", "ext/*", "auth/*", "discover/*"} {
 		tm.MustRegisterViews(p)
 	}
@@ -131,5 +133,12 @@ func TestLayoutFragmentFailingIsStill500(t *testing.T) {
 	rec := xhr(tm, "page", map[string]string{"X-Layout": `{{ template "ok" . }}`})
 	if rec.Code != http.StatusOK || rec.Body.String() != `<template data-async-fragment="main">[ok]</template>` {
 		t.Errorf("a fragment the view has: %d %q", rec.Code, rec.Body.String())
+	}
+	// Whatever answers under the page's URL to a script must not be what the
+	// browser restores a tab from.
+	for name, layout := range map[string]string{"a fragment": "ok", "a failure": "main", "a missing one": "nothing"} {
+		if got := xhr(tm, "page", map[string]string{"X-Layout": `{{ template "` + layout + `" . }}`}).Header().Get("Cache-Control"); got != "private, no-store" {
+			t.Errorf("%s: Cache-Control %q, want private, no-store", name, got)
+		}
 	}
 }

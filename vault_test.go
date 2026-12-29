@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/claims/claimstest"
 	"github.com/webtor-io/web-ui/services/notification"
 )
@@ -29,6 +31,30 @@ type mockReaperStore struct {
 	ghostResourcesErr   error
 	userVPs             []vaultModels.UserVP
 	userVPsErr          error
+	repairErr           error
+	repaired            int
+	changedResources    map[string]*vaultModels.Resource // as read again; nil: gone
+	order               *[]string
+}
+
+// step notes what a run did, in order, for the tests that ask.
+func step(order *[]string, name string) {
+	if order != nil {
+		*order = append(*order, name)
+	}
+}
+
+func (m *mockReaperStore) RepairFunding(_ context.Context) ([]string, error) {
+	step(m.order, "repair")
+	m.repaired++
+	return nil, m.repairErr
+}
+
+func (m *mockReaperStore) GetResource(_ context.Context, id string) (*vaultModels.Resource, error) {
+	if r, ok := m.changedResources[id]; ok {
+		return r, nil
+	}
+	return &vaultModels.Resource{ResourceID: id}, nil
 }
 
 func (m *mockReaperStore) GetUserVPsWithPledges(_ context.Context) ([]vaultModels.UserVP, error) {
@@ -36,6 +62,7 @@ func (m *mockReaperStore) GetUserVPsWithPledges(_ context.Context) ([]vaultModel
 }
 
 func (m *mockReaperStore) GetExpiredResources(_ context.Context, _ time.Duration, _ time.Duration, _ time.Duration) ([]vaultModels.Resource, error) {
+	step(m.order, "list")
 	return m.expiredResources, m.expiredResourcesErr
 }
 
@@ -68,24 +95,36 @@ type mockReaperVault struct {
 	removePledgeErrMap map[uuid.UUID]error
 	updateUserVPIDs    []uuid.UUID
 	updateUserVPErr    error
+	totals             map[uuid.UUID]*float64 // by user: the balance UpdateUserVP leaves
+	settleErr          error
+	known              map[uuid.UUID]bool // whom SettleRewards was given
+	returned           map[uuid.UUID]bool // by user: RemovePledge gave the reward back
+	order              *[]string
+}
+
+func (m *mockReaperVault) SettleRewards(_ context.Context, known map[uuid.UUID]bool) (dated, settled int, err error) {
+	step(m.order, "settle")
+	m.known = known
+	return 0, 0, m.settleErr
 }
 
 func (m *mockReaperVault) UpdateUserVP(_ context.Context, user *auth.User) (*vaultModels.UserVP, error) {
+	step(m.order, "resync")
 	m.updateUserVPIDs = append(m.updateUserVPIDs, user.ID)
-	return &vaultModels.UserVP{UserID: user.ID}, m.updateUserVPErr
+	return &vaultModels.UserVP{UserID: user.ID, Total: m.totals[user.ID]}, m.updateUserVPErr
 }
 
-func (m *mockReaperVault) RemovePledge(_ context.Context, pledge *vaultModels.Pledge) error {
+func (m *mockReaperVault) RemovePledge(_ context.Context, pledge *vaultModels.Pledge) (bool, error) {
 	m.removePledgeCalls = append(m.removePledgeCalls, removePledgeCall{
 		pledgeID:   pledge.PledgeID,
 		resourceID: pledge.ResourceID,
 	})
 	if m.removePledgeErrMap != nil {
 		if err, ok := m.removePledgeErrMap[pledge.PledgeID]; ok {
-			return err
+			return false, err
 		}
 	}
-	return m.removePledgeErr
+	return m.returned[pledge.UserID], m.removePledgeErr
 }
 
 func (m *mockReaperVault) RemoveResource(_ context.Context, resourceID string) error {
@@ -97,6 +136,7 @@ type notificationCall struct {
 	email      string
 	resourceID string
 	action     string
+	reward     bool
 }
 
 type mockReaperNotification struct {
@@ -105,11 +145,12 @@ type mockReaperNotification struct {
 	calls                  []notificationCall
 }
 
-func (m *mockReaperNotification) SendTransferTimeout(to string, _ uuid.UUID, r *vaultModels.Resource) error {
+func (m *mockReaperNotification) SendTransferTimeout(to string, _ uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error {
 	m.calls = append(m.calls, notificationCall{
 		email:      to,
 		resourceID: r.ResourceID,
 		action:     "transfer_timeout",
+		reward:     rewardReturned,
 	})
 	return m.sendTransferTimeoutErr
 }
@@ -187,6 +228,70 @@ func TestRun_GetExpiredResourcesError(t *testing.T) {
 
 	if len(v.removeResourceIDs) != 0 {
 		t.Errorf("expected no resources removed on error, got %d", len(v.removeResourceIDs))
+	}
+}
+
+// Nothing is deleted on a count that may be wrong.
+func TestRun_RepairFirst(t *testing.T) {
+	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
+	for _, repairErr := range []error{nil, errors.New("db error")} {
+		store := &mockReaperStore{expiredResources: []vaultModels.Resource{makeResource("res1", expired)}, repairErr: repairErr}
+		v := &mockReaperVault{}
+		newTestReaper(store, v, &mockReaperNotification{}).run(context.Background())
+
+		want := 1
+		if repairErr != nil {
+			want = 0
+		}
+		if store.repaired != 1 || len(v.removeResourceIDs) != want {
+			t.Errorf("repair error %v: %d repairs, removed %v; want 1 repair, %d removed", repairErr, store.repaired, v.removeResourceIDs, want)
+		}
+	}
+}
+
+// The rewards are settled on balances just brought in line, and before anything
+// is counted or listed, so that the copies they end go with the same run. Whose
+// balance is known is what the resync says. A failure costs a trial copy an hour
+// more, not the run.
+func TestRun_SettlesRewardsBeforeTheList(t *testing.T) {
+	for _, settleErr := range []error{nil, errors.New("db error")} {
+		id, vp := makeUserVP(vpPtr(250))
+		var order []string
+		v := &mockReaperVault{settleErr: settleErr, order: &order, totals: map[uuid.UUID]*float64{id: vpPtr(0)}}
+		store := &mockReaperStore{userVPs: []vaultModels.UserVP{vp}, order: &order,
+			expiredResources: []vaultModels.Resource{makeResource("res1", timePtr(time.Now().Add(-8*24*time.Hour)))}}
+		r := newTestReaper(store, v, &mockReaperNotification{})
+		r.claims = &mockReaperClaims{points: map[uuid.UUID]*float64{id: vpPtr(0)}}
+		r.maxVPDrops = 10
+		r.run(context.Background())
+
+		if got := fmt.Sprint(order); got != "[resync settle repair list]" || len(v.removeResourceIDs) != 1 {
+			t.Errorf("settle error %v: %s, removed %v", settleErr, got, v.removeResourceIDs)
+		}
+		if len(v.known) != 1 || !v.known[id] {
+			t.Errorf("settle error %v: settled on the balances of %v, want %s", settleErr, v.known, id)
+		}
+	}
+}
+
+// A resource written since the list was read -- a new pledge, a copy that has
+// arrived -- keeps its pledges and its copy.
+func TestRun_SkipsAResourceThatChanged(t *testing.T) {
+	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
+	pledge := func(id string) []vaultModels.Pledge {
+		return []vaultModels.Pledge{makePledge(uuid.NewV4(), id, uuid.NewV4(), 1, nil)}
+	}
+	store := &mockReaperStore{
+		expiredResources: []vaultModels.Resource{makeResource("written", expired), makeResource("gone", expired), makeResource("same", expired)},
+		ghostResources:   []vaultModels.Resource{makeResource("ghost-written", nil)},
+		pledgesWithUsers: map[string][]vaultModels.Pledge{"written": pledge("written"), "gone": pledge("gone"), "same": pledge("same"), "ghost-written": pledge("ghost-written")},
+		changedResources: map[string]*vaultModels.Resource{"written": {UpdatedAt: time.Now()}, "gone": nil, "ghost-written": {UpdatedAt: time.Now()}},
+	}
+	v := &mockReaperVault{}
+	newTestReaper(store, v, &mockReaperNotification{}).run(context.Background())
+
+	if len(v.removeResourceIDs) != 1 || v.removeResourceIDs[0] != "same" || len(v.removePledgeCalls) != 1 {
+		t.Errorf("removed %v and %d pledges, want only same and its pledge", v.removeResourceIDs, len(v.removePledgeCalls))
 	}
 }
 
@@ -616,7 +721,7 @@ func TestSendNotification_Expired(t *testing.T) {
 	n := &mockReaperNotification{}
 	r := newTestReaper(nil, nil, n)
 
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, false)
+	r.sendNotification("user@example.com", uuid.NewV4(), resource, false, false)
 
 	if len(n.calls) != 1 {
 		t.Fatalf("expected 1 notification, got %d", len(n.calls))
@@ -638,7 +743,7 @@ func TestSendNotification_TransferTimeout(t *testing.T) {
 	n := &mockReaperNotification{}
 	r := newTestReaper(nil, nil, n)
 
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, true)
+	r.sendNotification("user@example.com", uuid.NewV4(), resource, true, false)
 
 	if len(n.calls) != 1 {
 		t.Fatalf("expected 1 notification, got %d", len(n.calls))
@@ -656,7 +761,7 @@ func TestSendNotification_ExpiredError(t *testing.T) {
 	r := newTestReaper(nil, nil, n)
 
 	// Should not panic, just log the error
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, false)
+	r.sendNotification("user@example.com", uuid.NewV4(), resource, false, false)
 
 	if len(n.calls) != 1 {
 		t.Fatalf("expected 1 notification attempt, got %d", len(n.calls))
@@ -670,7 +775,7 @@ func TestSendNotification_TransferTimeoutError(t *testing.T) {
 	r := newTestReaper(nil, nil, n)
 
 	// Should not panic, just log the error
-	r.sendNotification("user@example.com", uuid.NewV4(), resource, true)
+	r.sendNotification("user@example.com", uuid.NewV4(), resource, true, false)
 
 	if len(n.calls) != 1 {
 		t.Fatalf("expected 1 notification attempt, got %d", len(n.calls))
@@ -976,7 +1081,7 @@ type fkReaperVault struct {
 	pledges map[string]int
 }
 
-func (m *fkReaperVault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error {
+func (m *fkReaperVault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (bool, error) {
 	m.pledges[pledge.ResourceID]--
 	return m.mockReaperVault.RemovePledge(ctx, pledge)
 }
@@ -1021,6 +1126,58 @@ func TestReapGhostResources_WithLeftoverPledge(t *testing.T) {
 	}
 }
 
+// Only the letter that a transfer failed speaks of the trial copy, and never that
+// of the other pledger on the same resource. "Available again" has to be true:
+// the account is free and its tier still gives a trial copy. What cannot be read
+// makes it the ordinary letter. The claims are asked only about an account whose
+// reward went back.
+func TestReapResource_RewardLetters(t *testing.T) {
+	expired := timePtr(time.Now().Add(-8 * 24 * time.Hour))
+	for _, c := range []struct {
+		name      string
+		expiredAt *time.Time
+		returned  bool
+		paid      bool
+		noTerms   bool
+		claimsErr error
+		want      bool
+	}{
+		{name: "timed out, returned", returned: true, want: true},
+		{name: "timed out, spent before"},
+		{name: "timed out, not offered any more", returned: true, noTerms: true},
+		{name: "timed out, on a paid plan", returned: true, paid: true},
+		{name: "timed out, claims unread", returned: true, claimsErr: errors.New("boom")},
+		{name: "expired", expiredAt: expired, returned: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			mine, other := uuid.NewV4(), uuid.NewV4()
+			const res = "res1"
+			store := &mockReaperStore{pledgesWithUsers: map[string][]vaultModels.Pledge{res: {
+				makePledge(uuid.NewV4(), res, mine, 1, &models.User{UserID: mine, Email: "mine@example.com"}),
+				makePledge(uuid.NewV4(), res, other, 1, &models.User{UserID: other, Email: "other@example.com"}),
+			}}}
+			n := &mockReaperNotification{}
+			cl := &mockReaperClaims{paid: map[uuid.UUID]bool{mine: c.paid}, noTerms: c.noTerms, errs: map[uuid.UUID]error{mine: c.claimsErr}}
+			r := newTestReaper(store, &mockReaperVault{returned: map[uuid.UUID]bool{mine: c.returned}}, n)
+			r.claims = cl
+			r.processResource(context.Background(), makeResource(res, c.expiredAt))
+
+			got := map[string]bool{}
+			for _, call := range n.calls {
+				got[call.email] = call.reward
+			}
+			if len(n.calls) != 2 || got["mine@example.com"] != c.want || got["other@example.com"] {
+				t.Errorf("letters %+v; want mine %v, the other's ordinary", n.calls, c.want)
+			}
+			for _, id := range cl.asked {
+				if id != mine {
+					t.Error("the claims were asked about the account without a reward")
+				}
+			}
+		})
+	}
+}
+
 // The case the ghost sweep was written for: the user is gone, the pledges went
 // with them.
 func TestReapGhostResources_NoPledges(t *testing.T) {
@@ -1036,8 +1193,16 @@ func TestReapGhostResources_NoPledges(t *testing.T) {
 // --- Tests for resyncUserVP ---
 
 type mockReaperClaims struct {
-	points map[uuid.UUID]*float64
-	errs   map[uuid.UUID]error
+	points  map[uuid.UUID]*float64
+	errs    map[uuid.UUID]error
+	paid    map[uuid.UUID]bool
+	noTerms bool        // no tier gives a trial copy
+	asked   []uuid.UUID // whom VaultTry was asked about
+}
+
+func (m *mockReaperClaims) VaultTry(user *auth.User) (bool, error) {
+	m.asked = append(m.asked, user.ID)
+	return !m.paid[user.ID] && !m.noTerms, m.errs[user.ID]
 }
 
 func (m *mockReaperClaims) Points(user *auth.User) (*float64, error) {
@@ -1196,6 +1361,100 @@ func TestClaimsPointsRefusesAnUnreadPass(t *testing.T) {
 	claimsAnswer(f, 250, false)
 	if p, err := cp.Points(&auth.User{Email: "b@example.com"}); err != nil || p == nil || *p != 250 {
 		t.Errorf("read pass: Points %v, %v; want 250", p, err)
+	}
+}
+
+// A free copy can be taken again by a free account whose tier gives one.
+func TestClaimsVaultTry(t *testing.T) {
+	f := &claimstest.Fake{}
+	cp := &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}
+	vaultTry, film := &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3}, &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_FILM, Resources: 1, Days: 3}
+	onPlan := claimstest.Free(vaultTry)
+	onPlan.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
+	unread := claimstest.Free(vaultTry)
+	unread.Context.Pass = &proto.Pass{Unknown: true}
+	for name, c := range map[string]struct {
+		d    *claims.Data
+		want bool
+		err  error
+	}{
+		"free":          {d: claimstest.Free(film, vaultTry), want: true},
+		"no terms":      {d: claimstest.Free()},
+		"another kind":  {d: claimstest.Free(film)},
+		"on a plan":     {d: onPlan},
+		"pass not read": {d: unread, err: errPassUnknown},
+	} {
+		f.Set(func(*proto.GetRequest) *proto.GetResponse { return c.d })
+		if got, err := cp.VaultTry(&auth.User{Email: name + "@example.com"}); got != c.want || !errors.Is(err, c.err) {
+			t.Errorf("%s: %v, %v; want %v, %v", name, got, err, c.want, c.err)
+		}
+	}
+}
+
+// A letter's account is looked up by its email and its Patreon together: a plan
+// that hangs on either leaves it no trial copy.
+func TestReaperVaultTryAsksByEmailAndPatreon(t *testing.T) {
+	const email = "a@example.com"
+	patreon := "42"
+	f := &claimstest.Fake{}
+	f.Set(func(q *proto.GetRequest) *proto.GetResponse {
+		d := claimstest.Free(&proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3})
+		if q.Email == email && q.PatreonUserId == patreon {
+			d.Context.Tier = &proto.Tier{Id: 2, Name: "silver"}
+		}
+		return d
+	})
+	r := &reaper{claims: &claimsPoints{cl: claimstest.Serve(t, f, &cs.PG{})}}
+	if r.vaultTry(&models.User{Email: email, PatreonUserID: &patreon}) {
+		t.Error("a paying account can take a trial copy")
+	}
+	if !r.vaultTry(&models.User{Email: "b@example.com"}) {
+		t.Error("a free account cannot")
+	}
+}
+
+// Whose balance is known: it is what this run's claims give, already or after the
+// update. A claims error, an unread pass, a failed update and a balance the
+// update left as it was are not known, and nobody's is when the claims look
+// broken or the accounts could not be read: a trial copy is deleted on it.
+func TestResyncUserVP_KnownBalances(t *testing.T) {
+	ids, vps := map[string]uuid.UUID{}, []vaultModels.UserVP{}
+	points, errs := map[uuid.UUID]*float64{}, map[uuid.UUID]error{}
+	add := func(name string, total, claimed *float64, err error) {
+		id, vp := makeUserVP(total)
+		ids[name], vps, points[id] = id, append(vps, vp), claimed
+		if err != nil {
+			errs[id] = err
+		}
+	}
+	add("same", vpPtr(0), vpPtr(0), nil)
+	add("unlimited", nil, nil, nil)
+	add("raised", vpPtr(0), vpPtr(250), nil)
+	add("kept as it was", vpPtr(250), vpPtr(0), nil)
+	add("claims failed", vpPtr(0), nil, errors.New("claims unavailable"))
+	add("pass unread", vpPtr(0), nil, errPassUnknown)
+	vps = append(vps, vaultModels.UserVP{UserID: uuid.NewV4(), Total: vpPtr(0)}) // no user row
+
+	r, v := newResyncReaper(vps, &mockReaperClaims{points: points, errs: errs}, 1)
+	v.totals = map[uuid.UUID]*float64{ids["raised"]: vpPtr(250), ids["kept as it was"]: vpPtr(250)}
+	want := map[uuid.UUID]bool{ids["same"]: true, ids["unlimited"]: true, ids["raised"]: true}
+	if got := r.resyncUserVP(context.Background()); !reflect.DeepEqual(got, want) {
+		t.Errorf("known %v, want %v of %v", got, want, ids)
+	}
+
+	v.updateUserVPErr = errors.New("no database")
+	delete(want, ids["raised"])
+	if got := r.resyncUserVP(context.Background()); !reflect.DeepEqual(got, want) {
+		t.Errorf("the update fails: known %v, want %v of %v", got, want, ids)
+	}
+
+	r.maxVPDrops = 0
+	if got := r.resyncUserVP(context.Background()); got != nil {
+		t.Errorf("too many drops: known %v, want none", got)
+	}
+	r.store = &mockReaperStore{userVPsErr: errors.New("no database")}
+	if got := r.resyncUserVP(context.Background()); got != nil {
+		t.Errorf("the accounts unread: known %v, want none", got)
 	}
 }
 

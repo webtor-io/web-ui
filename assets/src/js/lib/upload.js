@@ -373,7 +373,7 @@ export async function startUpload(log, items, opts = {}) {
             if (res.status === 401) {
                 causes.add('auth');
                 stopped = true;
-                signIn.href = langPath('/login') + '?return-url=' + encodeURIComponent(window.location.pathname);
+                signIn.href = langPath('/login') + '?from=upload-expired&return-url=' + encodeURIComponent(window.location.pathname);
                 signIn.hidden = false;
                 return stop(t('upload.signInAgain'));
             }

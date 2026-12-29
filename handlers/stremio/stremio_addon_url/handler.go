@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	"github.com/redis/go-redis/v9"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -18,17 +19,33 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/stremio"
 	"github.com/webtor-io/web-ui/services/web"
 )
+
+// How many manifests one account may have fetched: probeBurst in a row, then
+// probeRPS. Each is a request from this service to an address the user chose.
+// The burst is above what one page may ask for at once: Discover refreshes
+// every addon with a stale snapshot when it opens, and an account had up to
+// 172 addons on 2026-12-27.
+const (
+	probeRPS   = 6.0 / 60
+	probeBurst = 200
+)
+
+// errProbeRate is the limiter turning an account away (error.source_rate).
+var errProbeRate = errors.New("too many addon checks from this account")
 
 type Handler struct {
 	pg        *cs.PG
 	validator *stremio.AddonValidator
 	domain    string
+	// probes is spent by every manifest fetch, per account.
+	probes *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, av *stremio.AddonValidator, r *gin.Engine, pg *cs.PG) error {
+func RegisterHandler(c *cli.Context, av *stremio.AddonValidator, r *gin.Engine, pg *cs.PG, rdb redis.UniversalClient) error {
 	d := c.String(common.DomainFlag)
 	if d != "" {
 		u, err := url.Parse(d)
@@ -42,6 +59,7 @@ func RegisterHandler(c *cli.Context, av *stremio.AddonValidator, r *gin.Engine, 
 		pg:        pg,
 		validator: av,
 		domain:    d,
+		probes:    libapi.NewRateLimiterWith(probeRPS, probeBurst).WithRedis(rdb, "rl:addon-probe"),
 	}
 
 	gr := r.Group("/stremio/addon-url")
@@ -112,7 +130,7 @@ func (s *Handler) batchAddAddonUrls(ctx context.Context, urls []string, user *au
 	}
 
 	resp := &batchAddResponse{Limit: maxLimit}
-	for _, addonUrl := range urls {
+	for i, addonUrl := range urls {
 		addonUrl = strings.TrimSpace(addonUrl)
 		if addonUrl == "" {
 			continue
@@ -152,6 +170,14 @@ func (s *Handler) batchAddAddonUrls(ctx context.Context, urls []string, user *au
 		if exists {
 			resp.Skipped++
 			continue
+		}
+
+		// Out of fetches: the rest of the list is skipped, not saved
+		// without a snapshot, or the list's length would be its own limit.
+		if _, ok := s.probes.Take(user.ID.String()); !ok {
+			log.WithField("user_id", user.ID).Warn("batch-add: too many addon checks, the rest is skipped")
+			resp.Skipped += len(urls) - i
+			break
 		}
 
 		// Snapshot the manifest so the UI gets a name + capabilities up
@@ -213,6 +239,10 @@ func (s *Handler) addAddonUrl(ctx context.Context, addonUrl string, user *auth.U
 	// Prevent users from adding Webtor's own manifest URL
 	if s.domain != "" && (parsedUrl.Hostname() == s.domain || parsedUrl.Hostname() == "localhost" || parsedUrl.Hostname() == "127.0.0.1") {
 		return errors.New("cannot add Webtor's own manifest URL")
+	}
+
+	if _, ok := s.probes.Take(user.ID.String()); !ok {
+		return web.NewUserError("error.source_rate", errProbeRate)
 	}
 
 	// Validate addon URL availability and manifest structure, capturing
@@ -332,7 +362,7 @@ func (s *Handler) updateAddonUrls(ctx context.Context, deletedAddonsStr, addonOr
 // Returns the new snapshot in JSON so the caller can update its UI
 // without an extra round-trip. 404 if the addon doesn't belong to the
 // user; 502 if the upstream manifest fetch fails (so the client can keep
-// the existing snapshot rather than nuking it).
+// the existing snapshot rather than nuking it); 429 past the account's limit.
 type refreshSnapshotResponse struct {
 	ID                string    `json:"id"`
 	Name              string    `json:"name"`
@@ -367,6 +397,11 @@ func (s *Handler) refreshSnapshot(c *gin.Context) {
 	}
 	if addon == nil || addon.UserID != user.ID {
 		c.JSON(http.StatusNotFound, gin.H{"error": "addon not found"})
+		return
+	}
+
+	if retryAfter, ok := s.probes.Take(user.ID.String()); !ok {
+		web.TooManyRequests(c, retryAfter, "error.source_rate")
 		return
 	}
 

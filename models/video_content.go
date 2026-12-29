@@ -9,6 +9,11 @@ type VideoContent struct {
 	Metadata   map[string]any `pg:"metadata,type:jsonb"`
 }
 
+// MetadataUntitled is the Metadata key that marks a movie or series row
+// whose path parsed to no title: its Title is a stand-in (a file or folder
+// name), never searched, so only a hint can have linked the row.
+const MetadataUntitled = "untitled"
+
 type ContentType string
 
 const (

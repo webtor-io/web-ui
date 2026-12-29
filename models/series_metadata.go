@@ -18,15 +18,17 @@ type SeriesMetadata struct {
 	UpdatedAt        time.Time `pg:"updated_at,default:now()"`
 }
 
+// LinkSeriesToMetadata is LinkMovieToMetadata for a series.
 func LinkSeriesToMetadata(
 	ctx context.Context,
 	db *pg.DB,
-	seriesID uuid.UUID,
+	s *Series,
 	metadataID uuid.UUID,
 ) error {
 	_, err := db.Model(&Series{}).
 		Set("series_metadata_id = ?", metadataID).
-		Where("series_id = ?", seriesID).
+		Where("series_id = ?", s.SeriesID).
+		Where("created_at = ?", s.CreatedAt).
 		Context(ctx).
 		Update()
 	return err

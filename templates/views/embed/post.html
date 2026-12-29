@@ -7,6 +7,9 @@
             window._embedSettings = {{ .Data.EmbedSettings | json }};
             window._domainSettings = {{ .Data.DomainSettings | json }};
             window._sessionID = "{{ .SessionID }}";
+            {{- if .KeepSession }}
+            fetch("/session/keep", {keepalive: true}).catch(() => {});
+            {{- end }}
             {{- if useUmami }}
             window._umami = {{ umamiConfig | json }};
             {{- end }}

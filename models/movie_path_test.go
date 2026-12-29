@@ -25,8 +25,7 @@ func insertTestMovie(t *testing.T, db *pg.DB, resourceID, title string, path *st
 }
 
 // A multi-film pack has several movie rows under one resource_id.
-// GetMovieWithMetadataByResourceID takes whichever the planner hands
-// back first, so the stream job could enrich "Film B" with "Film A"'s
+// GetMovieWithMetadataByResourceID takes any linked one, so the stream job could enrich "Film B" with "Film A"'s
 // imdb id and send the wrong OpenSubtitles lookup. The path-aware
 // variant has to pick by the file actually being played, and refuse to
 // guess when it cannot.
@@ -93,4 +92,30 @@ func TestGetMovieWithMetadataByResourceIDAndPath(t *testing.T) {
 			t.Fatalf("got %+v, want nil", m)
 		}
 	})
+}
+
+// The resource's page, share card and poster show the film, though an extra
+// beside it has no link (the length check took it) and comes first or last.
+func TestGetMovieWithMetadataByResourceID_PrefersLinked(t *testing.T) {
+	db := startTestPostgres(t)
+	ctx := context.Background()
+	mdID, err := UpsertMovieMetadata(ctx, db, &VideoMetadata{VideoID: "tt9000941", Title: "Quiet Ferry"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, titles := range map[string][]string{"first": {"extra", "film"}, "last": {"film", "extra"}} {
+		for _, title := range titles {
+			insertTestMovie(t, db, id, title, &title)
+		}
+		if _, err := db.Exec(`UPDATE movie SET movie_metadata_id = ? WHERE resource_id = ? AND title = 'film'`, mdID, id); err != nil {
+			t.Fatal(err)
+		}
+		if m, err := GetMovieWithMetadataByResourceID(ctx, db, id); err != nil || m == nil || m.GetMetadata() == nil {
+			t.Errorf("the extra %s: %+v, %v; want the film", id, m, err)
+		}
+	}
+	insertTestMovie(t, db, "unlinked", "extra", nil)
+	if m, err := GetMovieWithMetadataByResourceID(ctx, db, "unlinked"); err != nil || m == nil || m.GetMetadata() != nil {
+		t.Errorf("no linked row: %+v, %v; want the row there is", m, err)
+	}
 }

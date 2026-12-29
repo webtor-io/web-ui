@@ -186,6 +186,11 @@ type SourceStat struct {
 // (torrent-web-seeder services/stat.go StatStream).
 const StatTerminated = 3
 
+// MaxTorrentSize bounds an uploaded .torrent. rest-api takes no more, and
+// decoding one can take a hundred times its size in memory. Of 89,478 torrents
+// added by December 2026, 7 were larger.
+const MaxTorrentSize = 16 << 20
+
 // StatsError is a non-200, non-404 answer to ?stats: its status and
 // link-seeder's class of the refusal (X-Link-Error; empty for the proxy's
 // bare 403 on a banned ID and for a seeder).
@@ -299,6 +304,18 @@ type MediaProbe struct {
 			AttachedPic int `json:"attached_pic"`
 		} `json:"disposition"`
 	} `json:"streams"`
+}
+
+// DurationSec is the file's length in seconds, 0 when the probe does not say.
+func (mp *MediaProbe) DurationSec() float64 {
+	if mp == nil {
+		return 0
+	}
+	d, err := strconv.ParseFloat(mp.Format.Duration, 64)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return d
 }
 
 type Claims struct {
@@ -1238,6 +1255,29 @@ func (s *Api) GetOpenSubtitles(ctx context.Context, u string) ([]OpenSubtitleTra
 		})
 	}
 	return subs, nil
+}
+
+// DownloadURL is a file's `download` export: the raw bytes, which is also the
+// most reliable source for ffmpeg and ffprobe.
+func (s *Api) DownloadURL(ctx context.Context, c *Claims, resourceID, itemID string) (string, error) {
+	resp, err := s.ExportResourceContent(ctx, c, resourceID, itemID, "")
+	if err != nil {
+		return "", err
+	}
+	dl, ok := resp.ExportItems["download"]
+	if !ok || dl.URL == "" {
+		return "", errors.New("no download export item")
+	}
+	return dl.URL, nil
+}
+
+// ContentProbeURL puts the ~cp suffix between a download URL's path and
+// query: THP's content-prober chain answers it, GetMediaProbe reads it.
+func ContentProbeURL(downloadURL string) string {
+	if i := strings.IndexByte(downloadURL, '?'); i >= 0 {
+		return downloadURL[:i] + "~cp" + downloadURL[i:]
+	}
+	return downloadURL + "~cp"
 }
 
 func (s *Api) GetMediaProbe(ctx context.Context, u string) (*MediaProbe, error) {

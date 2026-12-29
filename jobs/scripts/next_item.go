@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"time"
 
 	log "github.com/sirupsen/logrus"
@@ -85,6 +86,21 @@ func (s *ActionScript) siblingEpisodes(ctx context.Context, resourceID string, p
 		return nil
 	}
 	return episodesForPick(rows)
+}
+
+// VideoEndKind says what the end of the video at p is, by the resource's episode
+// rows: "episode" when an episode follows it, "last-episode" when it is an
+// episode with none after it, "film" otherwise. The pick is the player's own
+// (resolveNextItem).
+func VideoEndKind(p string, rows []*models.Episode) string {
+	eps := episodesForPick(rows)
+	if next_item.NextEpisode(p, eps) != nil {
+		return "episode"
+	}
+	if slices.ContainsFunc(eps, func(e next_item.Episode) bool { return e.Path == p }) {
+		return "last-episode"
+	}
+	return "film"
 }
 
 // episodesForPick keeps the rows next_item can order: both numbers known.

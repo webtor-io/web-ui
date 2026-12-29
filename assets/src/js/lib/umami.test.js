@@ -276,3 +276,22 @@ test('a link that navigates async is counted, and not held', async () => {
     assert.equal(ev.name, 'demo-end');
     assert.equal(ev.data.action, 'own-link');
 });
+
+// A plain link leaves the page: the click is held until its event is sent, and
+// the script goes there itself. The address is this page's with a fragment, the
+// one kind of navigation jsdom carries out.
+test('a plain link is held until its event is sent', async () => {
+    const { sent, window } = setup({ autoTrack: true });
+    await settle();
+    window.document.body.innerHTML = '<a href="/#there" data-umami-event="next-step-click" data-umami-event-step="where" data-umami-event-action="tv">On a TV</a>';
+    const before = sent.length;
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    window.document.querySelector('a').dispatchEvent(click);
+    assert.equal(click.defaultPrevented, true);
+    assert.equal(window.location.hash, '', 'not before the event');
+    await settle();
+    assert.equal(sent.length, before + 1);
+    const { name, data } = sent.at(-1).payload;
+    assert.deepEqual([name, data.step, data.action], ['next-step-click', 'where', 'tv']);
+    assert.equal(window.location.hash, '#there');
+});

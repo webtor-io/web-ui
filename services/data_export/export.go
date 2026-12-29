@@ -40,8 +40,9 @@ type Export struct {
 	StremioAddonURLs []StremioAddonItem  `json:"stremio_addon_urls"`
 	StremioSettings  *StremioSettings    `json:"stremio_settings,omitempty"`
 	// UserSettings is the account's interface preferences row — currently
-	// the adult-content toggle and the last-seen interface language. Absent
-	// when the account has never written one (everything at defaults).
+	// the adult-content toggle, the last-seen interface language and when
+	// the onboarding checklist was hidden. Absent when the account has never
+	// written one (everything at defaults).
 	UserSettings    *UserSettingsData    `json:"user_settings,omitempty"`
 	TorznabIndexers []TorznabIndexerItem `json:"torznab_indexers"`
 	// ReleaseSubscriptions and their hits are two user-keyed tables: the
@@ -63,16 +64,20 @@ type Export struct {
 	// does (TorznabIndexerItem.HasAPIKey).
 	PrivateTrackers []api.PrivateTrackerRecord `json:"private_trackers"` // always an array; hosts only, no URLs
 	Vault           *VaultData                 `json:"vault,omitempty"`
+	// Rewards are the paid features the account used free for a few days,
+	// the finished ones included.
+	Rewards []RewardItem `json:"rewards"`
 }
 
 type UserData struct {
-	UserID          uuid.UUID  `json:"user_id"`
-	Email           string     `json:"email"`
-	PatreonUserID   *string    `json:"patreon_user_id,omitempty"`
-	PatreonLinkedAt *time.Time `json:"patreon_linked_at,omitempty"`
-	Tier            string     `json:"tier"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	UserID           uuid.UUID  `json:"user_id"`
+	Email            string     `json:"email"`
+	PatreonUserID    *string    `json:"patreon_user_id,omitempty"`
+	PatreonLinkedAt  *time.Time `json:"patreon_linked_at,omitempty"`
+	Tier             string     `json:"tier"`
+	OnboardingDoneAt *time.Time `json:"onboarding_done_at,omitempty"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
 }
 
 type LibraryItem struct {
@@ -316,6 +321,17 @@ type VaultTxLog struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type RewardItem struct {
+	Kind       string     `json:"kind"`
+	ResourceID *string    `json:"resource_id,omitempty"`
+	ContentID  *string    `json:"content_id,omitempty"`
+	StartedAt  time.Time  `json:"started_at"`
+	EndsAt     *time.Time `json:"ends_at,omitempty"`
+	Days       int        `json:"days"`
+	Rate       *uint64    `json:"rate,omitempty"` // Mbit/s
+	NxBucket   *int       `json:"nx_bucket,omitempty"`
+}
+
 // Build assembles a fresh Export for the given user. Pure function — takes
 // the *pg.DB the handler already has and returns the populated struct ready
 // for json.Marshal. Errors are wrapped per CLAUDE.md guidance: only the
@@ -329,13 +345,14 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		SchemaVersion: SchemaVersion,
 		GeneratedAt:   time.Now().UTC(),
 		User: UserData{
-			UserID:          u.UserID,
-			Email:           u.Email,
-			PatreonUserID:   u.PatreonUserID,
-			PatreonLinkedAt: u.PatreonLinkedAt,
-			Tier:            u.Tier,
-			CreatedAt:       u.CreatedAt,
-			UpdatedAt:       u.UpdatedAt,
+			UserID:           u.UserID,
+			Email:            u.Email,
+			PatreonUserID:    u.PatreonUserID,
+			PatreonLinkedAt:  u.PatreonLinkedAt,
+			Tier:             u.Tier,
+			OnboardingDoneAt: u.OnboardingDoneAt,
+			CreatedAt:        u.CreatedAt,
+			UpdatedAt:        u.UpdatedAt,
 		},
 	}
 
@@ -373,6 +390,9 @@ func Build(ctx context.Context, db *pg.DB, u *models.User) (*Export, error) {
 		return nil, err
 	}
 	if err := exp.fillVault(ctx, db, u.UserID); err != nil {
+		return nil, err
+	}
+	if err := exp.fillRewards(ctx, db, u.UserID); err != nil {
 		return nil, err
 	}
 	return exp, nil
@@ -568,10 +588,11 @@ func (e *Export) fillWatchlists(ctx context.Context, db *pg.DB, uID uuid.UUID) e
 // nil means "never observed", which is a different fact about the account
 // than "chose English".
 type UserSettingsData struct {
-	ShowAdult bool      `json:"show_adult"`
-	Lang      *string   `json:"lang,omitempty"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ShowAdult          bool       `json:"show_adult"`
+	Lang               *string    `json:"lang,omitempty"`
+	OnboardingHiddenAt *time.Time `json:"onboarding_hidden_at,omitempty"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
 }
 
 func (e *Export) fillUserSettings(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
@@ -583,10 +604,11 @@ func (e *Export) fillUserSettings(ctx context.Context, db *pg.DB, uID uuid.UUID)
 		return nil
 	}
 	e.UserSettings = &UserSettingsData{
-		ShowAdult: us.ShowAdult,
-		Lang:      us.Lang,
-		CreatedAt: us.CreatedAt,
-		UpdatedAt: us.UpdatedAt,
+		ShowAdult:          us.ShowAdult,
+		Lang:               us.Lang,
+		OnboardingHiddenAt: us.OnboardingHiddenAt,
+		CreatedAt:          us.CreatedAt,
+		UpdatedAt:          us.UpdatedAt,
 	}
 	return nil
 }
@@ -831,6 +853,27 @@ func (e *Export) fillVault(ctx context.Context, db *pg.DB, uID uuid.UUID) error 
 		})
 	}
 	e.Vault = v
+	return nil
+}
+
+func (e *Export) fillRewards(ctx context.Context, db *pg.DB, uID uuid.UUID) error {
+	rows, err := models.GetUserRewards(ctx, db, uID)
+	if err != nil {
+		return err
+	}
+	e.Rewards = make([]RewardItem, 0, len(rows))
+	for _, r := range rows {
+		e.Rewards = append(e.Rewards, RewardItem{
+			Kind:       r.Kind.String(),
+			ResourceID: r.ResourceID,
+			ContentID:  r.ContentID,
+			StartedAt:  r.StartedAt,
+			EndsAt:     r.EndsAt,
+			Days:       r.Days,
+			Rate:       r.Rate,
+			NxBucket:   r.NxBucket,
+		})
+	}
 	return nil
 }
 

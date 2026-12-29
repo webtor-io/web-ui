@@ -1,0 +1,105 @@
+{{/* The no-seeders card of the next-steps treatment (views/action/errors/no_peers.html),
+     in the offer's frame (docs/uikit.html §29). What stands where, by the
+     viewer and the reason: docs/warmup.md, "Four no-peers reasons". $why is
+     vault.RewardReason's answer; a free viewer's that could not be read is
+     "plan": the subscription is the way that holds for sure. */}}
+{{ define "no-peers/card" }}
+{{- $l := .Lang }}{{ $d := .Data }}
+{{- $free := eq $d.TierName "free" }}
+{{- $dead := eq $d.Reason "dead" }}
+{{- $refused := eq $d.Reason "refused" }}
+{{- $why := "plan" }}{{ $size := 0.0 }}
+{{- with $d.FreeCopy }}{{ $why = .Reason }}{{ $size = .Required }}{{ end }}
+{{- $try := and $dead (eq $why "try") }}
+{{- $running := and $dead (eq $why "own") }}
+{{- /* Nothing to sell: the refusals of a trial say nothing of the Vault. */}}
+{{- $plan := and $dead $free (vaultCTA (hadTrial .Claims) "no-peers" $size (or $try $running)) }}
+{{- $off := and $plan (not $try) (not $running) }}
+{{- $retry := and $d.Endpoint (not $refused) }}
+<div class="offer-card mx-5 mt-1">
+    <div class="offer-card-in">
+        {{ template "icons" "clock" }}
+        <h3>
+            {{- if eq $d.Reason "slow" }}{{ t $l "action.noPeers.slowTitle" }}
+            {{- else if eq $d.Reason "timeout" }}{{ t $l "action.noPeers.timeoutTitle" }}
+            {{- else if and $refused $d.Own }}{{ t $l "action.noPeers.own.title" }}
+            {{- else if $refused }}{{ t $l "action.noPeers.refusedTitle" }}
+            {{- else if or (and $try $free) (and $running (eq $d.FreeCopy.Status.State "pending")) }}{{ t $l "action.noPeers.wait.title" }}
+            {{- else }}{{ t $l "action.noPeers.title" }}{{ end -}}
+        </h3>
+        {{- if or (not $dead) $try $running $off (not $free) }}
+        <p class="offer-card-text">
+            {{- if eq $d.Reason "slow" }}{{ t $l "action.noPeers.slowBody" }}
+            {{- else if eq $d.Reason "timeout" }}{{ t $l "action.noPeers.timeoutBody" }}
+            {{- else if and $refused $d.Own }}{{ t $l "action.noPeers.own.body" }}
+            {{- else if $refused }}{{ t $l "action.noPeers.refusedBody" }}
+            {{- else if and $running (eq $d.FreeCopy.Status.State "active") }}{{ t $l "action.noPeers.wait.ready" }}
+            {{- else if $running }}{{ t $l "action.noPeers.wait.kept" }}
+            {{- else if and $try $free }}{{ tn $l "action.noPeers.wait.free" $d.VaultTryDays }} {{ tp $l "vault.reward.kept" "Keep" (tn $l "vault.reward.days" $d.FreeCopy.Status.Days) }}
+            {{- else if eq $why "too-big" }}{{ tp $l "vault.reward.limit" "GB" $d.FreeCopy.Status.MaxGB "Size" $d.FreeCopy.Size }} {{ t $l "vault.plan.need" }}
+            {{- else if eq $why "used" }}{{ t $l "vault.plan.needMore" }}
+            {{- else if $free }}{{ t $l "vault.plan.need" }}
+            {{- /* On a plan the Vault is theirs. */}}
+            {{- else if ge $d.VaultTryDays 1 }}{{ tn $l "action.noPeers.wait.use" $d.VaultTryDays }}
+            {{- else }}{{ t $l "action.noPeers.vaultUse" }}{{ end -}}
+        </p>
+        {{- end }}
+        {{- if $off }}
+        <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>{{ template "vault/start-label" $l }}</button></div>
+        {{- else if not $try }}
+        {{- if $retry }}{{ template "no-peers/retry" withContext . true }}{{ end }}
+        {{- else if and $free (not (.User | hasAuth)) }}
+        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ signInURL $l "vault" (print "/" $d.ResourceID "?pledge-form=true&surface=no-peers") }}" {{ if not $d.FreeCopy.Private }}data-save-at-sign-in="{{ $d.ResourceID }}" data-save-to="vault" {{ end }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ template "vault/start-label" $l }}</a></div>
+        {{- else if and $free (not $d.FreeCopy.Private) }}
+        {{- /* The answer is the page's Save to Vault window with the result, and
+             would open under a dialog this card is in: closed first. The page
+             signs every async request, so there is no _csrf field. */}}
+        <form class="offer-card-act" action="{{ langPath $l "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false" onsubmit="var d=this.closest('dialog');if(d)d.close()">
+            <input type="hidden" name="resource_id" value="{{ $d.ResourceID }}" />
+            <input type="hidden" name="reward" value="1" />
+            <input type="hidden" name="surface" value="no-peers" />
+            <button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ template "vault/start-label" $l }}</button>
+        </form>
+        {{- else }}
+        {{- /* The window asks first: on a plan it counts the points, for a
+             private torrent it says what the download does. A page rendered
+             before its viewer signed in, in another tab, has no window: the
+             browser follows the link then (async.js leaves a target to it). */}}
+        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ langPath $l (print "/" $d.ResourceID) }}?pledge-form=true{{ if $free }}&amp;surface=no-peers{{ end }}" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" {{ if $free }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"{{ else }}data-umami-event="vault-clicked" data-umami-event-location="no-peers"{{ end }}>{{ template "vault/start-label" $l }}</a></div>
+        {{- end }}
+        {{- if or (gt $d.Peers 0) (gt $d.BytesRaw 0) }}
+        <p class="offer-card-hint tabular-nums">{{ tn $l "action.noPeers.stats" $d.Peers "Bytes" $d.Bytes "Peers" $d.Peers "Sec" $d.ElapsedSec }}</p>
+        {{- else if or $try $off }}
+        <p class="offer-card-hint">{{ t $l "action.noPeers.wait.alt" }}</p>
+        {{- else if or $dead (eq $d.Reason "slow") }}
+        <p class="offer-card-hint">{{ t $l "action.noPeers.altSearchAlone" }}</p>
+        {{- end }}
+    </div>
+    <div class="offer-card-foot">
+        {{- if $plan }}{{ template "vault/plan-cta" withContext . $plan }}{{ end }}
+        <button type="button" class="btn btn-ghost text-w-sub closeable-close">{{ t $l "action.noPeers.gotIt" }}</button>
+        {{- if and $retry (or $try $off) }}{{ template "no-peers/retry" withContext . false }}{{ end }}
+    </div>
+</div>
+{{ end }}
+
+{{/* "Try again": the main button (.Data), or a quiet one beside "Got it". Same
+     resubmit shape as slow_download.html, without force-slow: a retry is a
+     fresh warm-up, and the seeder pod is usually still warm. */}}
+{{ define "no-peers/retry" }}{{ $d := .Ctx.Data }}
+<form{{ if .Data }} class="offer-card-act"{{ end }} action="{{ langPath .Ctx.Lang $d.Endpoint }}" method="post" enctype="multipart/form-data"
+      data-async-target="#log-{{ $d.LogTargetID }}" data-async-push-state="false">
+        {{ template "no-peers/retry-fields" $d }}
+        <button type="submit" class="btn {{ if .Data }}btn-soft-cyan{{ else }}btn-ghost border border-w-line{{ end }}" data-umami-event="no-peers-retry" data-umami-event-reason="{{ $d.Reason }}" data-umami-event-tier="{{ $d.TierName }}">{{ t .Ctx.Lang "action.noPeers.retry" }}</button>
+</form>
+{{ end }}
+
+{{ define "no-peers/retry-fields" }}<input type="hidden" name="resource-id" value="{{ .ResourceID }}" />
+        <input type="hidden" name="item-id" value="{{ .ItemID }}" />
+        {{- if .ArchiveFormat }}
+        <input type="hidden" name="archive-format" value="{{ .ArchiveFormat }}" />
+        {{- end }}
+        {{- range .SelectedPaths }}
+        <input type="hidden" name="paths" value="{{ . }}" />
+        {{- end }}
+{{- end }}

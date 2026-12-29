@@ -23,8 +23,16 @@ import (
 // re-rendered (the clip keeps saying the old thing), and an encode a TV
 // player cannot start.
 
-// paywallKeys and the digest format are scripts/stremio_paywall_video's.
-var paywallKeys = []string{"title", "needsPlan", "trial", "open", "sameAccount"}
+// paywallKeys, paywallVariants and the digest format are
+// scripts/stremio_paywall_video's.
+var paywallKeys = []string{"title", "needsPlan", "trial", "plan", "open", "sameAccount"}
+
+// paywallVariants: the file name's suffix, the page it leads to and the headline
+// it does not have.
+var paywallVariants = []struct{ suffix, page, without string }{
+	{"", "/trial", "plan"},
+	{planClip, "/donate", "trial"},
+}
 
 const (
 	paywallSite         = "https://webtor.io"
@@ -58,18 +66,20 @@ func localeTexts(t *testing.T) map[string]map[string]string {
 	return out
 }
 
-// paywallQR is what the clip's QR code must encode: the /trial short link in
-// the clip's language with the utm query the trial handler knows.
-func paywallQR(lang string) string {
-	return paywallSite + i18n.LangPath(lang, "/trial") + "?" + trial.PaywallUTM
+// paywallQR is what the clip's QR code must encode: its page in the clip's
+// language with the utm query the trial handler knows.
+func paywallQR(lang, page string) string {
+	return paywallSite + i18n.LangPath(lang, page) + "?" + trial.PaywallUTM
 }
 
-func paywallSourceDigest(texts map[string]string, lang string) string {
+func paywallSourceDigest(texts map[string]string, lang, page, without string) string {
 	h := sha256.New()
 	for _, k := range paywallKeys {
-		fmt.Fprintf(h, "stremio.paywall.%s=%s\n", k, texts[k])
+		if k != without {
+			fmt.Fprintf(h, "stremio.paywall.%s=%s\n", k, texts[k])
+		}
 	}
-	fmt.Fprintf(h, "qr=%s\n", paywallQR(lang))
+	fmt.Fprintf(h, "qr=%s\n", paywallQR(lang, page))
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -80,8 +90,10 @@ func TestEveryLocaleHasAPaywallClipAndItsCopy(t *testing.T) {
 				t.Errorf("locales/%s.json: stremio.paywall.%s is missing", lang, k)
 			}
 		}
-		if _, err := os.Stat(filepath.Join("../..", paywallDir, "paywall-"+lang+".mp4")); err != nil {
-			t.Errorf("%s: no paywall clip for this locale (%v) — render it: see docs/stremio.md", lang, err)
+		for _, v := range paywallVariants {
+			if _, err := os.Stat(filepath.Join("../..", paywallDir, "paywall-"+lang+v.suffix+".mp4")); err != nil {
+				t.Errorf("%s: no paywall clip for this locale (%v) — render it: see docs/stremio.md", lang, err)
+			}
 		}
 	}
 }
@@ -93,17 +105,20 @@ var digestRe = regexp.MustCompile(regexp.QuoteMeta(paywallDigestMarker) + `([0-9
 // a re-render fails here.
 func TestPaywallClipsAreRenderedFromTheCurrentCopy(t *testing.T) {
 	for lang, texts := range localeTexts(t) {
-		b, err := os.ReadFile(filepath.Join("../..", paywallDir, "paywall-"+lang+".mp4"))
-		if err != nil {
-			continue // reported by TestEveryLocaleHasAPaywallClipAndItsCopy
-		}
-		m := digestRe.FindSubmatch(b)
-		if m == nil {
-			t.Errorf("paywall-%s.mp4 carries no source digest — was it rendered by scripts/stremio_paywall_video?", lang)
-			continue
-		}
-		if got, want := string(m[1]), paywallSourceDigest(texts, lang); got != want {
-			t.Errorf("paywall-%s.mp4 was rendered from other text or another QR link than locales/%s.json and %s now give — re-render it (docs/stremio.md)", lang, lang, paywallQR(lang))
+		for _, v := range paywallVariants {
+			name := "paywall-" + lang + v.suffix + ".mp4"
+			b, err := os.ReadFile(filepath.Join("../..", paywallDir, name))
+			if err != nil {
+				continue // reported by TestEveryLocaleHasAPaywallClipAndItsCopy
+			}
+			m := digestRe.FindSubmatch(b)
+			if m == nil {
+				t.Errorf("%s carries no source digest — was it rendered by scripts/stremio_paywall_video?", name)
+				continue
+			}
+			if got, want := string(m[1]), paywallSourceDigest(texts, lang, v.page, v.without); got != want {
+				t.Errorf("%s was rendered from other text or another QR link than locales/%s.json and %s now give — re-render it (docs/stremio.md)", name, lang, paywallQR(lang, v.page))
+			}
 		}
 	}
 }

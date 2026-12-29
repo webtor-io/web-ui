@@ -37,8 +37,8 @@ where it is, under the buttons.
 - **Released** by the job log (`lib/progressLog.js`, first thing in `renderMessage`) on
   `error`, `download`, `redirect`, and `close` of a job that rendered nothing; a job that
   rendered a player is released by `app/action.js` when the player is shown
-  (`player_ready`, or `player_show` for a card before the first frame), or 30 s after
-  the template as a backstop. Until 2026-10-14 `rendertemplate` released it: the player
+  (`player_ready`, or `player_show` for a card or the grace popup before the first
+  frame), or 30 s after the template as a backstop. Until 2026-10-14 `rendertemplate` released it: the player
   was still buffering out of sight, the button was live, and a press replayed the job
   over it. Also released by a failed request
   or a non-OK answer (`async.js`: a 400 -- Turnstile refused, bad arguments, the job did
@@ -308,3 +308,19 @@ session limiter answers 429 with `Retry-After: 5`, and whose claims check answer
   `-O` creates), and both exit 0 on a complete file. A connection dropped mid-file still
   ends curl with exit 18, which `--retry` does not cover; running the command again
   resumes.
+
+## Who reads the job log
+
+A job's log is one list that only grows (`services/job/job.go`). Every request for it
+(`GET /queue/:queue_id/job/:job_id/log`) walks that list at its own pace
+(`Jobs.Log`, `Job.since`): it gets every line once and in order, whenever it came, and
+the script waits for no reader. A page that is reloaded or closed in the middle of a run
+costs the run nothing. A pod that does not run the job replays it from Redis into a list
+of its own, for all its readers and until the job ends; there a line published between the
+read of the stored list and the subscription can still be missed (`subRaw`).
+
+Until 2026-12-26 the script pushed each line to every reader and waited for it, up to
+30 s. A reader who left was never taken off, so every next line waited 30 s: whoever
+reloaded the page while the video was being prepared got it a minute later. And a reader
+who came while a line was being written got it twice, or not at all: two players on one
+page, or none. `services/job/log_test.go`.

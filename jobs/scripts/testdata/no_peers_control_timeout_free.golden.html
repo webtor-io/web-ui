@@ -1,0 +1,38 @@
+<div class="mx-5 mt-1 p-4 rounded-xl bg-base-300/20 border border-w-line/40">
+    <div class="flex items-start gap-3 flex-wrap">
+        <div class="flex items-start gap-3 flex-1 min-w-[200px]">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="size-5 shrink-0 mt-0.5 text-w-pinkL">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <h3 class="font-semibold text-base text-base-content leading-snug">Still not enough data to start</h3>
+        </div>
+    </div>
+    <p class="text-sm text-w-sub mt-3 leading-relaxed">We waited the full warm-up time and the swarm did not deliver enough to begin. It may pick up in a few minutes — or this torrent is simply short on seeders.</p>
+    <p class="text-xs text-w-muted mt-3 tabular-nums">6.0 MiB received from 7 peers in 180 s</p>
+</div>
+
+<div class="pt-3 px-5 flex flex-wrap gap-2 justify-end items-center">
+    <button type="button" class="close closeable-close">Got it</button>
+    
+    <form action="/stream-video" method="post" enctype="multipart/form-data"
+          data-async-target="#log-i1" data-async-push-state="false">
+        <input type="hidden" name="resource-id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+        <input type="hidden" name="item-id" value="i1" />
+        <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry" data-umami-event-reason="timeout" data-umami-event-tier="free">Try again</button>
+    </form>
+</div>
+<script>
+(function () {
+    if (!window.umami) return;
+    window.umami.track('no-peers-shown', {
+        tier: 'free',
+        reason: 'timeout',
+        peers:  7 ,
+        seeders:  2 ,
+        leechers:  5 ,
+        bytes:  6291456 ,
+        elapsed_s:  180 
+    });
+})();
+</script>

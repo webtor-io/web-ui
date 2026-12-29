@@ -67,6 +67,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		// Uploads are off here: their markup is TestDropzoneUploads' subject.
 		"uploadsEnabled": func() bool { return false },
 		"linksEnabled":   func() bool { return false },
+		"newYear":        func() bool { return false },
 		"platformSites":  func() []platforms.Site { return nil },
 		"platformNames":  func(string) string { return "" },
 		"hasAuth":        func(any) bool { return false },
@@ -91,7 +92,7 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		}
 	}
 	// The strips leave a mark: where they render is TestGiftStripsOnlyOnTheHomePage's subject.
-	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "gift/strips" }}` + giftStripsMark + `{{ end }}{{ define "hero_snow" }}[hero_snow]{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	ctx := map[string]interface{}{
@@ -108,6 +109,32 @@ func renderIndexMainWith(t *testing.T, tool *hc.Tool, over template.FuncMap, ext
 		t.Fatalf("render: %v", err)
 	}
 	return buf.String()
+}
+
+// The New Year look is on the home and the tool pages, only in season
+// (web.Helper.NewYear; its dates are web.TestIsNewYear's subject). Snow and the class that turns
+// dust into toys come and go together.
+func TestNewYearHero(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		tool   *hc.Tool
+		season bool
+	}{
+		{"home in season", nil, true},
+		{"home out of season", nil, false},
+		{"tool page in season", &hc.Tools[0], true},
+		{"tool page out of season", &hc.Tools[0], false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page := renderIndexMainWith(t, tc.tool, template.FuncMap{"newYear": func() bool { return tc.season }})
+			if got := strings.Contains(page, "[hero_snow]"); got != tc.season {
+				t.Errorf("snow = %v, want %v", got, tc.season)
+			}
+			if got := strings.Contains(page, `<section class="hero-ny flex`); got != tc.season {
+				t.Errorf("hero-ny = %v, want %v", got, tc.season)
+			}
+		})
+	}
 }
 
 // submitButton cuts the magnet form's submit button out of the page.
@@ -768,5 +795,24 @@ func TestNoPromoBannerUnderTheGiftEndStrip(t *testing.T) {
 	job := map[string]interface{}{"Data": &indexData{Job: &struct{}{}}}
 	if page := renderIndexMainWith(t, nil, free(ended), job); !strings.Contains(page, banner) {
 		t.Error("the gift's end on the load progress, no strip there: no promo banner")
+	}
+}
+
+// The home page under the checklist, byte for byte: what stands there is the
+// strips and the promo banner alone. The tails are not recorded again.
+func TestHomeUnderTheChecklistIsUnchanged(t *testing.T) {
+	const open = `<div class="mt-6 w-full max-w-[680px]">`
+	const start, end = open + "\n    \n    \n    " + giftStripsMark + "\n    \n    \n    ", "</div>\n\n    \n</section>\n\n\n\n"
+	const banner = `<div id="promo-banner" class="relative max-w-[680px] mx-auto z-10" data-umami-impression="promo-shown">` + "\n        \n        " +
+		`<button data-promo-dismiss data-umami-event="promo-dismiss" class="promo-close" aria-label="Close"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>` +
+		"\n        \n    </div>\n    \n    "
+	for paid, want := range map[bool]string{true: start + end, false: start + banner + end} {
+		page := renderIndexMainWith(t, nil, template.FuncMap{
+			"isPaid":     func(any) bool { return paid },
+			"promoOffer": func() bool { return true },
+		})
+		if got := page[max(strings.Index(page, open), 0):]; got != want {
+			t.Errorf("paid %v: the home page changed:\n%q\nwant\n%q", paid, got, want)
+		}
 	}
 }

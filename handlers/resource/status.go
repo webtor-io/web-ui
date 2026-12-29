@@ -1120,7 +1120,7 @@ type statusVault interface {
 // when the row changed: it appeared, or its updated_at moved. Every pledge
 // added or removed writes the row (CreatePledge and RemovePledge set
 // funded_vp, its trigger sets updated_at); funded_vp alone would miss two:
-// a removal clamped at 0, and an add and a removal between two reads. Not
+// an unfunded pledge removed, and an add and a removal between two reads. Not
 // every tick: the Vault reads every 2 s were most of the status's load on
 // the database's pool of five (vaultPollTicks). A read that fails keeps the
 // last answer -- not mine, before any: Vault's states are never shown on a

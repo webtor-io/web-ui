@@ -2,8 +2,11 @@ package parsetorrentname
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
+	"unicode"
 )
 
 // adultStudioRe is a compiled anchored form of adultStudioAlternation,
@@ -120,13 +123,66 @@ const (
 	// "<site>.<first>.<last>"); and the candidates that repeated for
 	// three weeks with 0 FP: `hidden[\s.-]?zone`, `n?sxyprn`,
 	// `sorefordays`, `nyap2p`.
-	adultStudioAlternation = `blackedraw|blacked|brazzers(?:exxtra)?|naughtyamerica|mylf|milfy|mylfx|milfty|hegre|onlyfans|only[\s.-]+fans|manyvids|pornstarwife|wowgirls|spankmonster|momswapped|momswap|familyswap|sislovesme|daughterswap|dadcrush|dontfuckmydaughter|mydadshotgirlfriend|mommys?[\s.-]?girl|latinpapixxl|latinpapi|allover30|gilfaf|edgedandbound|maturenl|mofos|ersties|hgshequ|hhd800|fakehub|bangbros|realitykings|teamskeet|atkgalleria|atkhairy|czechcasting|fc2[\s.-]?ppv|heyzo|10musume|1pondo|s-cute|stickam|voyeur-russian|julesjordan|nubilesporn|exploitedcollegegirls|kink\.com|milflicious|wankzvr|tushy|deeper\.com|vixen\.com|vixen\s*-\s*[a-z]+|strippers4k|rkprime|backroomcastingcouch|angelslove|beautyangels|cockyboys|facial[\s.-]?abuse|ghetto[\s.-]?gaggers|pure[\s.-]?taboo|enature|family[\s.-]?therapy(?:[\s.-]?xxx)?|slr\s+originals|slroriginals|color[\s.-]?climax|1by[\s.-]?day|tamedteens|legalporno|lethal[\s.-]?hardcore|mtcang|madoubt|argentinacasting|defloration|hookuphotshot|vrlatina|pornolab|blacksonblondes|sexuallybroken|faketaxi|adorable[\s.-]?teens|missax|naturistin|xxxviciosaszt|prime[\s.-]?revolution|stripchat|fansly\.com|sandra[\s.-]?flame|youngperps|momcomesfirst|mollyredwolf|tonightsgirlfriend|migoto[\s.-]?vr|eporner\.com|evil[\s.-]?angel|virtual[\s.-]?taboo|kinkvr|slr[\s_-]+vr[a-z]+|bonkge|cameel|sexandsubmission|hardcoregangbang|cuckoldsessions|transroommates|fuckingmachines|publicdisgrace|dungeonsex|electrosluts|whippedass|girlsdoporn|teensexmania|slim4k|trans500|wakeupnfuck|wunf|crushcuties|thisvid\.com|pornovrai|cockhero|cock[\s.-]?hero|nextdoor[\s.-]?mature|xvideosred|oopsfamily|slim[\s.-]?vr|metart|narcos[\s.-]?gx|treasure[\s.-]?island[\s.-]?media|intimatepov|rickysroom|loveherfeet|showstars|badoinkvr|baikal[\s.-]?films|elitepain|graias|raging[\s.-]?stallion|sexmex|trickymasseur|woodmancastingx?|pornpros|castingcouch[\s.-]?hd|swallowed|swallowsalon|mommyandme|vrconk|czechvr|realjamvr|darkroomvr|tmwvrnet|vrcosplayx|vrhush|dancingbear|hijab[\s.-]?hookups|please-cuck[\s.-]?me|please-fuck[\s.-]?my[\s.-]?wife|familytherapyxxx|naturist[\s.-]?freedom|gangland[\s.-]?cream[\s.-]?pie|faphouse|fap[\s.-]?house|corbin[\s.-]?fisher|fantia|fansly|analvids|nympho|vrspy|carib(?:beancom)?|clips4sale|private[\s.-]?(?:media|society)|roccosiffredi|cospuri|wifey\.com|familiestied|kinkclassics|cmnm|jm[\s.-]?productions|perverted[\s.-]?stories|marc[\s.-]?dorcel|dorcel|allblackx|brasileirinhas|milfvr|netvideogirls|publicbang|amateurallure|alisonprod|sleazy[\s.-]?germany|pervtherapy|filthypov|inkasex|sweetsinner|czech[\s.-]?(?:massage|streets|casting|wife|home|experiment|garden|gangbang|fantasy|sauna|spy|taxi|hunter|orgasm|parties|pool|snooper|supermodels|switch|twins)|myfriendshotmom|hidden[\s.-]?zone|n?sxyprn|sorefordays|nyap2p`
+	//
+	// 2026-12-23, from a week of unflagged torrents: the last six and
+	// `private gold|specials`. The last three have no form with a space:
+	// "New Sensations in Sound" and "Young Adult Time Travel" are not adult.
+	adultStudioAlternation = `blackedraw|blacked|brazzers(?:exxtra)?|naughtyamerica|mylf|milfy|mylfx|milfty|hegre|onlyfans|only[\s.-]+fans|manyvids|pornstarwife|wowgirls|spankmonster|momswapped|momswap|familyswap|sislovesme|daughterswap|dadcrush|dontfuckmydaughter|mydadshotgirlfriend|mommys?[\s.-]?girl|latinpapixxl|latinpapi|allover30|gilfaf|edgedandbound|maturenl|mofos|ersties|hgshequ|hhd800|fakehub|bangbros|realitykings|teamskeet|atkgalleria|atkhairy|czechcasting|fc2[\s.-]?ppv|heyzo|10musume|1pondo|s-cute|stickam|voyeur-russian|julesjordan(?:video)?|jules[\s.-]jordan[\s.-]?video|nubilesporn|exploitedcollegegirls|kink\.com|milflicious|wankzvr|tushy|deeper\.com|vixen\.com|vixen\s*-\s*[a-z]+|strippers4k|rkprime|backroomcastingcouch|angelslove|beautyangels|cockyboys|facial[\s.-]?abuse|ghetto[\s.-]?gaggers|pure[\s.-]?taboo|enature|family[\s.-]?therapy(?:[\s.-]?xxx)?|slr\s+originals|slroriginals|color[\s.-]?climax|1by[\s.-]?day|tamedteens|legalporno|lethal[\s.-]?hardcore|mtcang|madoubt|argentinacasting|defloration|hookuphotshot|vrlatina|pornolab|blacksonblondes|sexuallybroken|faketaxi|adorable[\s.-]?teens|missax|naturistin|xxxviciosaszt|prime[\s.-]?revolution|stripchat|fansly\.com|sandra[\s.-]?flame|youngperps|momcomesfirst|mollyredwolf|tonightsgirlfriend|migoto[\s.-]?vr|eporner\.com|evil[\s.-]?angel|virtual[\s.-]?taboo|kinkvr|slr[\s_-]+vr[a-z]+|bonkge|cameel|sexandsubmission|hardcoregangbang|cuckoldsessions|transroommates|fuckingmachines|publicdisgrace|dungeonsex|electrosluts|whippedass|girlsdoporn|teensexmania|slim4k|trans500|wakeupnfuck|wunf|crushcuties|thisvid\.com|pornovrai|cockhero|cock[\s.-]?hero|nextdoor[\s.-]?mature|xvideosred|oopsfamily|slim[\s.-]?vr|metart|narcos[\s.-]?gx|treasure[\s.-]?island[\s.-]?media|intimatepov|rickysroom|loveherfeet|showstars|badoinkvr|baikal[\s.-]?films|elitepain|graias|raging[\s.-]?stallion|sexmex|trickymasseur|woodmancastingx?|pornpros|castingcouch[\s.-]?hd|swallowed|swallowsalon|mommyandme|vrconk|czechvr|realjamvr|darkroomvr|tmwvrnet|vrcosplayx|vrhush|dancingbear|hijab[\s.-]?hookups|please-cuck[\s.-]?me|please-fuck[\s.-]?my[\s.-]?wife|familytherapyxxx|naturist[\s.-]?freedom|gangland[\s.-]?cream[\s.-]?pie|faphouse|fap[\s.-]?house|corbin[\s.-]?fisher|fantia|fansly|analvids|nympho|vrspy|carib(?:beancom)?|clips4sale|private[\s.-]?(?:media|society|gold|specials)|roccosiffredi|cospuri|wifey\.com|familiestied|kinkclassics|cmnm|jm[\s.-]?productions|perverted[\s.-]?stories|marc[\s.-]?dorcel|dorcel|allblackx|brasileirinhas|milfvr|netvideogirls|publicbang|amateurallure|alisonprod|sleazy[\s.-]?germany|pervtherapy|filthypov|inkasex|sweetsinner|czech[\s.-]?(?:massage|streets|casting|wife|home|experiment|garden|gangbang|fantasy|sauna|spy|taxi|hunter|orgasm|parties|pool|snooper|supermodels|switch|twins)|myfriendshotmom|hidden[\s.-]?zone|n?sxyprn|sorefordays|nyap2p|21[\s.-]?sextury|elegant[\s.-]?angel|reality[\s.-]?junkies|devils\.?film|newsensations|adult\.?time|` +
+		adultSiteAlternation
+
+	// adultSiteAlternation -- names from two open directories of adult sites
+	// (the scrapers of the Stash community and Wikidata) seen on torrents the
+	// parser had not flagged, checked one by one (2026-12-23). The directories
+	// themselves are no list to match: they hold "hunter", "deeper" and
+	// "youtube". Not added: performers' names, which other people bear too, and
+	// names that ordinary files bear (a site called like a game's "RawAttack").
+	// First the names matched in several words too; then, as one word only,
+	// those that ordinary titles contain or that were seen in no other form.
+	adultSiteAlternation = "" +
+		`asian[\s.-]?sex[\s.-]?diary|bareback[\s.-]?that[\s.-]?hole|belami[\s.-]?online` +
+		`|black[\s.-]?tgirls|blue[\s.-]?coyote[\s.-]?pictures|caballero[\s.-]?home[\s.-]?video` +
+		`|college[\s.-]?boy[\s.-]?physicals|dirty[\s.-]?auditions|erotic[\s.-]?planet` +
+		`|freeuse[\s.-]?fantasy|gender[\s.-]?x[\s.-]?films|house[\s.-]?of[\s.-]?gord` +
+		`|jacquie[\s.-]?et[\s.-]?michel[\s.-]?elite|mom[\s.-]?wants[\s.-]?to[\s.-]?breed` +
+		`|my[\s.-]?pervy[\s.-]?family|nuru[\s.-]?massage|oldje[\s.-]?3some|pegas[\s.-]?productions` +
+		`|pinko[\s.-]?tgirls|pkf[\s.-]?studios|sketchy[\s.-]?sex|taboo[\s.-]?heat` +
+		`|transex[\s.-]?domination|xvideos[\s.-]?com` +
+		`|50plusmilfs|amourangels|assteenmouth|bbcsurprise|bearfilms|becomingfemme|bondagecafe` +
+		`|boyshalfwayhouse|brattysis|bravofucker|brokestraightboys|caribbeancompr|carnalplus` +
+		`|cherrypimps|circlejerkboys|cocksuremen|cuckhunter|cumlouder|deepinsex|desperateamateurs` +
+		`|diabolicvideo|dorcelclub|evilerotic|exploitedteens|fakehostel|familydick` +
+		`|femmeproductions|freeusemilf|fuckedhard18|girlsgotcream|girlsoutwest|gloryholeswallow` +
+		`|gloryquest|gotfilled|guysinsweatpants|hijabhookup|hotmilfsfuck|hungyoungbrit|ifeelmyself` +
+		`|immorallive|interracialpass|kin8tengoku|ladyboygold|ladyboysfuckedbareback|ladyboyvice` +
+		`|lanewgirl|lethalhardcorevr|letstryanal|littleasians|lucasentertainment|maketeengape` +
+		`|menareslaves|milehighmedia|mommysboy|mongerinasia|mplstudios|mrluckylife` +
+		`|mybabysittersclub|newhalfclub|nextdoorbuddies|nextdoororiginals|nubilefilms` +
+		`|nylonspunkjunkies|ohmyholes|oldgoesyoung|oldnyoung|passionhd|pervertedpov|petitehdporn` +
+		`|porncornvr|pornfidelity|pornmegaload|pridestudios|propertysex|puremature|raunchybastards` +
+		`|realtimebondage|reflectivedesire|sneakysex|studiofow|swallowbay|sweetfemdom` +
+		`|sweetheartvideo|teachmyass|teenfidelity|theflourishxxx|touchmywife|transcest|trikepatrol` +
+		`|twotgirls|ultrafilms|virtualrealpassion|wearehairy|whiteteensblackcocks|wickedpictures`
 
 	// kindAlternation — anime release-segment tags. Shared by the Kind
 	// field-parser (captures the tag word) and the Episode anchor that
 	// extracts the digit trailing the tag ("<show> - ONA 01"). Same
 	// reuse pattern as qualityAlternation.
 	kindAlternation = `ONA|OVA|OAD|NCOP|NCED`
+
+	// ordinalAlternation — the spelled ordinals of "Second Season".
+	// ordinalTransformer turns them into the season number.
+	ordinalAlternation = `first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth`
+	// seasonWordAlternation — "season" in the other languages the corpora
+	// name season folders in, Russian before this list. Counted on the
+	// five replay corpora (2026-12-21), files under such a word: kausi
+	// 1,600 (one 1,328-file linked pack read no season at all), sezon
+	// 398, temporada 165, stagione 97, staffel 77, saison 25, säsong 21.
+	seasonWordAlternation = `сезон|kausi|sezon|temporada|stagione|staffel|saison|säsong`
+	// episodeWordAfterNumberAlternation — the episode words numbered in
+	// front: "5 серия", "(01.seriya)", "18. Bölüm", "01 выпуск",
+	// "01.ser". On the replay corpora (2026-12-21) file names carry them
+	// 73 (серия), 83 (seriya), 63 (выпуск), 40 (ser) and 9 (bölüm) times.
+	episodeWordAfterNumberAlternation = `серия|seriya|bölüm|выпуск|ser`
 
 	// javPrefixAlternation — JAV studio-code prefixes for the
 	// "<prefix><sep><3-5 digit serial>" release convention. Curated
@@ -193,6 +249,26 @@ const (
 		`|tsds|cosh|sivr|miqd`
 )
 
+var yearMatcher = func() *RegexpMatcher {
+	m := NewRegexpMatcherLast(
+		`\b((19\d{2}|20\d{2})\s*[-–—]\s*(?:19\d{2}|20\d{2}))\b`,
+		`\b(((?:19[0-9]|20[0-9])[0-9]))\b`,
+	)
+	m.skip = yearToCome
+	return m
+}()
+
+// now is the clock, for the tests to set.
+var now = time.Now
+
+// yearToCome reports whether s is a year no release can have yet, later than
+// the next one: it is a number in a title ("Gullhaven 2049"), a site
+// ("2048.cc") or a clock time.
+func yearToCome(s string) bool {
+	y, err := strconv.Atoi(s)
+	return err == nil && y > now().Year()+1
+}
+
 var fieldParsers = FieldParsers{
 	{FieldTypeExtended, NewRegexpMatcher(`(?i)\b((EXTENDED(?:.CUT)?))\b`), nil},
 	{FieldTypeHardcoded, NewRegexpMatcher(`(?i)\b((HC))\b`), nil},
@@ -231,7 +307,7 @@ var fieldParsers = FieldParsers{
 	// ises every Quality value to a stable token so downstream
 	// consumers don't have to handle case/format variants.
 	{FieldTypeQuality, NewRegexpMatcher(
-		`(?i)\b((` + qualityAlternation + `))\b`,
+		`(?i)\b((`+qualityAlternation+`))\b`,
 		`(?i)\b((BD))(?:[0-9]{3,4}p|[248][Kk])\b`,
 	), qualityTransformer},
 	// Resolution. First alternative handles the BD/UHD-prefix anime
@@ -255,15 +331,29 @@ var fieldParsers = FieldParsers{
 	// audio-track count "2xRus" never match; the height starts at 200
 	// because no frame is 100-199 lines tall while a daily show's
 	// year×episode is ("Show.2025x150" keeps season 25 episode 150).
-	// ponytail: one match per field, so a name with "1080p" AND
-	// "1920x1080" and no SxxEyy keeps the season-20 read, and a
-	// year×episode past 199 ("2025x215") reads as a frame size. A second
-	// claim pass or a width list if either shows up in numbers.
+	// No `\b` on the left, and a "p" or "i" on the right: "HD1920x1080",
+	// "1920x1080p", "1440x1080i" kept the season read (2026-12-21, 1/16
+	// sample of names with a frame size: 54 glued on the left, 598 with
+	// the "p").
+	//
+	// FieldTypeFrameSize claims what Resolution leaves: the size beside a
+	// label ("1080p 1920x1080", one match per field), and a 3-digit width
+	// over a height under 200 ("180x180", a VR field of view: no year, so
+	// no year×episode, but no resolution either). TorrentInfo has no
+	// field for it, so the size only leaves Season, Episode and Title.
+	// ponytail: a year×episode past 199 ("2025x215") reads as a frame
+	// size; a width list if it shows up in numbers. The aspect ratios
+	// "4x3" and "16x9" are claimed too: they read as season 16 episode 9
+	// and turned a 62-file clip pack into a series.
 	{FieldTypeResolution, NewRegexpMatcher(
 		`(?i)\b((?:BD|UHD|HD)([0-9]{3,4}p|[248][Kk]))\b`,
 		`\b(([0-9]{3,4}p|[248][Kk]))\b`,
-		`\b(([0-9]{3,4}[xX×](?:[2-9][0-9]{2}|[0-9]{4})))\b`,
+		`(?:^|[^0-9])(([0-9]{3,4}[xX×](?:[2-9][0-9]{2}|[0-9]{4}))[pPiI]?)\b`,
 	), NewResolutionTransformer()},
+	{FieldTypeFrameSize, NewRegexpMatcher(
+		`(?:^|[^0-9])(([0-9]{3}[xX×][0-9]{3,4}|[0-9]{4}[xX×](?:[2-9][0-9]{2}|[0-9]{4}))[pPiI]?)\b`,
+		`(?:^|[^0-9])((4[xX]3|16[xX]9))(?:[^0-9]|$)`,
+	), nil},
 	{FieldTypeBitrate, NewRegexpMatcher(`(?i)\b(([0-9]+[KMGT]bps))\b`), nil},
 	// ColorDepth covers SDR/HDR variants plus the "N-bit" / "Nbit"
 	// suffix common on anime encodes ("10bit", "10-bit", "8-bit").
@@ -347,50 +437,123 @@ var fieldParsers = FieldParsers{
 	// neither TMDB nor OMDB indexes (the show is filed under its premiere
 	// year). Group 2 captures the FIRST year in the range; group 1 captures
 	// the whole "YYYY-YYYY" segment so it gets stripped from the title.
-	{FieldTypeYear, NewRegexpMatcherLast(
-		`\b((19\d{2}|20\d{2})\s*[-–—]\s*(?:19\d{2}|20\d{2}))\b`,
-		`\b(((?:19[0-9]|20[0-9])[0-9]))\b`,
-	), nil},
+	//
+	// A year to come (yearToCome) is none.
+	{FieldTypeYear, yearMatcher, nil},
 	// First alternative captures season ranges like "S01-S12" so they
 	// get stripped from the title — otherwise long-running series leak
 	// the range into the title ("The Tin Lamp Society S01-S12") and
 	// TMDB Search is run on garbage. Group 2 is the FIRST season number.
 	//
-	// Last alternative is the "bare season tag" form: a release like
+	// "S01E02" / "S04x01" and the bare-digit "01x05" / "1e05" are two
+	// arms, so the bare one can need a non-letter, non-digit in front
+	// (Go's \b is ASCII-only; "Saltm4r1e5" is no season 1) and a digit
+	// after the "e" (a hash's "65EK84" is no season 65). It lets
+	// "19"/"20" or "s19"/"s20" stand in front, so a daily show's
+	// "2026x29" keeps season 26 and "S1948E21" season 48 as before (both
+	// out of scope here; without it the guard turned 11 cartoon
+	// resources of the 2026-12-20 adult export adult again: no season,
+	// no marker for R1 to clear behind). The `x` needs the episode digit
+	// after it: the Russian audio-track count "2xRus" / "3xUkr" is a
+	// digit and an `x` too, and read as season 2 it turned a film into a
+	// series. The same guard on the "S" arm changed 46 rows of the
+	// samples, glued "<Name>S02E01" titles one way and 2 hashes the
+	// other, so it has none.
+	//
+	// The "bare season tag" form: a release like
 	// "Kawaraita.No.Hoshi.S3.WEB-DL.1080p.mkv" carries the season as
 	// just "S3" with no following episode marker. Without this pattern,
 	// "S3" would leak into the title (TMDB then misses because the show
 	// is indexed as "Kawaraita no Hoshi", not "Kawaraita No Hoshi S3"),
 	// AND the missing season trip hasSeasones=false → media-type
 	// classifier falls into MovieMultiple for what is really one season
-	// per torrent. The `\b` boundaries on both sides prevent matching
-	// codec tags like "x264-S0E5" mid-word; the rule lives LAST so the
-	// existing S01E01 / 01x05 forms still win when an episode marker
-	// is present.
-	// The word forms close the "season folder" gap: a pack laid out as
-	// /Show/Season 1/Episode 03.mkv parses the folder as its own segment,
-	// and "Season 1" matched nothing here — the season stayed 0, the
-	// media-type classifier saw an episode with no season, and the
-	// OpenSubtitles hint (which refuses an episode without a season) was
-	// suppressed for the whole layout. "Season 1 Episode 3" inline already
-	// worked by luck: the `\se` arm read the "1 E" seam. The Cyrillic arm
-	// has no \b — Go's \b is ASCII, and а word boundary before "С"
-	// never fires; digits after the word keep it from eating prose, and
-	// the trailing non-digit keeps "сезон 2024" from reading as season 20.
-	// Both word forms are anchored to the start of the segment: the gap
-	// they close is the folder, and mid-name the word is as often a title
-	// ("Quiet Season 2 (2008)" parsed as the show "Quiet", season 2).
-	// The `x` of the "01x05" form needs the episode digit after it: the
-	// Russian audio-track count "2xRus" / "3xUkr" is a digit and an `x`
-	// too, and read as season 2 it turned a film into a series.
-	{FieldTypeSeason, NewRegexpMatcher(
+	// per torrent. It runs after the S01E01 / 01x05 forms so they still
+	// win when an episode marker is present.
+	//
+	// The word arm reads "Season 2", "Season.03", "Series 1" (British for
+	// season) and "Сезон 1" anywhere in a segment, and takes the words
+	// out of the Title. Until 2026-12-21 it was anchored to the start of
+	// a segment, because mid-name the word can be a film's title
+	// ("Quiet Season 2 (2008)"); seasonWordGuard now keeps that one, the
+	// word and its number followed by a year, in the title. Measured
+	// on the 1/16 prod sample of paths with a season word, anchored →
+	// anywhere: 4,477 rows gain the season their nearest SxxEyy or
+	// season folder names and 253 lose it (111 S00 specials that enrich
+	// filled from a "Season 01" folder until parseItem kept an explicit
+	// S00, 127 of one pack whose root "Series 1" beats its "Season 2"
+	// folder, 14 where the reference itself is wrong). 96 resources turn
+	// from movie to series: 6 are
+	// films (4 of one film titled "<Word> Season 3" with its year, a
+	// "<Word> Season 2.mkv" sequel, a "Season 1 the Movie"), 23 adult,
+	// promo, sport or course clips, 67 series or episodes stored as
+	// films. Leaving "<word> N <year>" anchored would save those 4 and
+	// lose 99 episode rows of 6 "<Show> - Season 04 (2011)" folders.
+	//
+	// A list or range ("Seasons 1-3", "Season 1 to 6", "Series 1 & 2",
+	// "Season 1 – 3", a truncated "Seasons 20-") names no one season: its
+	// content is not a number, so MapField leaves Season 0 while the
+	// words still leave the Title; a deeper "Season 2" folder then
+	// supplies the season. A hyphen with spaces around it is a range only
+	// after the plural or inside brackets ("Seasons 1 - 5",
+	// "[Season 1 - 4]"): unbracketed, "Series 1 - 10" is season 1
+	// episode 10.
+	// Between the word and the number only one run of spaces, a dot or a
+	// hyphen: "2nd Season - 03" is episode 3 of season 2, not season 3,
+	// and "17 сезон. 22 выпуск" not season 22. Neither a digit nor a "-"
+	// may follow, so "SERIES 1-110" (an episode range) gives nothing. The
+	// Cyrillic word needs no \b of its own: the letter class in front
+	// covers it. The ordinal arms read "2nd Season" and "Second Season"
+	// as season 2, and run before the word arm, which would otherwise
+	// take "Season 05" out of "2nd Season 05" as season 5.
+	//
+	// Further arms the 2026-12-21 replay of the branch against main asked
+	// for, each where its marker used to be read only by luck of a seam:
+	// "T01E02" / "T08EP06" (Spanish and Portuguese "temporada"),
+	// "<Word>1x02" glued to a word (Spanish packs; a letter or digit
+	// after it is a hash, 34 of the 52 glued shapes in the corpora),
+	// "Chapter1 EP04" (the chapter is the season), and the season word
+	// in the corpora's other languages (seasonWordAlternation).
+	//
+	// The `\se` arm ("1 E") went with it. Of the 327 rows it set in the
+	// 1/256 sample, 189 were "Season 1 Episode 3" seams that the word arm
+	// now reads, and of the other 138 all but one were misreads: "DDP 5 1
+	// English", "02_EMX125", "<clip> 11 exp", "- 14 END". ponytail: a
+	// season number glued in front of "EP" ("<Title> 2 Ep01", "<Title>5
+	// EP28") goes with it; across the samples that seam set 63 rows, 27
+	// right and 36 not ("Week 21 Ep121", "Mk5 EP03", "NCED01_EP02",
+	// "CASOS 1, 2 e 3"). An arm for it if the right ones matter.
+	//
+	// The CRC claim runs first: an 8-hex fansub CRC ("[2E0F5096]",
+	// "(1EB90D92)") held the "2E0" / "1E" the arms above read as a
+	// season. 260 episode rows of the 1/256 sample took their season
+	// from one (1,947 of the 1/16 sample's CRC-tagged rows); the guard
+	// of the bare-digit arm leaves 71 (577), the claim 1 (14).
+	// TorrentInfo has no field for it.
+	{FieldTypeCRC, NewRegexpMatcher(`(\[([0-9A-Fa-f]{8})\])`, `(\(([0-9A-Fa-f]{8})\))`), nil},
+	{FieldTypeSeason, &seasonWordGuard{NewRegexpMatcher(
 		`(?i)\b(s(\d{1,2})\s*[-–—]\s*s\d{1,2})\b`,
-		`(?i)(s?([0-9]{1,2}))(?:e|x[0-9])`,
-		`(?i)(s?([0-9]{1,2}))\se`,
+		`(?i)(s([0-9]{1,2}))(?:e|x[0-9])`,
+		`(?i)(?:^|[^\p{L}\p{N}])(t([0-9]{1,2}))ep?[0-9]`,
+		`(?i)(?:^|[^\p{L}\p{N}])(?:s?(?:19|20))?(([0-9]{1,2}))(?:e[0-9]|x[0-9])`,
+		`\p{L}(([0-9]{1,2}))[xX][0-9]{2}(?:[^\p{L}\p{N}]|$)`,
 		`(?i)\b(s([0-9]{1,2}))\b`,
-		`(?i)^\s*(season[\s._-]*([0-9]{1,2}))\b`,
-		`(?i)^\s*(сезон[\s._-]*([0-9]{1,2}))(?:[^0-9]|$)`,
-	), nil},
+		`(?i)\b(chapter[\s.]?([0-9]{1,2}))[\s.-]*ep[\s.]?[0-9]`,
+		`(?i)(?:^|[^\p{L}\p{N}])(seasons(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))(?:[^0-9-]|$)`,
+		`(?i)[\[(]\s*((?:seasons?|series|`+seasonWordAlternation+`)(?:\s+|[.-])?([0-9]{1,2}\s+-\s+[0-9]{1,2}))\s*[\])]`,
+		`(?i)\b(([0-9]{1,2})(?:st|nd|rd|th)[\s.]+season)\b`,
+		`(?i)\b((`+ordinalAlternation+`)[\s.]+season)\b`,
+		`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|`+seasonWordAlternation+`)(?:\s+|[.-])?([0-9]{1,2}(?:(?:-|\s*(?:[,&+–—]|to|and)\s*)[0-9]{1,2})*-?))(?:[^0-9-]|$)`,
+		// The number in front of the word: "2 сезон", "1. Sezon", "4 Season";
+		// not the end of a range ("1-15.season").
+		`(?i)(?:^|[^\p{L}\p{N}-])(([0-9]{1,2})(?:\.\s?|\s)(?:season|`+seasonWordAlternation+`))(?:[^\p{L}]|$)`,
+		// "<Show> - Temp.5 [HDTV][Cap.515]": the Spanish word cut short.
+		`(?i) - (temp\.([0-9]{1,2})) `,
+		// "[Cap.509]", "[Cap.1708]": season 5 episode 09, season 17 episode
+		// 08 in names of Spanish releases, the folder's "[Cap.101_108]"
+		// too. Last: a "Temporada 5" beside it leaves the Title only
+		// through its own arm.
+		`(?i)\[cap\.?\s?(([0-9]{1,2}))[0-9]{2}[\]\s-]`,
+	)}, ordinalTransformer},
 	{FieldTypeScene, NewRegexpMatcher(`(?i)(^S([0-9]{2}))`, `(?i)(Scene([0-9]{2}))`), nil},
 	// Anime release-segment kind tag — runs BEFORE Episode so the Kind
 	// word gets its own short span. Episode pattern then sees the Kind
@@ -427,7 +590,7 @@ var fieldParsers = FieldParsers{
 	// Allows both space- and dot-separated filenames; requires a Unicode
 	// letter (\p{L}) after the dash so any digit-NN-dash-NN combos (e.g.
 	// "11.10.WS") can't false-fire.
-	{FieldTypeEpisode, NewRegexpMatcher(
+	{FieldTypeEpisode, &episodeGuard{NewRegexpMatcher(
 		`(-\s+([0-9]{1,3})(?:[^0-9]|$))`,
 		`(?i)([ex]([0-9]{2,3})(?:[^0-9]|$))`,
 		`(\.([0-9]{2,3})\.(?:19|20)[0-9]{2}\b)`,
@@ -435,7 +598,11 @@ var fieldParsers = FieldParsers{
 		// "NN-dash-Letter" arm so a release like "ep 07 - Escape from
 		// Dock 1" consumes the full "ep 07 " span (leaving title clean)
 		// instead of bottom-up "07 - E" leaving "ep" attached to title.
-		`(?i)((?:episode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
+		`(?i)((?:episode|épisode|ep|chapter|глава|серия)[\s.\-_]?([0-9]{1,4})(?:[^0-9]|$))`,
+		// "[Cap.509]": season 5 episode 09 in names of Spanish releases;
+		// the Season arms read the 5.
+		`(?i)\[cap\.?\s?[0-9]{1,2}(([0-9]{2}))\]`,
+		`(?i)(?:[0-9](?:st|nd|rd|th)|`+ordinalAlternation+`)[\s.]+season[\s.]+(([0-9]{1,3}))(?:[^0-9]|$)`,
 		// Outer capture deliberately STOPS at the trailing dash —
 		// the `\p{L}` letter requirement stays in the overall regex
 		// to anchor "NN - <Letter>" form but does NOT get consumed
@@ -449,7 +616,7 @@ var fieldParsers = FieldParsers{
 		// the word "серия" (= "episode"). Pattern matches the digit run
 		// + separator + "серия"; the trailing word is consumed so the
 		// title parser doesn't keep "серия" attached to the show name.
-		`(?i)(\b([0-9]{1,3})[\s._]+серия)`,
+		`(?i)(\b([0-9]{1,3})\.?[\s._]+(?:`+episodeWordAfterNumberAlternation+`))(?:[^\p{L}]|$)`,
 		// Show.NN.<Quality> dotted Russian DVDRip convention without a
 		// year anchor — "Медные ворота.01.DVDRip-SVAT.avi". The
 		// trailing token must be a rip-form quality keyword
@@ -459,13 +626,13 @@ var fieldParsers = FieldParsers{
 		// event id right before the broadcast marker, which would
 		// false-fire episode=179. Two-digit minimum keeps single-digit
 		// movie sequels ("Hinge.7.BluRay") from matching.
-		`(?i)(\.([0-9]{2,3})\.(?:` + qualityRipForms + `)\b)`,
+		`(?i)(\.([0-9]{2,3})\.(?:`+qualityRipForms+`)\b)`,
 		// Anime sub-episode types: digit AFTER a Kind tag (ONA/OVA/etc.).
 		// Kind word itself is captured by FieldTypeKind below — this just
 		// extracts the trailing index. Shape of a real torrent:
 		// "[Cleo]Ignis_Fatuus_-_ONA_01_(Dual Audio…).mkv" (underscores → spaces
 		// before parsing, so matcher sees "Ignis Fatuus - ONA 01 …").
-		`(?i)(\b(?:` + kindAlternation + `)[\s.]+([0-9]{1,3})(?:[^0-9]|$))`,
+		`(?i)(\b(?:`+kindAlternation+`)[\s.]+([0-9]{1,3})(?:[^0-9]|$))`,
 		// Title-trailing 3-digit episode index. Catches the
 		// "<Show> NNN [<Quality>]" convention used by Brazilian-PT
 		// anime fansub releases — a real 153-file torrent had files of
@@ -495,7 +662,40 @@ var fieldParsers = FieldParsers{
 		// dotted-only filenames ("12.Years.a.Sailor.2013") have NO space
 		// after the leading-digit dot and stay immune.
 		`(^([0-9]{2})\.\s+)`,
-	), nil},
+		// Fansub names that carry no "- NN" and no episode word, last so
+		// every marker above wins. Before them a CRC tag gave such a pack
+		// a season ("[9E3EE516]" read S9E3) and it stayed a series; once
+		// CRCs stopped reading as seasons it became MovieMultiple. Counted
+		// on the five replay corpora (2026-12-21), files gaining an episode
+		// per arm, in order: 1,308 in 102 resources, 123 in 9, 1,092 in
+		// 23, 338 in 16, 104 in 15. No film among the 100 of them read,
+		// though a single "[Grp] <Film> 13 [1080p].mkv" would lose its 13
+		// to the first.
+		//
+		// "[Grp] <Show> NN (BD 1080p...)", "[Grp] <Show> 01v2 [CRC]",
+		// "[Grp].<Show>.01.[1280x720]": two or three digits after a
+		// leading [Grp], before a bracket that opens on release tags, a
+		// frame size or a CRC.
+		`^[\[【][^\]】]*[\]】][^\[\]()]*?[\s.](([0-9]{2,3}))(?:v[0-9])?[\s.]*[\[(](?:[^0-9\])]|[0-9]{3,4}[xXpP×]|[0-9A-Fa-f]{8}[\])])`,
+		// "[Grp] <Show> 10 SD", "(site)<Show> 08 WEBDL 1080p", "[Grp] <Show>
+		// 40 HD1080": the same number before a release word (79 files in
+		// 12 resources of the corpora, all episodes).
+		`(?i)^[\[【(][^\]】)]*[\]】)][^\[\]()]*?[\s.](([0-9]{2,3}))(?:v[0-9])?[\s.]+(?:SD|HD|HD[0-9]{3,4}|WEB-?DL|WEBRip|BD|BDRip|DVDRip|[0-9]{3,4}p)(?:[^a-z]|$)`,
+		// "[Grp] <Show> #01 (...)". Only after a leading [Grp]: a clip pack
+		// numbers its files "#10 <Name>, <Name>.mp4" (923 files of one).
+		`^[\[【][^\]】]*[\]】][^#]*(#([0-9]{1,3}))(?:[^0-9]|$)`,
+		// "第01話", "第01话", "第01集", "第85回".
+		`(第\s*([0-9]{1,4})\s*[話话集回])`,
+		// "[Grp][<Show>][01][DVDRip]...", then "<Show>_[01]_[Grp]_[WEBRip]...",
+		// which episodeGuard refuses where the number is a film's.
+		`\]\s*(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		`\s(\[([0-9]{2,3})(?:v[0-9])?\])`,
+		// "[Grp] <Show> - 1086 [1080p]": four digits, beyond the cap above,
+		// after " - " and before a bracket; a year there is Year's already
+		// or, one to come, a film's (episodeGuard),
+		// and "<Title> ... - 1046" at the end is a release group.
+		`(-\s+([0-9]{4}))\s*[\[(]`,
+	)}, nil},
 	{FieldTypeRegion, NewRegexpMatcher(`(?i)\b(R([0-9]))\b`), nil},
 	{FieldTypeLanguage, NewRegexpMatcher(`(?i)\b((rus\.eng|ita\.eng))\b`), nil},
 	{FieldTypeSBS, NewRegexpMatcher(`(?i)\b(((?:Half-)?SBS))\b`), nil},
@@ -512,7 +712,7 @@ var fieldParsers = FieldParsers{
 	{FieldTypeStudio, NewRegexpMatcher(
 		`(?i)\b((AMZN|NF))\b`,
 		`(\[ ?([^\]]+?)[\s.]?[0-9]{4}\])`,
-		`(?i)\b((` + adultStudioAlternation + `)(?:x[a-z]+)?)\b`,
+		`(?i)\b((`+adultStudioAlternation+`)(?:x[a-z]+)?)\b`,
 	), titleTransformer},
 	// "rip by <Name>" Russian release attribution. Aleksan55 SATRip and
 	// similar fan-encoded packs trail every filename with "rip by X",
@@ -579,7 +779,7 @@ var adultMatcher = NewRegexpMatcher(
 	// lives in `adultStudioAlternation` so FieldTypeStudio can
 	// extract the matched name into Studio without duplicating
 	// the alternation.
-	`(?i)\b((` + adultStudioAlternation + `)(?:x[a-z]+)?)\b`,
+	`(?i)\b((`+adultStudioAlternation+`)(?:x[a-z]+)?)\b`,
 	// Bestiality phrases — explicit "dog/zoo/horse + sex/fuck/porn"
 	// and the "art of zoo" series of bestiality torrents.
 	`(?i)\b((art\s+of\s+zoo|(?:dog|zoo|horse|animal)\s+(?:sex|fuck|porn|cum)))\b`,
@@ -605,7 +805,7 @@ var adultMatcher = NewRegexpMatcher(
 	// `javPrefixAlternation` (grouped by studio for readability;
 	// also documents which prefixes were pruned to avoid English-word
 	// collisions).
-	`(?i)\b((` + javPrefixAlternation + `)[\s\-_.]*\d{2,5}(?:-?[a-z]{1,3})?)\b`,
+	`(?i)\b((`+javPrefixAlternation+`)[\s\-_.]*\d{2,5}(?:-?[a-z]{1,3})?)\b`,
 	// Russian explicit markers. (?i) lets uppercase forms ("Трахаю")
 	// match the lowercase alternation. Non-Cyrillic prefix guard
 	// prevents false matches like "страх" (fear) → "трах".
@@ -650,6 +850,12 @@ var adultMatcher = NewRegexpMatcher(
 	`(?i)(([\[【]\s*(?:thz\.la|thzu\.cc|52iv|mitaocang|psk\.la|4k2|mm3456)[a-z0-9.]*\s*[\]】]))`,
 	// CN adult-forum hostnames that appear unbracketed.
 	`(?i)\b((hhb-www\.[a-z0-9.]+|youivtv\.com))\b`,
+	// "<SceneTitle>_s01_<PerformerName>_<PerformerName>_1080p.mp4": the file
+	// names of one network's sites, "s01" the scene; read as season 1 it
+	// would send the name to the title search and the AI. 55 torrents of the
+	// 25 days before 2026-12-27, no series among them. Two names at least,
+	// and none in capitals like the "_WEBRip_" of a series.
+	`^(([A-Z][A-Za-z0-9-]+) s[0-9]{2} (?:[A-Z][a-z]+[A-Za-z]* )+[A-Z][a-z]+(?:[A-Z][a-z]*)+[0-9]? (?:[0-9]{3,4}p|[48]k)(?: [xh]26[45])?\.[a-z0-9]{2,4})$`,
 	// SOD STARS-NNN JAV series. Hyphen REQUIRED and 3-4 digits — the bare
 	// `stars` prefix was pruned from javPrefixAlternation ("Dallas Stars
 	// 28" collision); the hyphenated catalog form has no such clashes.
@@ -662,22 +868,22 @@ var adultMatcher = NewRegexpMatcher(
 //
 // Four pattern groups:
 //
-//   1. League abbreviations as standalone tokens (NBA, NHL, WWE, ...).
-//      The `\b...\b` word boundary keeps "Mr. NBA" / "NBA documentary"
-//      flagged but skips substrings like "NB" inside "NBNA".
-//   2. Multi-word competition names ("Premier League", "Champions
-//      League", "World Cup"). The inter-token separator is `[\s._-]+`
-//      (not bare `\s+`): the parser only rewrites underscores to
-//      spaces, so the dotted scene form "Premier.League.2026" and the
-//      hyphenated "Formula-One-2026" were slipping past — weekly
-//      skiplist mining 2026-09-07.
-//   3. Russian Cyrillic markers (НХЛ, КХЛ, РПЛ, хоккей, футбол).
-//      Non-Cyrillic prefix guard prevents false matches inside
-//      compound words.
-//   4. Football fixtures "<Team> vs|at <Team> DD.MM.YYYY" (48 rows over
-//      4 weeks, 0 FP — weekly skiplist mining 2026-09-07). The dotted
-//      broadcast date is the anchor: "Harlow vs Harlow 1979" and
-//      "Robot vs Kraken 2004" carry a bare year and stay clean.
+//  1. League abbreviations as standalone tokens (NBA, NHL, WWE, ...).
+//     The `\b...\b` word boundary keeps "Mr. NBA" / "NBA documentary"
+//     flagged but skips substrings like "NB" inside "NBNA".
+//  2. Multi-word competition names ("Premier League", "Champions
+//     League", "World Cup"). The inter-token separator is `[\s._-]+`
+//     (not bare `\s+`): the parser only rewrites underscores to
+//     spaces, so the dotted scene form "Premier.League.2026" and the
+//     hyphenated "Formula-One-2026" were slipping past — weekly
+//     skiplist mining 2026-09-07.
+//  3. Russian Cyrillic markers (НХЛ, КХЛ, РПЛ, хоккей, футбол).
+//     Non-Cyrillic prefix guard prevents false matches inside
+//     compound words.
+//  4. Football fixtures "<Team> vs|at <Team> DD.MM.YYYY" (48 rows over
+//     4 weeks, 0 FP — weekly skiplist mining 2026-09-07). The dotted
+//     broadcast date is the anchor: "Harlow vs Harlow 1979" and
+//     "Robot vs Kraken 2004" carry a bare year and stay clean.
 //
 // Wrestling-specific show names (Monday Night Raw, SmackDown, NXT,
 // Dynamite, Collision, Rampage) are included because they're 1:1
@@ -712,36 +918,36 @@ var sportMatcher = NewRegexpMatcher(
 //
 // Six pattern groups, all high-confidence:
 //
-//   1. Mainstream e-learning platforms ("Udemy", "Coursera",
-//      "Pluralsight", "MasterClass", ...). These names are
-//      essentially never used as movie / TV titles.
-//   2. Pirate-aggregator bracket prefixes that pirate-course
-//      torrents universally carry — "[FreeCourseSite.com]",
-//      "[TutsNode]", "[DevCourseWeb]", etc. The bracket-with-domain
-//      shape itself is the marker, paired with one of the known
-//      aggregator domains.
-//   3. Bracketless aggregator suffix — "-Paracourse.webm" filename
-//      convention used by some course-rip aggregators (the bracket
-//      shape is absent, the marker is the brand name attached as a
-//      file-name suffix).
-//   4. ".courses" TLD — Russian / niche course platforms
-//      ("karpov.courses", "geekbrains.courses"). Treating the TLD
-//      itself as the marker covers future-proof additions without
-//      maintaining a brand list.
-//   5. Game DLC tutorials and storefront-rip indicators — game
-//      vendor-rip releases ("Ubisoft.Connect.Rip", "GOG.Rip",
-//      "Steam.Rip") or DLC-tutorial file conventions
-//      ("DLC_AbilityTutorial_..."). Per-user request, these are
-//      treated as courses since they are interactive-software
-//      tutorials with no movie/TV metadata.
-//   6. The Teaching Company / The Great Courses (18 rows, 0 FP —
-//      weekly skiplist mining 2026-09-07). Anchored forms ONLY: the
-//      dash-prefixed "TTC - <course>" / "TTC-Video-<course>", the
-//      "TGC_NNNN_LectNN" lecture filenames and the spelled-out brand.
-//      Bare "TTC" as a word is never a marker (Toronto Transit
-//      Commission documentaries, "TTC 2019"). Note the parser rewrites
-//      `_` to a space before matching, so the lecture form is
-//      `[\s_]`-separated here.
+//  1. Mainstream e-learning platforms ("Udemy", "Coursera",
+//     "Pluralsight", "MasterClass", ...). These names are
+//     essentially never used as movie / TV titles.
+//  2. Pirate-aggregator bracket prefixes that pirate-course
+//     torrents universally carry — "[FreeCourseSite.com]",
+//     "[TutsNode]", "[DevCourseWeb]", etc. The bracket-with-domain
+//     shape itself is the marker, paired with one of the known
+//     aggregator domains.
+//  3. Bracketless aggregator suffix — "-Paracourse.webm" filename
+//     convention used by some course-rip aggregators (the bracket
+//     shape is absent, the marker is the brand name attached as a
+//     file-name suffix).
+//  4. ".courses" TLD — Russian / niche course platforms
+//     ("karpov.courses", "geekbrains.courses"). Treating the TLD
+//     itself as the marker covers future-proof additions without
+//     maintaining a brand list.
+//  5. Game DLC tutorials and storefront-rip indicators — game
+//     vendor-rip releases ("Ubisoft.Connect.Rip", "GOG.Rip",
+//     "Steam.Rip") or DLC-tutorial file conventions
+//     ("DLC_AbilityTutorial_..."). Per-user request, these are
+//     treated as courses since they are interactive-software
+//     tutorials with no movie/TV metadata.
+//  6. The Teaching Company / The Great Courses (18 rows, 0 FP —
+//     weekly skiplist mining 2026-09-07). Anchored forms ONLY: the
+//     dash-prefixed "TTC - <course>" / "TTC-Video-<course>", the
+//     "TGC_NNNN_LectNN" lecture filenames and the spelled-out brand.
+//     Bare "TTC" as a word is never a marker (Toronto Transit
+//     Commission documentaries, "TTC 2019"). Note the parser rewrites
+//     `_` to a space before matching, so the lecture form is
+//     `[\s_]`-separated here.
 var courseMatcher = NewRegexpMatcher(
 	`(?i)\b((udemy|coursera|pluralsight|udacity|skillshare|linkedin\s*learning|lynda\.com|edx\.org|teamtreehouse|frontendmasters|datacamp|codecademy|egghead\.io|tutsplus|packt|oreilly|safari\s*books|master[\s.-]?class|medcurso|paracourse|gnomon[\s.-]?(?:workshop|school|series|bob[\s.-]?kato|drawing|tutorial|cgi|vfx|3d)|gnomonbobkato\w*|cerebellum[\s.-]?(?:academy|btr|tnd)?|slerm[\s.-]?(?:io|courses?)?|bc-[a-z]+course|metal[\s.-]?method|rachana[\s.-]?ranade|doublejump[\s.-]?academy|gumroad|mixwiththemasters|io[\s.-]+music[\s.-]+academy|john[\s.-]?danaher|master[\s.-]?toddy|chael[\s.-]?sonnen|henry[\s.-]?akins|evenant|flux[\s.-]?academy|zerotomastery|ross[\s.-]?jeffries|rsd[\s.-](?:julien|max|tyler|luke)))\b`,
 	`(?i)(\[\s*(freecoursesite|freecoursesonline|fcsnew|tutsnode|devcourseweb|webtooltip|freecourselab|freeallcourse|coursehunters|coursedrive|tutslet|udemyking|freetutorials|gigacourse|getfreecourses|freecoursenet)\.[a-z]{2,4}\s*\])`,
@@ -757,13 +963,11 @@ var parser = NewCompoundParser([]Parser{
 	// so its matched spans don't truncate Title downstream — see
 	// "Bang My Tranny Ass" trace in parser.go/Match.Transient.
 	NewTransientFieldParser(FieldTypeAdult, adultMatcher, nil),
-	// Sport — same transient flag-only treatment. Pairs with the
-	// `isSportPath` check in services/enrich/enrich.go to short-
-	// circuit Claude calls for broadcasts (NBA/NHL/UFC/WWE etc.).
+	// Sport — same transient flag-only treatment. services/enrich does
+	// not search a torrent with broadcasts (NBA/NHL/UFC/WWE etc.).
 	NewTransientFieldParser(FieldTypeSport, sportMatcher, nil),
-	// Course — same transient flag for educational content. Pairs
-	// with isCoursePath in services/enrich to skip AI + path-title
-	// fallback for Udemy/Coursera/pirate-aggregator releases.
+	// Course — same transient flag for educational content, same use:
+	// Udemy/Coursera/pirate-aggregator releases.
 	NewTransientFieldParser(FieldTypeCourse, courseMatcher, nil),
 	NewCompoundParser(fieldParsers.ToParserSlice()),
 	// Swallow stray separator characters into the adjacent consumed
@@ -821,7 +1025,6 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 
 	adultBefore := tor.Adult // Map only sets fields: a caller's flag stays
 	tor.Map(ms)
-
 	if tor.Adult && !adultBefore {
 		tor.Adult = adultOutsideReleaseTags(cleanName, ms)
 	}
@@ -869,6 +1072,10 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 //     season it is a numbered clip. A season and an episode match apart
 //     from each other are loose hits on a date or a hash ("3 E", ".02.2026")
 //     in adult names, not a marker, and cleared a listed studio behind them.
+//     A scene date in front of the marker makes it a scene release
+//     ("<Studio>.YY.MM.DD.<names>.<series>.Season.2.Episode.10.<scene>.XXX"),
+//     whose marker is part of the scene name; a mainstream air date
+//     follows the marker ("<Show> - S10E22 - 2005-02-16 - <guest>").
 //   - R2, 中文字幕 ("Chinese subtitles") in a name with a resolution or
 //     source tag: the note every mainstream CN release carries. Alone or
 //     after a JAV code ("PPPD-350-中文字幕") it stays a marker, and so in
@@ -880,8 +1087,8 @@ func Parse(tor *TorrentInfo, filename string) (*TorrentInfo, error) {
 // S01E01 Stepmom" it keeps the keyword in the episode title and would
 // lose the studio in front of the marker.
 func adultOutsideReleaseTags(name string, ms Matches) bool {
-	var season, episode *Match
-	var hasRelease, hasDate bool
+	var season, episode, date *Match
+	var hasRelease bool
 	titleStart := -1
 	for _, m := range ms {
 		if m.Transient {
@@ -897,7 +1104,7 @@ func adultOutsideReleaseTags(name string, ms Matches) bool {
 		case FieldTypeResolution, FieldTypeQuality:
 			hasRelease = true
 		case FieldTypeDate:
-			hasDate = true
+			date = m
 		}
 	}
 	tailFrom := len(name) + 1 // no hit starts here: R1 off
@@ -905,10 +1112,11 @@ func adultOutsideReleaseTags(name string, ms Matches) bool {
 	// a contiguous episode starts inside it or right at its end.
 	if season != nil && episode != nil &&
 		episode.Start >= season.Start && episode.Start <= season.End &&
-		titleStart >= 0 && titleStart < season.Start {
+		titleStart >= 0 && titleStart < season.Start &&
+		(date == nil || date.Start > season.Start) {
 		tailFrom = max(season.End, episode.End)
 	}
-	zhNote := hasRelease && !hasDate && strings.Contains(name, "中文字幕")
+	zhNote := hasRelease && date == nil && strings.Contains(name, "中文字幕")
 	if tailFrom > len(name) && !zhNote {
 		return true
 	}
@@ -932,4 +1140,114 @@ func GetFieldParser(fielType FieldType) *FieldParser {
 		}
 	}
 	return nil
+}
+
+var ordinalTransformer = NewMapTransformer(map[string]string{
+	"first": "1", "second": "2", "third": "3", "fourth": "4", "fifth": "5",
+	"sixth": "6", "seventh": "7", "eighth": "8", "ninth": "9", "tenth": "10",
+})
+
+// seasonWordGuard checks the Season arms' match against two regexes,
+// each of which places a match by where its group 1 starts.
+//
+// filmSeasonRe: a season word between a title and a year names a film,
+// "Quiet.Season.2.2008.1080p", "Quiet Season 3 (2010)", "Quiet.Season.3
+// .XviD.2010" (the one with a tag between, a film linked in prod), and
+// no arm reads a season then. What it costs on the replay corpora
+// (2026-12-21): 4 series packs, 74 rows, named "<Show> Season 1
+// (2002-2003)" or "... Season 3 (2018)", whose files carry no season of
+// their own keep main's season 0.
+//
+// episodeAfterSeasonRe: in "1 сезон 4 серия", "1. Sezon 18. Bölüm",
+// "(8.sezon.14.seriya.iz.24)" the number after the season word is the
+// episode, numbered in front of its own word, so the next arm reads
+// the number in front of the season word. "Сезон 1. Серия 10" numbers
+// the episode after its word and keeps season 1. On the replay corpora
+// (2026-12-21) the guard moves the season of 114 rows of 5 resources
+// off the episode number the word arm took (main read no season there);
+// with the arm for the number in front, 140 rows of 7 resources change
+// season, the "4 Season" folders among them.
+type seasonWordGuard struct{ *RegexpMatcher }
+
+var (
+	filmSeasonRe         = regexp.MustCompile(`(?i)[\p{L}\p{N}][\s.]+((?:season|series)[\s.]+[0-9]{1,2})(?:[\s.]+(?:xvid|divx|dvdrip|bdrip|cam|hdrip|webrip|web-?dl|[0-9]{3,4}p))*[\s.]*[\[(]?(?:19|20)[0-9]{2}(?:[^0-9]|$)`)
+	episodeAfterSeasonRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])((?:seasons?|series|` + seasonWordAlternation + `)(?:\s+|[.-])?[0-9]{1,2})\.?[\s._]+(?:` + episodeWordAfterNumberAlternation + `)(?:$|[^\p{L}\p{N}][\s._]*(?:$|[^\s._0-9]|[0-9]{4}))`)
+)
+
+func (g *seasonWordGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	for _, re := range g.reArr {
+		m := g.matchRe(ftype, re, input, matches)
+		switch {
+		case m == nil || startsAt(episodeAfterSeasonRe, input, m.Start):
+		case startsAt(filmSeasonRe, input, m.Start):
+			return nil, nil
+		default:
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
+// episodeGuard refuses "<text> [NN]" where the number is not an episode's:
+// after a release tag it is the group's ("<Film> 2014 1080p BluRay [981]", 13
+// films of 42,345 torrents), beside the year a film's place in a collection,
+// and "[720]" in a name without a resolution is one. After a "]" the number
+// stays an episode ("[Grp][1080p][<Show>][05]"). Nor is the 265 of a second
+// codec tag ("[HEVC x265]") one, but in "1x265", or a 20xx beside a dash
+// ("<Film> 2049 - Extended"), but at the start. The next arms are tried.
+//
+// Known miss: "<Show> (2004) [01] [Grp]" loses its episode to the year. Neither
+// it nor the collection was in those torrents, the year on either side.
+type episodeGuard struct{ *RegexpMatcher }
+
+var (
+	bareBracketRe = regexp.MustCompile(`^\[([0-9]{2,3})(?:v[0-9])?\]$`)
+	codecRe       = regexp.MustCompile(`^[xX]26[45]`)
+	dashYearRe    = regexp.MustCompile(`^(?:-\s+20[0-9]{2}|20[0-9]{2}[\s.]+-)$`)
+)
+
+func (g *episodeGuard) Match(ftype FieldType, input string, matches Matches) (*Match, error) {
+	for _, re := range g.reArr {
+		if m := g.matchRe(ftype, re, input, matches); m != nil && !filmNumber(input, m, matches) {
+			return m, nil
+		}
+	}
+	return nil, nil
+}
+
+func filmNumber(input string, m *Match, matches Matches) bool {
+	if m.Start > 0 && (dashYearRe.MatchString(m.Raw) || codecRe.MatchString(m.Raw) && !unicode.IsDigit(rune(input[m.Start-1]))) {
+		return true
+	}
+	before := strings.TrimRight(input[:m.Start], " ")
+	if !bareBracketRe.MatchString(m.Raw) || strings.HasSuffix(before, "]") {
+		return false
+	}
+	height := slices.Contains([]string{"240", "360", "480", "540", "576", "720"}, m.Content)
+	for _, t := range matches {
+		if t.FieldType == FieldTypeResolution {
+			height = false
+		}
+		// Spans may overlap: a sport or adult word's takes the "]" before it.
+		if lo, hi := min(t.End, m.End), max(t.Start, m.Start); t.FieldType == FieldTypeYear && lo <= hi && strings.Trim(input[lo:hi], "()[]-, ") == "" {
+			return true
+		}
+		if t.End > m.Start {
+			continue
+		}
+		switch t.FieldType {
+		case FieldTypeResolution, FieldTypeQuality, FieldTypeCodec, FieldTypeAudio:
+			return true
+		}
+	}
+	return height
+}
+
+func startsAt(re *regexp.Regexp, input string, start int) bool {
+	for _, ix := range re.FindAllStringSubmatchIndex(input, -1) {
+		if ix[2] == start {
+			return true
+		}
+	}
+	return false
 }

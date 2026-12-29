@@ -9,7 +9,6 @@ import (
 
 	gopg "github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
-	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
@@ -18,6 +17,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	"github.com/webtor-io/web-ui/services/api"
+	"github.com/webtor-io/web-ui/services/common"
 	enr "github.com/webtor-io/web-ui/services/enrich"
 )
 
@@ -44,7 +44,7 @@ func configureEnrich(c *cli.Command) {
 		},
 		cli.BoolFlag{
 			Name:  "force-error",
-			Usage: "force error enrichment",
+			Usage: "enrich again the resources whose last run failed or met a failing metadata provider",
 		},
 		cli.BoolFlag{
 			Name:  "metadata-only",
@@ -68,6 +68,7 @@ func configureEnrich(c *cli.Command) {
 	runCmd.Flags = api.RegisterFlags(runCmd.Flags)
 	runCmd.Flags = ac.RegisterFlags(runCmd.Flags)
 	runCmd.Flags = configureEnricher(runCmd.Flags)
+	runCmd.Flags = common.RegisterFlags(runCmd.Flags) // the demo's films (makeEnricher)
 
 	popularCmd := cli.Command{
 		Name:   "popular",
@@ -230,7 +231,7 @@ func enrichCleanupMatches(c *cli.Context) error {
 	kinds := []struct {
 		name   string
 		list   func(context.Context, *gopg.DB) ([]models.MetadataMatchRow, error)
-		detach func(context.Context, *gopg.DB, []uuid.UUID) (int, error)
+		detach func(context.Context, *gopg.DB, []models.MetadataMatchRow) (int, error)
 	}{
 		{"movie", models.ListMovieMetadataMatches, models.DetachMovieMetadata},
 		{"series", models.ListSeriesMetadataMatches, models.DetachSeriesMetadata},
@@ -242,13 +243,13 @@ func enrichCleanupMatches(c *cli.Context) error {
 		if err != nil {
 			return errors.Wrapf(err, "listing %s matches", k.name)
 		}
-		var rejectIDs []uuid.UUID
+		var rejected []models.MetadataMatchRow
 		var shown int
 		for _, r := range rows {
-			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle) {
+			if !enr.IsRejectableMatch(r.QueryTitle, r.ResultTitle, r.OriginalTitle) {
 				continue
 			}
-			rejectIDs = append(rejectIDs, r.ID)
+			rejected = append(rejected, r)
 			if shown < sampleN {
 				log.WithFields(log.Fields{
 					"kind":     k.name,
@@ -262,24 +263,24 @@ func enrichCleanupMatches(c *cli.Context) error {
 			}
 		}
 		grandTotal += len(rows)
-		grandReject += len(rejectIDs)
+		grandReject += len(rejected)
 		log.WithFields(log.Fields{
 			"kind":     k.name,
 			"scanned":  len(rows),
-			"rejected": len(rejectIDs),
+			"rejected": len(rejected),
 		}).Info("cleanup-matches: scan complete")
 
-		if apply && len(rejectIDs) > 0 {
+		if apply && len(rejected) > 0 {
 			// Detach in batches to keep the IN (...) list and the
 			// transaction footprint bounded.
 			const batch = 1000
 			var detached int
-			for i := 0; i < len(rejectIDs); i += batch {
+			for i := 0; i < len(rejected); i += batch {
 				end := i + batch
-				if end > len(rejectIDs) {
-					end = len(rejectIDs)
+				if end > len(rejected) {
+					end = len(rejected)
 				}
-				n, err := k.detach(ctx, db, rejectIDs[i:end])
+				n, err := k.detach(ctx, db, rejected[i:end])
 				if err != nil {
 					return errors.Wrapf(err, "detaching %s matches", k.name)
 				}
@@ -385,6 +386,8 @@ func enrich(c *cli.Context) error {
 
 	// Setting Enricher (with optional AI fallback wired from --ai-enrich-* flags)
 	en := makeEnricher(c, cl, pg, sapi, ac.New(c))
+	// Before pg closes, on every way out: links the judge has not answered yet.
+	defer en.Wait()
 
 	ctx := context.Background()
 

@@ -12,14 +12,16 @@ import { stepRate, rateLabel, loadSubtitleDelay, saveSubtitleDelay, loadPrefs, s
 import { createTapSeek } from './tap-seek';
 import { localSeekTarget, producedEnd, exactPlace } from './local-seek';
 import { bindMediaSession } from './media-session';
-import { readNext, advancePlan, atEnd, resumeAt, readStreak, writeStreak, countdown } from './next-item';
+import { readNext, advancePlan, atEnd, resumeAt, FINISHED_AT, readStreak, writeStreak, countdown } from './next-item';
 import { createBackgroundRestart } from './background-restart.js';
 import { createNextItemGo, canMoveOn, takeFallbackNote } from './next-item-go';
 import { HAS_POPOVER, useDockedPopover } from './useAnchoredPopover';
 import { creditsStart, cuesOfLoadedTracks, parseVttTimings, timingSourceURL, creditsFromElement } from './credits';
 import { track, settled } from './player-telemetry';
 import { reportCodecSupport, whenPlaying, sourceCodec, playbackPath, watchPlaybackQuality } from './codec-support';
-import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, restartFallback, startAudioClass } from './passthrough.js';
+import { createPassthroughGuard, createAudioGuard, fallbackToOldRoute, fallbackAudio, fallbackToTranscoder, playedClock, restartFallback, startAudioClass } from './passthrough.js';
+import { videoEndProps } from './video-end.js';
+import { librarySaved, stepOutdated } from '../libraryAdd.js';
 import { clearPendingFallback, declaresAudio, vodRescueFor } from './decode-declaration.js';
 import { reportReleaseCheck } from '../discover/release-check.js';
 import { applySubtitleSelection, isEmbedded, readSelection, selectionHolds } from './subtitle-apply.js';
@@ -56,15 +58,17 @@ import { createDeadPlayerWatch, DEAD_EVENT, REVIVED_EVENT, startVerdict } from '
 import { loopGivesUp } from './fragment-loop.js';
 import { createVodGuard, isVodStream, composeGuards } from './vod-guard.js';
 import {
-    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, takeNote, writeNote, restartStream, clearPurgeMarks, markNextStart, itemOf,
+    createRecoveryPolicy, fileKey as restartKey, safeSessionStorage, safeLocalStorage, takeNote, writeNote, SIGN_IN_TTL_MS, restartStream, clearPurgeMarks, markNextStart, itemOf,
 } from './stream-restart.js';
+import { filmPopup, startFilm } from './film-try.js';
 
 let _currentPlayer = null;
 
-// How long the player's toast stays: a key's answer, and the sentence about
-// subtitles that did not load.
+// How long the player's toast stays: a key's answer, the sentence about
+// subtitles that did not load, and what came of a save (lib/toast.js's time).
 const TOAST_MS = 1200;
 const SUBTITLE_ERROR_TOAST_MS = 6000;
+const SAVE_TOAST_MS = 3000;
 
 // What the live region says for a slow start's pill (BufferingLabel.jsx).
 const SLOW_WORDS = { slow: 'player.slowStart', failed: 'player.startFailed' };
@@ -165,7 +169,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const restartNoteRef = useRef(undefined);
     const autoplayHeldRef = useRef(false);
     if (restartNoteRef.current === undefined) {
-        restartNoteRef.current = restartState || takeNote(safeSessionStorage(), resourceID, path);
+        // In localStorage: a guest back from the sign-in the popup sent them to.
+        restartNoteRef.current = restartState || takeNote(safeSessionStorage(), resourceID, path) || takeNote(safeLocalStorage(), resourceID, path);
         if (restartNoteRef.current && restartNoteRef.current.grace && graceDurationSec) {
             graceShownRef.current = true;
             videoEl.dataset.graceCtaShown = '';
@@ -442,6 +447,17 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (sessionSeekingRef.current || graceHoldRef.current.isActive()) return false;
         return !!v.paused || (v.readyState || 0) < 3;
     };
+    // Where the viewer is in the film. During a session seek that is where it
+    // goes, as the timeline shows it (seekPosRef, below): the element and the
+    // offset are the old run's until the POST answers, and the element's time is
+    // nobody's until the new run plays. Under the grace popup too: the seek
+    // that brought it may have failed, and the element never moved.
+    const placeNow = () => (sessionSeekingRef.current || graceHoldRef.current.isActive() ? seekPosRef.current.currentTime
+        : ((videoRef.current && videoRef.current.currentTime) || 0) + seekOffsetRef.current);
+    // Whether the film plays for the viewer. A session seek stops the old run
+    // itself: until it is over, what it was going to do (handleSeek).
+    const seekPlaysRef = useRef(false);
+    const playsNow = () => (sessionSeekingRef.current ? seekPlaysRef.current : !videoRef.current?.paused);
     if (!recoverPolicyRef.current) {
         recoverPolicyRef.current = createRecoveryPolicy({
             storage: safeSessionStorage(),
@@ -478,7 +494,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             },
             position: () => {
                 const v = videoRef.current;
-                return { at: ((v && v.currentTime) || 0) + seekOffsetRef.current, play: !!v && !v.paused };
+                return { at: placeNow(), play: !!v && playsNow() };
             },
             restart: (pos) => recoverLate.current.restart(pos),
             stopLoad: () => {
@@ -598,7 +614,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                     videoEl.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
                 } catch (e) { /* the page goes on */ }
                 if (name === REVIVED_EVENT) endSlowStart();
-                const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start') : null;
+                const html = name === DEAD_EVENT ? pageCard(videoEl, 'slow-start')?.innerHTML : null;
                 if (html) {
                     leaveNativeFullscreen(videoEl);
                     const slow = { verdict: detail.verdict, html };
@@ -911,6 +927,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 });
             }
             if (sessionSeekerRef.current) {
+                seekPlaysRef.current = play || !videoEl.paused;
                 sessionSeekerRef.current.seek(time, { play });
             }
         } else {
@@ -1109,6 +1126,11 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const fs = videoEl.webkitDisplayingFullscreen ? 'native'
             : (document.fullscreenElement || document.webkitFullscreenElement) ? 'element' : 'none';
         if (fs === 'native') videoEl.webkitExitFullscreen();
+        // A player that starts past the window (back from the sign-in) has the
+        // popup due before its first frame, while the page still keeps the
+        // player hidden (app/action.js): modal and unseen, it would hold the
+        // whole page. Shown for it, as for the recovery card.
+        window.dispatchEvent(new CustomEvent('player_show'));
         if (modal) {
             if (!el.open) el.showModal();
         } else {
@@ -1130,6 +1152,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         const hide = (action, via = 'button') => {
             if (graceAnswerRef.current !== hide) return;
             graceAnswerRef.current = null;
+            // Answered here after all: no place to bring back from the sign-in.
+            takeNote(safeLocalStorage(), resourceID, path);
             // The viewer's answer, on the element: they have just been told
             // of the cap, so the transfer status sells the way out again
             // only once they hit it -- this player's first real stall
@@ -1164,14 +1188,40 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         if (closeBtn) closeBtn.addEventListener('click', () => hide('dismiss'), { once: true });
         const contBtn = el.querySelector('.grace-cta-continue');
         if (contBtn) contBtn.addEventListener('click', () => hide('continue'), { once: true });
-        // Esc closes a modal dialog on its own; here it is the close button:
-        // the answer "dismiss", and the film goes on.
+        // Esc closes a modal dialog on its own; here it is the answer
+        // "dismiss", with a close button in the popup or without one, and the
+        // film goes on.
         if (modal) {
             el.addEventListener('cancel', (e) => {
                 e.preventDefault();
                 hide('dismiss');
             }, { once: true });
         }
+        // Full speed for the rest of this file (film-try.js), where the popup
+        // offers it. Neither button is an answer: the popup and the hold stay,
+        // and the three ways out above work meanwhile.
+        const itemID = itemOf(videoEl, trackContainer, document);
+        const film = filmPopup(el, {
+            // The film stands here until they are back: the place, and the
+            // file to ask full speed for (startFilmAtReturn). The link goes on
+            // by itself.
+            onSignIn: () => writeNote(safeLocalStorage(), { resourceID, path, at: state.currentTime, play: true, film: itemID }, Date.now(), SIGN_IN_TTL_MS),
+            // The stream again, in the background and past the job cache: the
+            // new player takes the popup away with this one. Answered while it
+            // starts, the film plays or stands as the viewer has it. Next has
+            // disposed of the restart (goNext): nothing starts then.
+            onStart: async () => {
+                if (!await startFilm({ resourceID, itemID })) { film.failed(); return; }
+                await restartLate.current.start({
+                    position: { play: graceAnswerRef.current === hide || playsNow() },
+                    onFailed: film.failed,
+                });
+                // Failed: the player is its own again, with what its stream
+                // has reported meanwhile.
+                recoverPolicyRef.current.released();
+            },
+        });
+        if (film && window.umami) window.umami.track('reward-offered', { kind: 'film', surface: 'grace' });
     }, [state.currentTime, graceDurationSec]);
 
     // Keyboard shortcuts
@@ -1195,6 +1245,17 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             if (graceAnswerRef.current) {
                 if (e.target.closest && e.target.closest('#grace-cta button, #grace-cta a')) return;
                 if (![' ', 'k', 'n', 'N'].includes(e.key)) return;
+            }
+            // Space on a button of the card at a film's end presses it, on the
+            // link that is drawn as one too; in the corner and in the next card
+            // as well.
+            if (e.key === ' ' && e.target.closest?.('.wt-page-card[data-step], .wt-page-card--credits, .wt-next-card-save')) {
+                const link = e.target.closest('a');
+                if (link) {
+                    e.preventDefault();
+                    if (!e.repeat) link.click();
+                }
+                return;
             }
             switch (e.key) {
                 case ' ':
@@ -1687,8 +1748,8 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     const restartStateNow = () => {
         const video = videoRef.current;
         return {
-            at: (video?.currentTime || 0) + seekOffsetRef.current,
-            play: !video?.paused,
+            at: placeNow(),
+            play: playsNow(),
             settled: resumeReady && (resumeAnsweredRef.current || !(isVideo && resumePosition > 0)),
             grace: videoEl.dataset.graceCtaAnswered || '',
             media: { volume: videoEl.volume, muted: videoEl.muted, rate: videoEl.playbackRate },
@@ -1721,7 +1782,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
     restartLate.current.visible = visibleRestart;
     restartLate.current.start = (opts = {}) => {
         setRecoverCard(null);
-        backgroundRestartRef.current.start(opts);
+        return backgroundRestartRef.current.start(opts);
     };
     recoverLate.current.restart = (position) => restartLate.current.start({
         position,
@@ -1778,16 +1839,26 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             document.removeEventListener('keydown', alive, true);
         };
     }, []);
+    // endOffer: the page's card for this file's end as it stands now, or null:
+    // none, put off with Not now, or its step out of date.
+    const endLaterRef = useRef(false);
+    const endOffer = () => {
+        const tpl = pageCard(videoEl, 'demo-end');
+        const step = tpl?.dataset.step;
+        if (!tpl || (step && (endLaterRef.current || stepOutdated(step, document)))) return null;
+        return { html: tpl.innerHTML, step };
+    };
     // Where the credits begin, from subtitle timings (credits.js). Looked for
     // once per file, past the middle -- by then the tracks that are going to
     // load have loaded, and a viewer who leaves early costs nothing. Loaded
     // cues first; otherwise ONE request for a whole-file track, timings only.
     const creditsTriedRef = useRef(false);
     useEffect(() => {
-        // For whom: a viewer with a next episode to be offered, or one whose
-        // "watched" marks the server keeps (signed in). Anyone else has no
+        // For whom: a viewer with a next episode to be offered, one whose
+        // "watched" marks the server keeps (signed in), or one the page has a
+        // next step for at the credits (endOffer below). Anyone else has no
         // use for the answer, and the lookup can cost a request.
-        if (!isVideo || creditsTriedRef.current || !(next ? next.kind !== 'track' : !!window._userId)) return;
+        if (!isVideo || creditsTriedRef.current || !(next ? next.kind !== 'track' : window._userId || endOffer()?.step)) return;
         // The container's chapters first: the file's own answer, no subtitles
         // needed, and known from the first second rather than from 60%.
         if (state.duration > 0) {
@@ -1871,6 +1942,44 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         return () => video.removeEventListener('timeupdate', onTime);
     }, []);
 
+    // Whether an `ended` is the film's end: a source that dies under a run
+    // started by a seek or a resume ends the run's playlist cleanly, and the
+    // element fires `ended` mid-film. Its clock and duration are the run's,
+    // hence the offset. Without a usable duration it counts as the end.
+    const filmDuration = () => (duration > 0 ? duration : videoEl.duration + seekOffsetRef.current);
+    const filmEnded = () => {
+        const dur = filmDuration();
+        return !(Number.isFinite(dur) && dur > 0) || (videoEl.currentTime + seekOffsetRef.current) / dur >= FINISHED_AT;
+    };
+
+    // Umami video-end (video-end.js), once per file. What was played is the
+    // file's, not this element's: a restart mounts a new one, so the count is
+    // on the window, under the file that plays. Before the effect below: its
+    // move to a prepared next file destroys this player inside the `ended`
+    // event, and a later listener would not get its turn.
+    useEffect(() => {
+        const file = restartKey(resourceID, path);
+        if (window._videoEnd?.file !== file) window._videoEnd = { file, played: 0, sent: false };
+        const record = window._videoEnd;
+        const clock = playedClock(videoEl);
+        const onEnded = () => {
+            if (record.sent || !filmEnded()) return;
+            const props = videoEndProps({
+                kind: endKindOf(videoEl), next, played: record.played + clock.played(),
+                duration: filmDuration(),
+            });
+            if (!props) return;
+            record.sent = true;
+            track('video-end', props);
+        };
+        videoEl.addEventListener('ended', onEnded);
+        return () => {
+            record.played += clock.played();
+            clock.dispose();
+            videoEl.removeEventListener('ended', onEnded);
+        };
+    }, []);
+
     // The end of the file.
     useEffect(() => {
         const video = videoRef.current;
@@ -1886,19 +1995,33 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
         video.addEventListener('ended', onEnded);
         return () => video.removeEventListener('ended', onEnded);
     }, [autoplayNext, goNext]);
-    // A demo item's clip has ended (owner, 2026-12): the page's card over
-    // the picture instead of a frozen frame (pageCard; demo pages only; the
-    // iPhone's system player is left for it).
+    // The file has ended: the page's card over the picture instead of a
+    // frozen frame (pageCard; the iPhone's system player is left for it). A
+    // demo item's (owner, 2026-12), or a film's, which has a step: not before
+    // a next file, not where the stream broke off, nor once the library button
+    // says the step is out of date (docs/next_steps.md, "At the end of a video").
     // Gone when it plays or seeks again -- Watch again, Play, the viewer
-    // scrubbing back.
-    const [demoEnd, setDemoEnd] = useState(null); // html
+    // scrubbing back. A film's comes up earlier too, where few have left yet:
+    // small, in the corner, when the next card would (the effect under
+    // nextCardVisible), and before a next file its save is in that card.
+    const [demoEnd, setDemoEnd] = useState(null); // { html, step, place: 'credits' | 'next' | 'end', focus }
+    const demoEndRef = useRef(null);
+    demoEndRef.current = demoEnd;
+    const endCardRef = useRef(null);
     useEffect(() => {
         const onEnded = () => {
-            const html = pageCard(videoEl, 'demo-end');
-            if (html) leaveNativeFullscreen(videoEl);
-            setDemoEnd(html);
+            const now = demoEndRef.current;
+            if (now?.place === 'next') return;
+            // The corner's goes on in the middle.
+            const up = now || endOffer();
+            if (!up || (up.step && (next || !filmEnded()))) {
+                setDemoEnd(null);
+                return;
+            }
+            leaveNativeFullscreen(videoEl);
+            setDemoEnd({ ...up, place: 'end', focus: !!endCardRef.current?.contains(document.activeElement) });
         };
-        const onBack = () => setDemoEnd(null);
+        const onBack = () => setDemoEnd((now) => (now?.place === 'end' ? null : now));
         videoEl.addEventListener('ended', onEnded);
         videoEl.addEventListener('play', onBack);
         videoEl.addEventListener('seeking', onBack);
@@ -1908,22 +2031,89 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             videoEl.removeEventListener('seeking', onBack);
         };
     }, []);
-    // Drawn: not while the next file loads. Umami demo-end-shown each time it
-    // comes up, not on a render while it is up: the denominator of its
-    // demo-end clicks.
-    const demoEndUp = !!demoEnd && !nextLoading;
-    useEffect(() => { if (demoEndUp) track('demo-end-shown'); }, [demoEndUp]);
-    // Its Watch again (data-demo-replay): from the start, playing.
+    // Saved, by the card's button or the page's own: done. Any other answer in
+    // the library button is a save that failed: the card stays, and the player
+    // says so, as the page does not (app/layout.js). That it went through the
+    // page's toast says, out of sight in fullscreen. The words are the form's
+    // (data-failed, data-saved); a visitor without an account has none, the
+    // button leads to the sign-in. Umami next-step-done: once per card, however
+    // many events one answer is.
+    useEffect(() => {
+        const form = demoEnd?.step === 'save' && endCardRef.current?.querySelector('form');
+        if (!form) return undefined;
+        const say = (what) => showToast(form.dataset[what], SAVE_TOAST_MS);
+        let done = false;
+        const onAsync = (e) => {
+            if (!librarySaved(document)) {
+                if (e.detail?.target?.id === 'library-button') say('failed');
+                return;
+            }
+            if (done) return;
+            done = true;
+            track('next-step-done', { step: 'save', surface: 'video-end', arm: window._nxArm });
+            if (document.fullscreenElement || document.webkitFullscreenElement) say('saved');
+            setDemoEnd(null);
+        };
+        window.addEventListener('async', onAsync);
+        return () => window.removeEventListener('async', onAsync);
+    }, [demoEnd]);
+    useEffect(() => {
+        if (demoEnd?.focus) endCardRef.current.querySelector('a, button').focus({ preventScroll: true });
+    }, [demoEnd]);
+    // Drawn: not while the next file loads, but in the next card, which stays.
+    // Umami demo-end-shown each time it comes up, not on any other render while
+    // it is up, the corner's move to the middle included: the denominator of its
+    // demo-end clicks. A demo's card has no step, and its event neither step nor
+    // place.
+    const demoEndPlace = demoEnd?.place;
+    const demoEndUp = !!demoEnd && (demoEndPlace === 'next' || !nextLoading);
+    useEffect(() => {
+        if (demoEndUp) track('demo-end-shown', { kind: endKindOf(videoEl), ...(demoEnd.step && { step: demoEnd.step, place: demoEndPlace }) });
+    }, [demoEndUp]);
+    // Its Watch again (data-demo-replay): from the start, playing. Its Not now
+    // (data-demo-later, the corner's): none for this file any more.
     const onDemoEndClick = useCallback((e) => {
-        if (!e.target.closest('[data-demo-replay]')) return;
+        const later = e.target.closest('[data-demo-later]');
+        if (!later && !e.target.closest('[data-demo-replay]')) return;
         setDemoEnd(null);
-        handleSeekRef.current(0, { play: true });
+        if (later) endLaterRef.current = true;
+        else handleSeekRef.current(0, { play: true });
     }, []);
     // The card lives in the top layer, docked to the player's corner: inside
     // the frame a narrow player cut its top off (useDockedPopover).
     const nextCardRef = useRef(null);
     const nextCardVisible = !!(next && next.kind !== 'track' && nextCard);
-    useDockedPopover(nextCardVisible, containerEl, nextCardRef, `${nextLoading}|${nextProgress ? 1 : 0}|${nextCard}`);
+    useDockedPopover(nextCardVisible, containerEl, nextCardRef, `${nextLoading}|${nextProgress ? 1 : 0}|${nextCard}|${demoEndPlace}`);
+    // A film's card at the credits, or ten seconds before the end where they
+    // are not known: the next card's own moment (advancePlan), and its corner.
+    // Before a next file, the save alone, in the next card. Not under the
+    // iPhone's system player, where nobody would see it: that waits for the way
+    // out of it, which pauses the film and so its clock, or for the end. Nor
+    // over a modal dialog, where the card would be dead: for the next tick
+    // after its close.
+    const [nativeExits, setNativeExits] = useState(0);
+    useEffect(() => {
+        const onExit = () => setNativeExits((n) => n + 1);
+        videoEl.addEventListener('webkitendfullscreen', onExit);
+        return () => videoEl.removeEventListener('webkitendfullscreen', onExit);
+    }, []);
+    useEffect(() => {
+        const now = demoEndRef.current;
+        if (!isVideo || now?.place === 'end') return;
+        const due = next ? nextCardVisible
+            : advancePlan({ currentTime: state.currentTime, duration: state.duration, creditsAt: creditsAtRef.current }).card;
+        if (!due) {
+            if (now) setDemoEnd(null);
+            return;
+        }
+        if (now || videoEl.webkitDisplayingFullscreen || (!next && (videoEl.ended || modalOpen()))) return;
+        const up = endOffer();
+        if (!up?.step) return;
+        const save = pageCard(videoEl, 'demo-end').content.querySelector('[data-demo-save]');
+        setDemoEnd(next ? { ...up, html: save.outerHTML, place: 'next' } : { ...up, place: 'credits' });
+    }, [state.currentTime, state.duration, nextCardVisible, nativeExits]);
+    const endCorner = demoEndUp && demoEndPlace === 'credits';
+    useDockedPopover(endCorner, containerEl, endCardRef);
 
     const cancelNext = useCallback(() => {
         nextCancelledRef.current = true;
@@ -2244,17 +2434,24 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             )}
 
             {/* The page's cards (pageCard, partials/file.html): over the
-                picture at a demo clip's end, its next step; in the audio
-                player, which is its control bar, the slow start's message and
-                ways on, a box in it (a video's is its pill's, above). */}
+                picture at a demo clip's or a film's end, its next step; in the
+                audio player, which is its control bar, the slow start's message
+                and ways on, a box in it (a video's is its pill's, above). */}
             {slowStart && !isVideo && (
                 <div class="wt-player-overlay wt-page-card wt-page-card--slow" data-verdict={slowStart.verdict}>
                     <PageCardHTML class="wt-page-card-body" html={slowStart.html} />
                 </div>
             )}
-            {demoEndUp && (
-                <div class="wt-player-overlay wt-page-card wt-page-card--end" onDblClick={(e) => e.stopPropagation()}>
-                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd} />
+            {/* Keyed: without it Preact draws the one into the other's element,
+                which the docking has placed by hand. */}
+            {demoEndUp && demoEndPlace === 'end' && (
+                <div key="end" ref={endCardRef} class="wt-player-overlay wt-page-card wt-page-card--end" data-step={demoEnd.step} onDblClick={(e) => e.stopPropagation()}>
+                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd.html} />
+                </div>
+            )}
+            {endCorner && (
+                <div key="credits" ref={endCardRef} popover={HAS_POPOVER ? 'manual' : undefined} class="wt-next-card wt-page-card--credits" data-step={demoEnd.step} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()}>
+                    <PageCardHTML class="wt-page-card-body" onClick={onDemoEndClick} html={demoEnd.html} />
                 </div>
             )}
 
@@ -2277,7 +2474,7 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
             )}
 
             {/* Big play button — shown when paused, regardless of loading state */}
-            {showControls && isVideo && !state.playing && !sessionSeeking && !preHolding && !showResumePrompt && !awaitingStart && !nextLoading && !backgroundRestarting && !recoverCard && !slowStart && !demoEnd && (
+            {showControls && isVideo && !state.playing && !sessionSeeking && !preHolding && !showResumePrompt && !awaitingStart && !nextLoading && !backgroundRestarting && !recoverCard && !slowStart && demoEndPlace !== 'end' && (
                 <div class="wt-player-overlay wt-player-overlay--play" onDblClick={(e) => e.stopPropagation()}>
                     <button type="button" class="wt-player-big-play" onClick={(e) => { e.stopPropagation(); togglePlay(); }} aria-label={t('player.play')}>
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-16 h-16">
@@ -2293,8 +2490,13 @@ function PlayerComponent({ videoEl, settings, containerEl, showControls, fixedSi
                 by with no sign of a viewer. */}
             {nextCardVisible && (
                 <div ref={nextCardRef} popover={HAS_POPOVER ? 'manual' : undefined} class="wt-next-card" onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()}>
-                    <div class="wt-next-card-kicker">
-                        {nextLoading ? t('player.nextLoading') : (nextCard === 'ask' ? t('player.stillWatching') : (nextCard === 'soon' && autoplayNext ? tf('player.nextIn', countdown({ currentTime: state.currentTime, duration: state.duration, creditsAt: creditsAtRef.current, shownAt: cardShownAtRef.current }).left) : t('player.nextUp')))}
+                    <div class="wt-next-card-head">
+                        <div class="wt-next-card-kicker">
+                            {nextLoading ? t('player.nextLoading') : (nextCard === 'ask' ? t('player.stillWatching') : (nextCard === 'soon' && autoplayNext ? tf('player.nextIn', countdown({ currentTime: state.currentTime, duration: state.duration, creditsAt: creditsAtRef.current, shownAt: cardShownAtRef.current }).left) : t('player.nextUp')))}
+                        </div>
+                        {demoEndPlace === 'next' && (
+                            <div ref={endCardRef} class="wt-next-card-save"><PageCardHTML html={demoEnd.html} /></div>
+                        )}
                     </div>
                     <div class="wt-next-card-label" title={next.label}>{next.label}</div>
                     {/* What the wait is made of: the running step of the next
@@ -2421,17 +2623,24 @@ function getResourceTitle(videoEl) {
     return videoEl?.dataset?.resourceTitle || '';
 }
 
-// pageCard: the markup of a card the page renders for this player -- a
-// <template data-NAME> in the file's card, #file (partials/file.html: the
-// slow start, the demo's end) -- or null: another page (the embed), another
-// kind of file, not a demo. Looked up when it is due, never kept: a watched
-// toggle renders the card anew around the running player
-// (lib/loadAsyncView.js keepJobs). SAFETY: same-origin markup the server's
-// html/template escaped, as the async swaps put into the page.
+// pageCard: a card the page renders for this player -- a <template data-NAME>
+// in the file's card, #file (partials/file.html: the slow start, the end) --
+// or null: another page (the embed), another kind of file, nothing to offer.
+// Looked up when it is due, never kept: a watched toggle renders the card anew
+// around the running player (lib/loadAsyncView.js keepJobs). SAFETY of its
+// innerHTML: same-origin markup the server's html/template escaped, as the
+// async swaps put into the page.
 function pageCard(videoEl, name) {
     const file = videoEl.closest && videoEl.closest('#file');
-    const tpl = file && file.querySelector(`template[data-${name}]`);
-    return tpl ? tpl.innerHTML : null;
+    return file && file.querySelector(`template[data-${name}]`);
+}
+
+// endKindOf: what the page's file card says of its file's end (data-end-kind,
+// partials/file.html), '' without a card (the embed). After a move to the next
+// file in fullscreen that is still the previous file's card (video-end.js).
+function endKindOf(videoEl) {
+    const card = videoEl.closest('#file')?.querySelector('[data-end-kind]');
+    return card ? card.dataset.endKind : '';
 }
 
 // iPhone fullscreen is the system player (video.webkitEnterFullscreen,
@@ -2439,6 +2648,12 @@ function pageCard(videoEl, name) {
 // due there would never be seen. Out of it first, as the grace popup does.
 function leaveNativeFullscreen(videoEl) {
     if (videoEl.webkitDisplayingFullscreen) videoEl.webkitExitFullscreen();
+}
+
+// modalOpen: a modal dialog is up, and what is outside it is inert. A browser
+// without :modal has no popover either: its card is under the dialog.
+function modalOpen() {
+    try { return !!document.querySelector('dialog:modal'); } catch (e) { return false; }
 }
 
 function formatTime(seconds) {

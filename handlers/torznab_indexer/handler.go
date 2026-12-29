@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	"github.com/redis/go-redis/v9"
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
@@ -18,6 +19,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/libapi"
 	"github.com/webtor-io/web-ui/services/torznab"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -31,13 +33,27 @@ const freeTierLimit = 3
 // the add form.
 const validateTimeout = 15 * time.Second
 
+// How many caps probes one account may ask for: probeBurst in a row, then
+// probeRPS. Each is a request from this service to an address the user chose.
+// Unlike addons, nothing probes an indexer but a click, and no account had
+// more than two on 2026-12-27.
+const (
+	probeRPS   = 6.0 / 60
+	probeBurst = 20
+)
+
+// errProbeRate is the limiter turning an account away (error.source_rate).
+var errProbeRate = errors.New("too many indexer checks from this account")
+
 type Handler struct {
 	pg        *cs.PG
 	validator *torznab.Validator
 	domain    string
+	// probes is spent by every caps probe, per account.
+	probes *libapi.RateLimiter
 }
 
-func RegisterHandler(c *cli.Context, v *torznab.Validator, r *gin.Engine, pg *cs.PG) error {
+func RegisterHandler(c *cli.Context, v *torznab.Validator, r *gin.Engine, pg *cs.PG, rdb redis.UniversalClient) error {
 	d := c.String(common.DomainFlag)
 	if d != "" {
 		u, err := url.Parse(d)
@@ -51,6 +67,7 @@ func RegisterHandler(c *cli.Context, v *torznab.Validator, r *gin.Engine, pg *cs
 		pg:        pg,
 		validator: v,
 		domain:    d,
+		probes:    libapi.NewRateLimiterWith(probeRPS, probeBurst).WithRedis(rdb, "rl:indexer-probe"),
 	}
 
 	gr := r.Group("/torznab/indexer")
@@ -114,6 +131,9 @@ func (s *Handler) addIndexer(ctx context.Context, rawURL, apiKey string, user *a
 	// address our servers cannot route to — are both permanent, and storing
 	// the row would turn them into a silently empty source instead of an
 	// error on the form.
+	if _, ok := s.probes.Take(user.ID.String()); !ok {
+		return web.NewUserError("error.source_rate", errProbeRate)
+	}
 	vCtx, cancel := context.WithTimeout(ctx, validateTimeout)
 	defer cancel()
 	name, caps, err := s.validator.ValidateAndFetch(vCtx, torznab.Endpoint{URL: feedURL, APIKey: key})
@@ -271,6 +291,11 @@ func (s *Handler) refreshCaps(c *gin.Context) {
 	}
 	if indexer == nil || indexer.UserID != user.ID {
 		c.JSON(http.StatusNotFound, gin.H{"error": "indexer not found"})
+		return
+	}
+
+	if retryAfter, ok := s.probes.Take(user.ID.String()); !ok {
+		web.TooManyRequests(c, retryAfter, "error.source_rate")
 		return
 	}
 

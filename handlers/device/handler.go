@@ -87,15 +87,8 @@ func (s *Handler) revoke(c *gin.Context) {
 func (s *Handler) get(c *gin.Context) {
 	u := auth.GetUserFromContext(c)
 	if !u.HasAuth() {
-		// Same shape as the profile page: preserve the deep link (the code is
-		// in the query) so sign-in lands back on the confirmation.
-		lang := i18n.GetLang(c)
-		returnURL := i18n.LangPath(lang, c.Request.URL.Path)
-		if rq := c.Request.URL.RawQuery; rq != "" {
-			returnURL += "?" + rq
-		}
-		v := url.Values{"return-url": []string{returnURL}}
-		c.Redirect(http.StatusFound, i18n.LangPath(lang, "/login")+"?"+v.Encode())
+		// The code is in the query: sign-in lands back on the confirmation.
+		web.RedirectToSignIn(c, "device")
 		return
 	}
 

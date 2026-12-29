@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 const dialog = readFileSync(new URL('./__fixtures__/subtitles-dialog.html', import.meta.url), 'utf8');
 const boot = new JSDOM('', { url: 'https://webtor.io/' });
 global.window = boot.window; global.document = boot.window.document;
-const { createNextItemGo, PREPARED_MAX_AGE_MS } = await import('./next-item-go.js');
+const { createNextItemGo, PREPARED_MAX_AGE_MS, PREWARM_RETRY_MS } = await import('./next-item-go.js');
 
 function select(scope, id, saved = true, type = 'subtitle') {
     for (const chip of scope.querySelectorAll(`.${type}`)) {
@@ -199,4 +199,40 @@ test('an expired prewarm is refreshed before Next is pressed', async (t) => {
     await next.prepare(); await next.go('button');
     assert.equal(requests, 2);
     assert.equal(p.mounts.length, 1);
+});
+
+test('a failed prewarm waits before the next one, whatever failed', async (t) => {
+    for (const what of ['token', 'render']) await t.test(what, async (t) => {
+        const p = fixture(t); let now = 0, tries = 0; const events = [];
+        const next = p.create(async () => { if (what === 'render') tries++; return null; }, {
+            now: () => now, onEvent: (name) => events.push(name),
+            getToken: async () => { if (what === 'token') tries++; return what === 'token' ? null : ''; },
+        });
+        // The player asks on every `timeupdate`.
+        for (let i = 0; i < 20; i++) { await next.prepare(); now += 250; }
+        assert.equal(tries, 1);
+        assert.deepEqual(events, ['prepared']);
+        now = PREWARM_RETRY_MS;
+        await next.prepare();
+        assert.equal(tries, 2);
+    });
+});
+
+test('Next does not wait out the pause of a failed prewarm', async (t) => {
+    const p = fixture(t); let requests = 0;
+    const next = p.create(async () => (++requests === 1 ? null : p.render()), { now: () => 0 });
+    await next.prepare(); await next.go('button');
+    assert.equal(requests, 2);
+    assert.equal(p.mounts.length, 1);
+    assert.deepEqual(p.navigated, []);
+});
+
+test('a changed choice is prepared at once after a failed prewarm', async (t) => {
+    const p = fixture(t); let requests = 0;
+    const next = p.create(async () => (++requests === 1 ? null : p.render('none', true)), { now: () => 0 });
+    await next.prepare();
+    select(p.w.document, 'none');
+    await next.prepare();
+    assert.equal(requests, 2);
+    assert.equal(next.isPrepared(), true);
 });

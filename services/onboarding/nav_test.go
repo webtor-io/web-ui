@@ -11,6 +11,7 @@ import (
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // Parsing the whole navbar would drag in a dozen unrelated helpers, so this
@@ -118,7 +119,7 @@ func TestNavModalRendersOnDemand(t *testing.T) {
 func TestModalRendersRowsAndClosesOnNavigation(t *testing.T) {
 	tmpl := newRenderer(t)
 	now := time.Date(2026, 7, 29, 12, 0, 0, 0, time.UTC)
-	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, now)
+	cl := build(&models.OnboardingProgress{CreatedAt: now.Add(-time.Hour), HasLibrary: true}, true, false, trialOn, nextstep.ArmControl, now)
 
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "onboarding_checklist/modal", &ctxData{Ctx: &ctx{Lang: "ru"}, Data: cl}); err != nil {
@@ -192,4 +193,84 @@ func idsIn(html string) []string {
 		out = append(out, m[1])
 	}
 	return out
+}
+
+// The burger row stands in for the desktop counter below lg. It is cut from the
+// only `{{ with .Onboarding }}` in nav.html, and must sit in the signed-in
+// branch of the burger, above Discover.
+func navBurgerSnippet(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("../../templates/partials/nav.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	const open, closing = `{{ with .Onboarding }}`, `{{ end }}{{ end }}`
+	start := strings.Index(s, open)
+	if start < 0 {
+		t.Fatal("navbar has no onboarding burger row")
+	}
+	n := strings.Index(s[start:], closing)
+	if n < 0 {
+		t.Fatal("onboarding burger row is unterminated")
+	}
+	burger := strings.Index(s, `<div class="dropdown static lg:hidden">`)
+	if burger < 0 || start < burger {
+		t.Fatal("the row is not inside the mobile burger")
+	}
+	auth := strings.Index(s[burger:], `{{ if .User | hasAuth }}`)
+	discover := strings.Index(s[burger:], `langPath $.Lang "/discover"`)
+	if auth < 0 || discover < 0 || start < burger+auth || start > burger+discover {
+		t.Fatal("the row must be in the burger's signed-in branch, above Discover")
+	}
+	return s[start : start+n+len(closing)]
+}
+
+func TestBurgerRowFollowsArm(t *testing.T) {
+	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
+	tmpl := template.Must(template.New("nav-burger").Funcs(template.FuncMap{
+		"t":        h.T,
+		"tp":       h.Tp,
+		"langPath": func(l, p string) string { return "[" + l + "]" + p },
+	}).Parse(navBurgerSnippet(t)))
+
+	render := func(cl *models.OnboardingChecklist) string {
+		var buf bytes.Buffer
+		if err := tmpl.Execute(&buf, struct {
+			Lang       string
+			Onboarding *models.OnboardingChecklist
+		}{"ru", cl}); err != nil {
+			t.Fatalf("execute: %v", err)
+		}
+		return buf.String()
+	}
+
+	out := render(&models.OnboardingChecklist{Done: 2, Total: 3, Arm: nextstep.ArmTreatment})
+	for _, want := range []string{
+		"Что дальше",
+		`aria-hidden="true">2/3</span>`,
+		`<span class="sr-only">Выполнено 2 из 3 шагов</span>`,
+		`href="[ru]/#onboarding-checklist"`,
+		`data-async-target="#onboarding-modal"`,
+		`data-async-push-state="false"`,
+		`data-umami-event="onboarding-nav"`,
+		`data-umami-event-surface="burger"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("burger row missing %q in:\n%s", want, out)
+		}
+	}
+	// An aria-label would replace the visible text in the link's name.
+	if strings.Contains(out, "aria-label") {
+		t.Errorf("the row must be named by its text:\n%s", out)
+	}
+
+	for name, cl := range map[string]*models.OnboardingChecklist{
+		"control":      {Done: 2, Total: 3, Arm: nextstep.ArmControl},
+		"no checklist": nil,
+	} {
+		if out := render(cl); strings.TrimSpace(out) != "" {
+			t.Errorf("%s: the row must not render, got:\n%s", name, out)
+		}
+	}
 }

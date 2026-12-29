@@ -1,5 +1,5 @@
 <p>{{ tp "email.transfer_timeout.heading" "Name" .Name "Timeout" .Timeout }}</p>
 <p>{{ t "email.transfer_timeout.no_seeders" }}</p>
-<p>{{ t "email.transfer_timeout.points_returned" }}</p>
+<p>{{ if .RewardReturned }}{{ t "email.transfer_timeout.rewardReturned" }}{{ else }}{{ t "email.transfer_timeout.points_returned" }}{{ end }}</p>
 <p>{{ t "email.resource.link" }} <a href="{{ .URL }}">{{ .URL }}</a></p>
 <p>{{ t "email.transfer_timeout.try_again" }}</p>

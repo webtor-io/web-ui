@@ -1,0 +1,763 @@
+=== enough points
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			
+				<p class="pt-4 pb-2 text-sm text-w-sub">
+					You have enough Vault Points to store this in the Vault.
+				</p>
+			
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+		
+		
+		
+			
+			
+			
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Saving freezes 103.50 VP for 24 h. After that you can remove the pledge at any time, and the points return to your balance.</span>
+</p>
+
+		
+
+		<div class="modal-action justify-center">
+			
+				<form action="/vault/add" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">
+						Store in Vault
+					</button>
+				</form>
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== not enough points
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			
+				<p class="pt-4 pb-1 text-sm text-w-sub">
+					You don&#39;t have enough Vault Points to store this.
+				</p>
+				<p class="pb-2 text-sm text-w-sub">
+					Try upgrading your subscription to the next tier to get more Vault Points.
+				</p>
+				<p class="pb-2">
+					<a href="/donate" data-async-target="main" class="text-sm text-w-pinkL hover:underline" data-umami-event="vault-upgrade-clicked">Upgrade subscription</a>
+				</p>
+			
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								0.00
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+		
+		
+		
+
+		<div class="modal-action justify-center">
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== unlimited points
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			<p class="pt-4 pb-2 text-sm text-w-sub">
+				You have unlimited Vault Points. You can store this in the Vault.
+			</p>
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								<span class="text-xl">&#8734;</span>
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+		
+		
+		
+			
+			
+			
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Once saved, the pledge is frozen for 24 h. After that you can remove it at any time.</span>
+</p>
+
+		
+
+		<div class="modal-action justify-center">
+			
+				<form action="/vault/add" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">
+						Store in Vault
+					</button>
+				</form>
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== private
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			
+				<p class="pt-4 pb-2 text-sm text-w-sub">
+					You have enough Vault Points to store this in the Vault.
+				</p>
+			
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+		
+			<p class="pb-2 text-sm text-w-sub">Saving downloads the whole torrent under your tracker account, and Webtor doesn&#39;t check your tracker&#39;s hit-and-run rules.</p>
+		
+		
+		
+			
+			
+			
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Saving freezes 103.50 VP for 24 h. After that you can remove the pledge at any time, and the points return to your balance.</span>
+</p>
+
+		
+
+		<div class="modal-action justify-center">
+			
+				<form action="/vault/add" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="resource_id" value="13579bdf02468ace13579bdf02468ace13579bdf" />
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">
+						Store in Vault
+					</button>
+				</form>
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== a link
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			
+				<p class="pt-4 pb-2 text-sm text-w-sub">
+					You have enough Vault Points to store this in the Vault.
+				</p>
+			
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+		
+		<p class="pb-2 text-sm text-w-sub">Vault copy: we keep the file, and it stays available even if the source changes or removes it, for as long as pledges support it. The copy is removed after a valid complaint.</p>
+		
+			
+			
+			
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Saving freezes 103.50 VP for 24 h. After that you can remove the pledge at any time, and the points return to your balance.</span>
+</p>
+
+		
+
+		<div class="modal-action justify-center">
+			
+				<form action="/vault/add" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="resource_id" value="a71016d624820123456789abcdef0123456789ab" />
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">
+						Store in Vault
+					</button>
+				</form>
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== an upload
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+			
+				<p class="pt-4 pb-2 text-sm text-w-sub">
+					You have enough Vault Points to store this in the Vault.
+				</p>
+			
+		
+		<div class="bg-base-200/50 rounded-xl p-4 my-3">
+			<table class="table w-full text-sm">
+				<tbody>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Size GB</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Required VP</td>
+						<td class="text-right text-w-text">103.50</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Available VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+					<tr>
+						<td class="text-left font-semibold text-w-sub">Your Total VP</td>
+						<td class="text-right text-w-text">
+							
+								250.00
+							
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+		<div class="text-left w-full mt-1 mb-2">
+			<a href="/instructions/vault" class="text-sm text-w-muted hover:text-w-sub link link-hover" data-umami-event="instruction-vault" target="_blank">What is Vault?</a>
+		</div>
+		
+		
+		
+			<p class="pb-2 text-sm text-w-sub">Not every file has finished uploading. Only the finished files will be saved: unfinished ones will be lost, and you won&#39;t be able to finish them later.</p>
+		
+		
+		
+		
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Once saved, files can no longer be added or deleted. To get the VP back, delete them with “Delete all”.</span>
+</p>
+
+		
+
+		<div class="modal-action justify-center">
+			
+				<form action="/vault/add" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
+					<input type="hidden" name="resource_id" value="9c5db5752b7c0123456789abcdef0123456789ab" />
+					<button type="submit" class="btn btn-soft" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">
+						Store in Vault
+					</button>
+				</form>
+			
+			<form method="dialog">
+				<button class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-cancelled">Cancel</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== an empty upload
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+		<p class="pt-4 pb-2 text-sm text-w-sub">No file has finished uploading yet: there is nothing to save.</p>
+		<div class="modal-action justify-center">
+			<form method="dialog">
+				<button class="btn btn-soft">Ok</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== saved
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+	<div class="py-4">
+		
+			<p class="text-sm text-w-sub">Your pledge has been successfully registered and the files will be saved in the Vault soon.</p>
+		
+		
+		
+			
+
+
+
+	
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>This pledge is frozen for another 13 h 20 min. Every pledge stays frozen for 24 h after it is made. After that you can remove it here.</span>
+</p>
+
+
+
+		
+	</div>
+	<div class="modal-action justify-center">
+		<form method="dialog">
+			<button class="btn btn-soft" data-umami-event="vault-pledge-confirmed">Got it!</button>
+		</form>
+		
+	</div>
+	<script>
+		document.querySelector("#pledge-button").reload();
+	</script>
+	
+	
+
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== stored
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+	<div class="py-4">
+		
+			<p class="text-sm text-w-sub">It is already in the Vault and will be kept available.</p>
+		
+		
+		
+	</div>
+	<div class="modal-action justify-center">
+		<form method="dialog">
+			<button class="btn btn-soft" data-umami-event="vault-pledge-confirmed">Got it!</button>
+		</form>
+		
+		<form method="get" action="/13579bdf02468ace13579bdf02468ace13579bdf" data-async-target="#pledge-modal" data-async-push-state="false">
+			<input type="hidden" name="pledge-remove-form" value="true" />
+			<button type="submit" class="btn btn-ghost border border-w-line text-w-sub hover:border-w-pink hover:text-base-content" data-umami-event="vault-pledge-remove-requested">Remove Pledge</button>
+		</form>
+		
+	</div>
+	<script>
+		document.querySelector("#pledge-button").reload();
+	</script>
+	
+	
+
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== an upload, stored
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		
+	<div class="py-4">
+		
+			<p class="text-sm text-w-sub">It is already in the Vault and will be kept available.</p>
+		
+		
+		
+			
+<p class="flex items-start gap-2 mt-3 text-sm text-w-sub" data-vault-freeze-note>
+	<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mt-0.5 shrink-0 text-w-cyan" aria-hidden="true"><path d="M10 4l2 1l2 -1"/><path d="M12 2v6.5l3 1.72"/><path d="M17.928 6.268l.134 2.232l1.866 1.232"/><path d="M20.66 7l-5.629 3.25l.01 3.458"/><path d="M19.928 14.268l-1.866 1.232l-.134 2.232"/><path d="M20.66 17l-5.629 -3.25l-2.99 1.738"/><path d="M14 20l-2 -1l-2 1"/><path d="M12 22v-6.5l-3 -1.72"/><path d="M6.072 17.732l-.134 -2.232l-1.866 -1.232"/><path d="M3.34 17l5.629 -3.25l-.01 -3.458"/><path d="M4.072 9.732l1.866 -1.232l.134 -2.232"/><path d="M3.34 7l5.629 3.25l2.99 -1.738"/></svg>
+	<span>Once saved, files can no longer be added or deleted. To get the VP back, delete them with “Delete all”.</span>
+</p>
+
+		
+	</div>
+	<div class="modal-action justify-center">
+		<form method="dialog">
+			<button class="btn btn-soft" data-umami-event="vault-pledge-confirmed">Got it!</button>
+		</form>
+		
+	</div>
+	<script>
+		document.querySelector("#pledge-button").reload();
+	</script>
+	
+	
+	<script>
+		document.querySelectorAll("[data-upload-add], [data-upload-add] + input, [data-upload-delete]").forEach((el) => el.remove());
+		document.querySelectorAll("[data-upload-state]").forEach((el) => { el.textContent = "Saved to Vault — files can no longer be added or deleted."; });
+	</script>
+	
+
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+
+=== refused
+
+
+<dialog class="modal" open>
+    <div class="modal-box bg-w-card border border-w-line/50 rounded-2xl">
+        
+            
+<h3 class="text-xl font-bold tracking-tight flex items-center gap-2 w-full">
+	<svg class="w-5 h-5 text-w-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+	Save to Vault
+</h3>
+	
+		<p class="pt-4 pb-2 text-sm text-w-sub">
+			Unfortunately, your pledge could not be saved due to an error:
+		</p>
+		
+			
+			
+			<div class="progress-alert progress-alert-oneline closeable mb-4">
+				<pre>You don&#39;t have enough Vault Points to store this.</pre>
+				
+			</div>
+		
+		<div class="modal-action justify-center">
+			<form method="dialog">
+				<button class="btn btn-soft" data-umami-event="vault-pledge-error-confirmed">Ok</button>
+			</form>
+		</div>
+	
+
+        
+        
+    </div>
+    <form method="dialog" class="modal-backdrop">
+        <button tabindex="-1" aria-hidden="true">close</button>
+    </form>
+</dialog>
+

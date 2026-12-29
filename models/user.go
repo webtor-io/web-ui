@@ -53,6 +53,10 @@ type User struct {
 	PendingEmail          *string    `pg:"pending_email"`
 	PendingEmailToken     *string    `pg:"pending_email_token"`
 	PendingEmailExpiresAt *time.Time `pg:"pending_email_expires_at"`
+	// OnboardingDoneAt (migration 87) is when nothing was left in the
+	// onboarding checklist that this account can do. It only spares the
+	// progress query. MarkOnboardingDone sets it, UpdateUserTier clears it.
+	OnboardingDoneAt *time.Time `pg:"onboarding_done_at"`
 }
 
 // SetPendingEmail stores an address awaiting verification for userID, together
@@ -344,11 +348,41 @@ func DeleteUser(ctx context.Context, db *pg.DB, userID uuid.UUID) error {
 	return nil
 }
 
+// MarkOnboardingDone stamps onboarding_done_at on an account that has no mark
+// yet. A repeated call, or two renders at once, leave the first mark.
+//
+// tier is the stored tier the decision was made on, "" for none, and the mark
+// holds only for it. If the account has another one by now, nothing is written:
+// UpdateUserTier found no mark to clear, so one written after it would stay.
+func MarkOnboardingDone(ctx context.Context, db *pg.DB, userID uuid.UUID, tier string) error {
+	_, err := db.Model((*User)(nil)).
+		Context(ctx).
+		Set("onboarding_done_at = now()").
+		Where("user_id = ?", userID).
+		Where("onboarding_done_at IS NULL").
+		Where("coalesce(tier, '') = ?", tier).
+		Update()
+	return errors.Wrap(err, "failed to mark onboarding done")
+}
+
+// UpdateUserTier writes u.Tier. A step from a free tier to a paid one also
+// clears onboarding_done_at: the mark only spares the progress query, and a
+// paid account has steps left that were locked before. u gets the mark as it
+// is after the write, for whoever reads the row later in the request.
+// An account deleted meanwhile is not an error.
 func UpdateUserTier(ctx context.Context, db *pg.DB, u *User) error {
+	paid := u.Tier != "" && u.Tier != "free" // as freeTier in handlers/event
 	_, err := db.Model(u).
 		Context(ctx).
 		WherePK().
-		Column("tier").
+		Column("tier", "onboarding_done_at").
+		// SET reads the row as it was, so tier here is the one being replaced.
+		Value("onboarding_done_at",
+			"CASE WHEN ? AND coalesce(tier, '') IN ('', 'free') THEN NULL ELSE onboarding_done_at END", paid).
+		Returning("onboarding_done_at").
 		Update()
+	if errors.Is(err, pg.ErrNoRows) {
+		return nil // go-pg's answer to RETURNING without a row
+	}
 	return err
 }

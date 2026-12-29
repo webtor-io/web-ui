@@ -33,6 +33,9 @@ import (
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/job"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/onboarding"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/template"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -135,7 +138,8 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 			`[pledgeStatus={{ with .Data.VaultPledgeAddForm }}{{ .Status }}{{ end }}][stored={{ .Data.VaultStored }}]` +
 			`[state={{ with .Data.TorrentStatus }}{{ .State }}{{ end }}]` +
 			`[demo={{ with .Data.Demo }}{{ .Kind }}:{{ .Credit }}{{ end }}]` +
-			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}/{{ .Name }}/{{ .Open }}{{ end }}]{{ end }}`,
+			`[collect={{ with .Data.Resource.Collect }}{{ len .All }}/{{ len .In }}/{{ .ErrKey }}/{{ .Name }}/{{ .Open }}{{ end }}]` +
+			`{{ with .Data.NextDownload.Main }}[download={{ .Key }}]{{ end }}{{ with .Data.NextVideoEnd.Main }}[videoend={{ .Key }}]{{ end }}{{ end }}`,
 		"templates/views/resource/private.html": `{{ define "main" }}[private][key={{ .Data.Key }}][signin={{ .Data.SignIn }}][upload={{ .Data.Upload }}][vault={{ .Data.VaultKept }}][target={{ .Data.Target }}]{{ end }}`,
 	}
 	for name, body := range files {
@@ -160,7 +164,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	}
 	host, port, _ := net.SplitHostPort(u.Host)
 	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	for _, f := range append(api.RegisterFlags(nil), common.RegisterFlags(nil)...) {
+	for _, f := range append(nextstep.RegisterFlags(api.RegisterFlags(nil)), common.RegisterFlags(nil)...) {
 		f.Apply(fs)
 	}
 	// Explicit values for everything the environment could otherwise fill
@@ -193,7 +197,7 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 	tm := template.NewManager[*web.Context](re)
 	apiSvc := api.New(c, restAPI.Client())
 	queues := job.NewQueues(&job.NilStorage{})
-	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil, nil)
+	jobs := j.New(c, queues, tm, apiSvc, &enrich.Enricher{}, i18nSvc, nil, nil, nil, nil, nil, nil, nil)
 	// Whether any load job was ever queued on this router.
 	r.GET("/test/loads", func(c *gin.Context) {
 		_, ok := queues.Get("load")
@@ -214,7 +218,8 @@ func newResourceRouterFlags(t *testing.T, restAPI *httptest.Server, v *vault.Vau
 		}
 		c.String(http.StatusOK, loc)
 	})
-	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil)
+	RegisterHandler(c, r, tm, apiSvc, jobs, pg, v, en, nil, pics, session.NewResourceLinks(c), common.DemoExamples(c), nil,
+		onboarding.New(pg, false, nil), &nextstep.Switches{Download: c.Bool("next-step-download"), VideoEnd: c.Bool("next-step-video-end")}, reward.New(c, pg, nil, v != nil))
 	index.RegisterHandler(r, tm, nil)
 	if err := tm.Init(); err != nil {
 		t.Fatal(err)

@@ -445,8 +445,12 @@ func (s *Service) resourceData(r *vaultModels.Resource) map[string]any {
 	}
 }
 
-func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource) error {
+// SendVaulted says the copy is in the Vault. rewardEnds is when this account's
+// trial copy is deleted; nil for everybody else.
+func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resource, rewardEnds *time.Time) error {
 	lang := s.store.AccountLang(context.Background(), userID)
+	data := s.resourceData(r)
+	data["RewardUntil"] = giftUntil(rewardEnds)
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -454,7 +458,7 @@ func (s *Service) SendVaulted(to string, userID uuid.UUID, r *vaultModels.Resour
 		Key:      fmt.Sprintf("vaulted-%s", r.ResourceID),
 		Title:    s.T(lang, "email.vaulted.subject", "Name", r.Name),
 		Template: "vaulted.html",
-		Data:     s.resourceData(r),
+		Data:     data,
 	}
 	return s.Send(opts)
 }
@@ -473,6 +477,11 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		}
 	}
 
+	data := map[string]any{
+		"Days":      days,
+		"Resources": expResources,
+		"Domain":    s.domain,
+	}
 	lang := s.store.AccountLang(context.Background(), userID)
 	opts := SendOptions{
 		To:       to,
@@ -481,22 +490,21 @@ func (s *Service) SendExpiring(to string, userID uuid.UUID, days int, resources 
 		Key:      fmt.Sprintf("expiring-%d", days),
 		Title:    s.T(lang, "email.expiring.subject", "Days", days),
 		Template: "expiring.html",
-		Data: map[string]any{
-			"Days":      days,
-			"Resources": expResources,
-			"Domain":    s.domain,
-		},
+		Data:     data,
 	}
 	return s.Send(opts)
 }
 
-func (s *Service) SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource) error {
+// SendTransferTimeout says the copy never came. rewardReturned: it was a Vault
+// reward's, and the account can take the reward again.
+func (s *Service) SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error {
 	// durafmt speaks English only; {{.Timeout}} stays "2 days" in every
 	// language. Accepted for now -- the letter around it is localized.
 	timeoutStr := durafmt.Parse(s.transferTimeoutPeriod).LimitFirstN(2).String()
 	lang := s.store.AccountLang(context.Background(), userID)
 	data := s.resourceData(r)
 	data["Timeout"] = timeoutStr
+	data["RewardReturned"] = rewardReturned
 	opts := SendOptions{
 		To:       to,
 		UserID:   userID,
@@ -572,6 +580,7 @@ func (s *Service) SendEmailVerification(to, link, lang string) error {
 	})
 }
 
+// SendExpired says the copy is deleted.
 func (s *Service) SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error {
 	lang := s.store.AccountLang(context.Background(), userID)
 	opts := SendOptions{

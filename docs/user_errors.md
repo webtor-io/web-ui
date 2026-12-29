@@ -224,6 +224,8 @@ Under `LINKS` the form passes a web address to rest-api (`POST /resource/`, the 
 
 The job for a link has its own ID (`uid + nonce`), is `DoNotCache` (never replayed), waits 60 s (600 s on the long retry). A dead card has no hash: the retry takes the link from `data-load-query` of the log host, and sends the `pick` that led to it, if any. `rejected` (not an error count) is 403/422 and 429 `link_rate`/`link_busy`. A 400 from an older rest-api reads `error.webpage_url` / `error.torrent_url`. Any other failure reads `error.load_failed` and carries rest-api's status alone, `failed to load resource by link: status=500` (`api.LinkFailure`; the Go type of a failure with no answer), never its text, which may quote the link in any form (host case, escaping, `user:pass@`). The address is in no log, key or card. A refusal with a `link_*` code is logged as `link refused: status=… code=…` (`PrivateError.Error`, the line `user error shown`), any other coded refusal as before (`private torrent refused: …`). `/ext/magnet` given a web link loads nothing and redirects home with the same `error.webpage_url` / `error.torrent_url`.
 
+The form's own refusal of a web link past ten in a row and six a minute reads the same `link.rate`; everything else the form takes is counted apart ("Limits per visitor").
+
 Adding a link class: a name in `linkCodes` (`services/web/user_error.go`), a row in `TestClassifyLinkError`, the key in all 12 locale files, a row here.
 
 ## Links (url-import Э2, 2026-12)
@@ -322,3 +324,22 @@ Dev-only, on any resource page: `#action=stream&debug=error:<key>` renders the
 key in the job log. `error.generic` should be rare enough to read as a bug
 report; when a new message shows up in the Loki count above, it belongs in
 the table.
+
+## Limits per visitor (2026-12)
+
+What one visitor may ask of the service in a row, and how fast after that. Each limit is a `libapi.RateLimiter` with its own namespace in redis, one bucket for all replicas; without redis each replica counts for itself. A visitor is the account when signed in, else the address (`api.VisitorKey`: behind Cloudflare the real one, for IPv6 its /64).
+
+| What | In a row | Then | Key | Redis | The refusal |
+|---|---|---|---|---|---|
+| a torrent through the form or a magnet link (`POST /`, `GET /magnet:…`) | 60 | 6 a minute | visitor | `rl:load` | `error.load_rate` |
+| a web link through the form (`LINKS`) | 10 | 6 a minute | visitor | `rl:link` | `link.rate` |
+| a stream list in Stremio (`docs/stremio.md`) | 60 | 3 a minute | account | `rl:stremio-stream` | 429 |
+| an indexer search in Discover (`POST /discover/torznab/streams`) | 60 | 3 a minute | account | `rl:torznab` | 429, `error.source_rate` |
+| an addon's manifest: add, batch-add (one per address), refresh | 200 | 6 a minute | account | `rl:addon-probe` | `error.source_rate`; batch-add skips the rest of the list |
+| an indexer's caps: add, refresh | 20 | 6 a minute | account | `rl:indexer-probe` | `error.source_rate` |
+
+Why: each is work somebody else pays for. A load needs no sign-in and no captcha (Turnstile guards the start of a download or of playback, not the load), and a torrent not seen before searches the swarm and matches its files to titles, which spends the metadata quotas and the AI fallback everybody shares. The rest are requests from the service's few addresses to sites the user names, and those limit by address: in 2026-12 one script got Torrentio to answer the service 429 (`docs/stremio.md`).
+
+Where the numbers come from (2026-12-20…27): in four samples of three hours the busiest session opened 6 torrents in a minute, 12 in ten minutes and 26 in an hour; the busiest account of 30 days added 10 torrents to its library in a minute and 171 in an hour; analytics saw 560 to 800 loads an hour from everybody in them (blockers hide some: the server's logs have about 1,400 `POST /` an hour), so one address may make about a quarter of the site's loads before it is refused. An account had up to 172 addons, and Discover refreshes all the stale ones when it opens; up to 79 were added in a minute. No account had more than two indexers.
+
+A script's call, the page's own included, is refused with 429, `Retry-After` and the text in `error` (`web.TooManyRequests`); the page stays as it is and shows the text: `lib/async.js` as a toast (a line under the form inside a dialog, which would cover the toast), Discover in its stream modal. A browser's own navigation gets the usual redirect with `?err=` (`web.RefuseTooMany`), and so do the two add forms of the profile, which shows it. In the logs a refusal is `too many requests` or `redirect with error`, both with the `error_key`; Stremio's stream list is a bare 429 with `Retry-After` and neither line; every 429 is in `webui_http_requests_total` by route; batch-add answers 200 and logs `batch-add: too many addon checks, the rest is skipped`. Not limited: `POST /embed`, which loads a torrent for a page on somebody else's site; `/api/v1` has its own limit per key (`docs/api.md`).

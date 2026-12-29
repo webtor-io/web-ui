@@ -48,7 +48,8 @@ breaks consumers.
   "user_subtitles": [...],
   "access_tokens": [...],
   "private_trackers": [...],
-  "vault": { ... } | omitted
+  "vault": { ... } | omitted,
+  "rewards": [...]
 }
 ```
 
@@ -86,6 +87,7 @@ omitted entirely when the user has never used the feature.
 | `vault.balance`       | `vault.GetUserVP`                                                  |
 | `vault.pledges`       | `vault.GetUserPledges`                                             |
 | `vault.transactions`  | `vault.ListUserTxLogs`                                             |
+| `rewards`             | `models.GetUserRewards` (migrations 88 to 90): the paid features the account used free for a few days, `{kind, resource_id?, content_id?, started_at, ends_at?, days, rate?, nx_bucket?}`, by kind, oldest first, the finished included. `content_id` is the file or the title when the torrent does not say it all; no `ends_at` means its days do not run yet; `days` and `rate` (Mbit/s, for a kind that changes the speed) are the terms it was started on; `nx_bucket` is the next-steps bucket of the browser that started it (docs/analytics.md, "Next-steps control group") |
 
 ## Credentials
 
@@ -112,7 +114,10 @@ tracker `hosts` only, as rest-api answers them.
 
 `user_settings.lang` stays a nullable string in the export: `null`/absent
 means "never observed on an authenticated request", which is a different
-fact about the account than an explicit language choice.
+fact about the account than an explicit language choice. The two onboarding
+marks, `user.onboarding_done_at` (nothing was left in the checklist that the
+account can do) and `user_settings.onboarding_hidden_at` (the person hid the
+checklist), are times, and the key is absent while the mark is not set.
 
 ## What is NOT exported
 
@@ -121,6 +126,10 @@ fact about the account than an explicit language choice.
 - Private tracker URLs and the keys (passkeys) in them — encrypted in
   torrent-store and never rendered back; `private_trackers[].hosts` instead.
 - `ai_enrich.query` — global title-normalisation cache, not user-keyed.
+- `ai_enrich.verdict` — the judge's and the length check's answers per
+  torrent file, not user-keyed.
+- `ai_enrich.pack` — the AI's reading of a film pack's file list per
+  torrent, not user-keyed.
 - AI recommendation quota counters — ephemeral Redis state that rolls over
   daily (`services/recommendations/quota.go`). Not "data we hold about the
   user" in the GDPR sense.

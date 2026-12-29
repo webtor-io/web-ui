@@ -105,12 +105,12 @@ func TestOwnPledge(t *testing.T) {
 	v.pledge.Store(nil)
 	step("tried again: the pledge is gone", pledger, row(1, 20), 1, false)
 	// Two writes funded_vp does not show: someone's pledge and someone
-	// else's removal between two reads, and a removal clamped at 0.
+	// else's removal between two reads, and an unfunded pledge removed.
 	v.pledge.Store(mine)
 	step("a pledge and a removal, funded_vp as before", pledger, row(2, 20), 1, true)
 	step("every pledge defunded", pledger, row(3, 0), 1, true)
 	v.pledge.Store(nil)
-	step("mine removed, funded_vp clamped at 0", pledger, row(4, 0), 1, false)
+	step("mine removed, unfunded", pledger, row(4, 0), 1, false)
 	step("the row gone", pledger, nil, 0, false)
 	v.pledge.Store(mine)
 	step("the row back as it was", pledger, row(4, 0), 1, true)

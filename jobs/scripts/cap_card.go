@@ -64,7 +64,7 @@ func NewCapCard(svc *i18n.Service, c *web.Context) *CapCard {
 	cc := &CapCard{
 		Rate:    rate,
 		CapMbps: capMbps,
-		Line:    statusview.CapLine(loc, c.Lang, !isFreeTier(c), capMbps),
+		Line:    statusview.CapLine(loc, c.Lang, !IsFreeTier(c), capMbps),
 		Auth:    "anon",
 		Tier:    "free",
 	}

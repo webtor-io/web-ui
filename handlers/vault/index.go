@@ -1,13 +1,17 @@
 package vault
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	log "github.com/sirupsen/logrus"
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -50,8 +54,21 @@ func (h *Handler) index(c *gin.Context) {
 		TransferTimeoutPeriod: h.vault.GetTransferTimeoutPeriod(),
 		IsFree:                isFreeTier(ctx),
 	}
+	h.addReward(c.Request.Context(), ctx, user, data)
 
 	h.tb.Build("vault/index").HTML(http.StatusOK, ctx.WithData(data))
+}
+
+// addReward says what an empty page offers a viewer without a plan.
+func (h *Handler) addReward(ctx context.Context, wc *web.Context, u *auth.User, d *PledgeListData) {
+	if len(d.Pledges) > 0 || !d.IsFree || wc.Arm == nextstep.ArmControl {
+		return
+	}
+	st, err := h.rewards.Status(ctx, u, wc.Claims, reward.KindVault, reward.Ref{})
+	if err != nil {
+		log.WithError(err).Warn("failed to read the vault reward")
+	}
+	d.Reason, d.Reward = vault.RewardReason(st, "", nil, nil, 0, wc.Arm), st
 }
 
 // isFreeTier returns true when the user has no paid subscription. Free is the
@@ -82,6 +99,11 @@ func buildPledgeDisplay(enriched []vault.EnrichedPledge, expirePeriod time.Durat
 		// live-progress UI and the dashboard "Loading" stat agree on what's loading.
 		showProgress := e.Pledge.Resource.Loading()
 
+		var rw *reward.Status
+		if e.Reward != nil {
+			rw = &reward.Status{State: reward.StateOf(e.Reward, time.Now()), Reward: e.Reward}
+		}
+
 		display = append(display, PledgeDisplay{
 			PledgeID:     e.Pledge.PledgeID.String(),
 			ResourceID:   e.Pledge.ResourceID,
@@ -93,6 +115,7 @@ func buildPledgeDisplay(enriched []vault.EnrichedPledge, expirePeriod time.Durat
 			CreatedAt:    e.Pledge.CreatedAt.Format("2006-01-02 15:04:05"),
 			ExpiresIn:    expiresIn,
 			ShowProgress: showProgress,
+			Reward:       rw,
 		})
 	}
 	return display

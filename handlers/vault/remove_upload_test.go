@@ -90,13 +90,16 @@ func TestRemoveUploadPledgeRefused(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	refused("one", h.deletePledge(ctx, removeU, o))
-	refused("a selection of one", h.deletePledges(ctx, []string{removeU}, o))
+	_, err := h.deletePledge(ctx, removeU, o, true)
+	refused("one", err)
+	_, err = h.deletePledges(ctx, []string{removeU}, o, true)
+	refused("a selection of one", err)
 	exec(`UPDATE vault.pledge SET frozen_at = now() WHERE resource_id = ?`, removeU)
-	refused("frozen", h.deletePledge(ctx, removeU, o))
+	_, err = h.deletePledge(ctx, removeU, o, true)
+	refused("frozen", err)
 
-	if err := h.deletePledge(ctx, removeT, o); err != nil {
-		t.Fatalf("a torrent: %v", err)
+	if said, err := h.deletePledge(ctx, removeT, o, true); err != nil || said != removedOnPoints {
+		t.Fatalf("a torrent: %q, %v", said, err)
 	}
 	if pledged(removeT) || count(`SELECT count(*) FROM vault.tx_log WHERE resource_id = ? AND op_type = ?`, removeT, vaultModels.OpTypeClaim) != 1 {
 		t.Error("a torrent: the pledge is there, or no claim is logged")
@@ -106,8 +109,10 @@ func TestRemoveUploadPledgeRefused(t *testing.T) {
 	// has a row for the resource or nobody does: two answers told anyone
 	// which (owner, 2026-12-18). removeT keeps its row, without a pledge.
 	stranger := &auth.User{ID: uuid.NewV4()}
-	rowKey := web.ClassifyError(h.deletePledge(ctx, removeT, stranger))
-	noRowKey := web.ClassifyError(h.deletePledge(ctx, "0123456789abcdef0123456789abcdef01234567", stranger))
+	_, err = h.deletePledge(ctx, removeT, stranger, true)
+	rowKey := web.ClassifyError(err)
+	_, err = h.deletePledge(ctx, "0123456789abcdef0123456789abcdef01234567", stranger, true)
+	noRowKey := web.ClassifyError(err)
 	if rowKey != noRowKey || rowKey != "error.not_found" {
 		t.Errorf("no pledge of mine: %q over someone's row, %q over none; want error.not_found for both", rowKey, noRowKey)
 	}

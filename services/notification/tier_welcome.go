@@ -170,9 +170,9 @@ func chargeDate(t *time.Time) string {
 	return t.UTC().Format("2006-01-02")
 }
 
-// giftUntil renders the moment a gift ends: ISO like chargeDate, with the
-// time and the zone because a gift ends at an hour, not a day. No-break
-// spaces keep the moment on one line.
+// giftUntil renders the moment a gift, or a reward's free days, end: ISO like
+// chargeDate, with the time and the zone because they end at an hour, not a
+// day. No-break spaces keep the moment on one line.
 func giftUntil(t *time.Time) string {
 	if t == nil {
 		return ""

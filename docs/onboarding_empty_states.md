@@ -15,7 +15,7 @@
 |---|---|---|
 | Library пустая: «Все», «Фильмы», «Сериалы», «Другое»; «Торренты» всегда | `templates/views/library/index.html` | «Open a torrent» + **«Watch on TV via Stremio»** → `/profile#stremio`; пока библиотека пуста (`Counts.All == 0`), меню (группы и вкладки) не показывается: только заголовок и карточка |
 | Library: пустая вкладка при непустой библиотеке; «Мои файлы», «Ссылки», «Клипы» и при пустой | там же, `IndexData.EmptyKey` | свой текст вкладки, без кнопок Stremio и «Open a torrent»: «Мои файлы» (с «Upload files»), «Ссылки», «Клипы», «Другое»; «Фильмы» и «Сериалы» — `library.media.empty` («ничего не распознано»), не «No torrents yet» (`docs/library.md`) |
-| Vault пустой | `templates/views/vault/index.html` | «Open a torrent» → `/` |
+| Vault пустой | `templates/views/vault/index.html` | «Open a torrent» → `/`; без тарифа — предложение подписки, а вне контрольной группы, пока есть пробная копия, её условия с той же кнопкой (`docs/vault.md`, «GET /vault») |
 
 Ключи: `library.watchOnTv`, `library.watchOnTvHint`, `vault.dashboard.emptyCTA`
 — во всех 11 локалях.
@@ -87,7 +87,9 @@ Umami-события: `library-empty-connect-stremio`, `vault-empty-open-torrent
 - порядок секций в `templates/views/profile/get.html` пересобран: tier → vault →
   Stremio → Integrations (WebDAV, embed-домены) → Preferences (контент для
   взрослых). Раньше блок Stremio был четвёртым, после tier / vault /
-  adult-настроек; теперь идёт сразу за vault, а Preferences ушли в самый низ.
+  adult-настроек; теперь идёт сразу за vault, а Preferences ушли в самый низ;
+- с 2026-12 между вступлением и кнопкой стоит врезка о фильме или серии на пробу
+  (`docs/stremio.md`, «The panel in the profile»).
 
 Ротация деструктивна, поэтому submit формы обёрнут в
 `onsubmit="return confirm(... | json)"` — тот же паттерн, что у удаления
@@ -114,7 +116,10 @@ tool-страницы терял контекст. Фрагмент `#stremio` �
 `/profile#stremio` не переживает логин. Решение: ссылки для возможно-анонимных
 посетителей ведут на `GET /stremio/configure` — он прогоняет через логин и
 приземляет на `/profile#stremio` (якорь едет в Location-заголовке). Так с
-2026-09-01 работает `stremio_cta`.
+2026-09-01 работает `stremio_cta`, с 2026-12 — шаг «На телевизоре» в карточке
+скачивания (`docs/next_steps.md`). После входа профиль встаёт в страницу без
+перезагрузки и якорь теряется, поэтому к блоку докручивает его скрипт
+(`docs/stremio.md`).
 
 ## CTA на tool-странице
 

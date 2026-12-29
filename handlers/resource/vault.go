@@ -6,10 +6,18 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 	ra "github.com/webtor-io/rest-api/services"
 	"github.com/webtor-io/torrent-store/links"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/vault"
 )
 
 type VaultPledgeAddForm struct {
@@ -35,6 +43,48 @@ type VaultPledgeAddForm struct {
 	// button.
 	UploadEmpty      bool
 	UploadIncomplete bool
+	// Reason is what a viewer without a plan can have here and why
+	// (vault.RewardReason); "" on a plan and in the control group. "own" is
+	// said in either: a trial copy that goes when its days are over.
+	Reason vault.Reason
+	// Reward is the account's Vault reward: the terms, and the copy itself
+	// when it is of this resource. nil on a plan or when it was not read.
+	Reward *reward.Status
+	// RewardSurface is where the form was opened, sent on with the start.
+	RewardSurface string
+	// Space is read for the framed window alone, nil in the control group's.
+	Space *VaultSpace
+}
+
+// VaultSpace is what the resource takes of the viewer's Vault. The sizes are
+// vault.GB's: down when it fits, else the resource's is up, so what it takes is
+// always more than what is free.
+type VaultSpace struct {
+	Size, Free, Total string // Total "": unlimited
+	Used, Takes       int    // percent of the whole
+	Fits              bool
+	Removable         bool  // it would fit into an empty Vault
+	Larger            int64 // GB of the smallest plan on sale with room for it beside the rest, 0: none
+}
+
+func newVaultSpace(available, total *float64, required float64, above func(vp float64) int64) *VaultSpace {
+	if available == nil || total == nil {
+		return &VaultSpace{Size: vault.GB(required, false), Fits: true}
+	}
+	used := *total - *available
+	sp := &VaultSpace{Free: vault.GB(*available, false), Total: vault.GB(*total, false),
+		Fits: *available >= required, Removable: *total >= required}
+	sp.Size = vault.GB(required, !sp.Fits)
+	if *total > 0 {
+		sp.Used = int(used / *total * 100)
+	}
+	if !sp.Fits {
+		sp.Larger = above(used + required)
+	} else if *total > 0 {
+		// A torrent too small to be seen still takes something.
+		sp.Takes = max(1, int(required / *total * 100))
+	}
+	return sp
 }
 
 // Link: the pledge is a link's, whose modal says what its Vault copy is
@@ -66,13 +116,15 @@ type VaultPledgeRemoveForm struct {
 	Status       string
 	ErrKey       string
 	ResourceID   string
+	// Removed is what a success says when it gave no points back; "": it did.
+	Removed string
 }
 
 func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, private bool) (*VaultPledgeAddForm, error) {
 	ctx := c.Request.Context()
 
 	// Get user vault stats
-	stats, _, err := s.vault.GetUserStats(ctx, args.User)
+	stats, pledges, err := s.vault.GetUserStats(ctx, args.User)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get user vault stats")
 	}
@@ -104,7 +156,8 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 	// The viewer's own pledge, read whenever there is a row: only over one,
 	// funded or not, does the modal say anything of the resource in Vault
 	// (the saved view). Anyone else gets the plain form, whoever else keeps
-	// it (owner, 2026-12-18; vaultShown).
+	// it (owner, 2026-12-18; vaultShown), and with a trial left is told only
+	// that the torrent is cached, as the page's badge says already.
 	var pledge *vaultModels.Pledge
 	if resource != nil {
 		// What the pledge compares the points with (CreatePledge), so the
@@ -122,19 +175,69 @@ func (s *Handler) prepareVaultPledgeAddForm(c *gin.Context, args *GetArgs, priva
 		}
 	}
 
+	var trial *models.Reward
+	for _, p := range pledges {
+		if p.Pledge.ResourceID == args.ID {
+			trial = p.Reward
+		}
+	}
+	s.addReward(ctx, vaultForm, args.User, claims.GetFromContext(c), c.Query("surface"), pledge, resource, trial)
+
 	// Handle redirect from vault handler. Success only over a pledge of the
 	// viewer's: the query alone is anyone's to type.
 	if c.Query("from") == "/vault/add" {
 		status := c.Query("status")
-		if status == "error" {
+		if key := c.Query("err"); status == "error" && !vaultForm.saysWhy(key) {
 			vaultForm.Status = "error"
-			vaultForm.ErrKey = c.Query("err")
+			vaultForm.ErrKey = key
 		} else if status == "success" && pledge != nil {
 			vaultForm.Status = "success"
 		}
 	}
-
 	return vaultForm, nil
+}
+
+// addReward says what the viewer can have here: Reason, the reward itself, and
+// how much of their Vault the resource takes. trial is the reward their pledge
+// is on and goes with (vault.EnrichedPledge.Reward), nil when it stays.
+func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.User, d *claims.Data, surface string, own *vaultModels.Pledge, r *vaultModels.Resource, trial *models.Reward) {
+	f.RewardSurface = "modal"
+	if surface != "" {
+		f.RewardSurface = reward.SurfaceOf(surface)
+	}
+	// Only an offer of the trial copy writes no-peers. The arm is a browser's,
+	// and such a link may be opened in another one: the promise holds there
+	// too.
+	arm := nextstep.FromContext(ctx).Arm
+	if f.RewardSurface == "no-peers" {
+		arm = nextstep.ArmTreatment
+	}
+	switch {
+	case trial != nil:
+		f.Reason, f.Reward = vault.ReasonOwn, &reward.Status{State: reward.StateOf(trial, time.Now()), Reward: trial}
+	case !claims.Paid(d):
+		st, err := s.rewards.Status(ctx, u, d, reward.KindVault, reward.Ref{ResourceID: f.ResourceID})
+		if err != nil {
+			log.WithError(err).Warn("failed to read the vault reward")
+		}
+		f.Reward, f.Reason = st, vault.RewardReason(st, f.ResourceID, own, r, f.Required, arm)
+	}
+	if arm != nextstep.ArmControl {
+		f.Space = newVaultSpace(f.Available, f.Total, f.Required, s.offers.VaultAbove)
+	}
+}
+
+// saysWhy: the window's own words answer this refusal of a trial copy, with the
+// numbers and the way on, better than an error does. A viewer who has taken the
+// plan meanwhile gets their own space in it (none is read for the control group).
+func (f *VaultPledgeAddForm) saysWhy(errKey string) bool {
+	switch f.Reason {
+	case vault.ReasonTooBig, vault.ReasonUsed, vault.ReasonPlan:
+		return errKey == "vault.reward.unavailable" || errKey == "vault.reward.tooBig"
+	case "":
+		return f.Space != nil && errKey == "vault.reward.unavailable"
+	}
+	return false
 }
 
 func (s *Handler) prepareVaultButton(ctx context.Context, args *GetArgs) (*VaultButton, error) {
@@ -172,6 +275,17 @@ func (s *Handler) prepareVaultButton(ctx context.Context, args *GetArgs) (*Vault
 	return vaultButton, nil
 }
 
+// removedKey is what a removal said when it gave no points back (handlers/vault),
+// known by its words in the redirect; "": it gave them.
+func removedKey(c *gin.Context) string {
+	for _, k := range []string{"vault.reward.removed", "vault.removed"} {
+		if c.Query("message") == i18n.T(c, k) {
+			return k
+		}
+	}
+	return ""
+}
+
 func (s *Handler) prepareVaultPledgeRemoveForm(c *gin.Context, args *GetArgs) (*VaultPledgeRemoveForm, error) {
 	ctx := c.Request.Context()
 
@@ -188,6 +302,7 @@ func (s *Handler) prepareVaultPledgeRemoveForm(c *gin.Context, args *GetArgs) (*
 			form.ErrKey = c.Query("err")
 		} else if status == "success" {
 			form.Status = "success"
+			form.Removed = removedKey(c)
 		}
 		return form, nil
 	}

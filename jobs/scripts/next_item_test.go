@@ -41,3 +41,24 @@ func TestNextItemLabel(t *testing.T) {
 		t.Fatalf("track: %q", got)
 	}
 }
+
+func TestVideoEndKind(t *testing.T) {
+	rows := []*models.Episode{
+		{Season: i16(1), Episode: i16(1), Path: str("/s/e01.mkv")},
+		{Season: i16(1), Episode: i16(2), Path: str("/s/e02.mkv")},
+		{Season: i16(1), Episode: nil, Path: str("/s/extra.mkv")},
+	}
+	for p, want := range map[string]string{
+		"/s/e01.mkv":   "episode",
+		"/s/e02.mkv":   "last-episode",
+		"/s/extra.mkv": "film", // a row without a number is not an episode
+		"/other.mkv":   "film",
+	} {
+		if got := VideoEndKind(p, rows); got != want {
+			t.Errorf("%s: %q, want %q", p, got, want)
+		}
+	}
+	if got := VideoEndKind("/s/e01.mkv", nil); got != "film" {
+		t.Errorf("no rows: %q", got)
+	}
+}

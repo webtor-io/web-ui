@@ -31,6 +31,7 @@ import (
 	"github.com/webtor-io/web-ui/handlers/library"
 	wm "github.com/webtor-io/web-ui/handlers/migration"
 	"github.com/webtor-io/web-ui/handlers/notifications"
+	wob "github.com/webtor-io/web-ui/handlers/onboarding"
 	"github.com/webtor-io/web-ui/handlers/patreonlink"
 	p "github.com/webtor-io/web-ui/handlers/profile"
 	"github.com/webtor-io/web-ui/handlers/release_subscription"
@@ -60,11 +61,13 @@ import (
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 	ci "github.com/webtor-io/web-ui/services/cache_index"
 	"github.com/webtor-io/web-ui/services/common"
+	"github.com/webtor-io/web-ui/services/guestlib"
 	si18n "github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/libapi"
 	lr "github.com/webtor-io/web-ui/services/link_resolver"
 	"github.com/webtor-io/web-ui/services/memwatch"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/notification"
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/onboarding"
@@ -73,6 +76,7 @@ import (
 	rec "github.com/webtor-io/web-ui/services/recommendations"
 	rss "github.com/webtor-io/web-ui/services/release_subscription"
 	rum "github.com/webtor-io/web-ui/services/request_url_mapper"
+	"github.com/webtor-io/web-ui/services/reward"
 	s3svc "github.com/webtor-io/web-ui/services/s3"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
@@ -129,6 +133,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = auth.RegisterFlags(c.Flags)
 	c.Flags = claims.RegisterClientFlags(c.Flags)
 	c.Flags = sess.RegisterFlags(c.Flags)
+	c.Flags = nextstep.RegisterFlags(c.Flags)
 	c.Flags = sta.RegisterFlags(c.Flags)
 	c.Flags = cs.RegisterRedisClientFlags(c.Flags)
 	c.Flags = as.RegisterFlags(c.Flags)
@@ -150,6 +155,7 @@ func configureServe(c *cli.Command) {
 	c.Flags = vault.RegisterFlags(c.Flags)
 	c.Flags = npg.RegisterFlags(c.Flags)
 	c.Flags = gift.RegisterFlags(c.Flags)
+	c.Flags = reward.RegisterFlags(c.Flags)
 	c.Flags = usv.RegisterFlags(c.Flags)
 	c.Flags = thumb.RegisterFlags(c.Flags)
 	c.Flags = donate.RegisterFlags(c.Flags)
@@ -210,11 +216,21 @@ func serve(c *cli.Context) error {
 	// claims. The pass client needs only the webhook host; the giver block and
 	// the announce also need the catalog client.
 	passCl := npg.NewPass(c)
-	var giftOffers *offer.Service
+	var catalogOffers *offer.Service
 	if payClient != nil {
-		giftOffers = offers
+		catalogOffers = offers
 	}
-	gifts := gift.New(c, passCl, giftOffers)
+	gifts := gift.New(c, passCl, catalogOffers)
+
+	// Rewards: settled here for the same reason, off without REWARDS.
+	rewards := reward.New(c, pg, catalogOffers, vault.Configured(c))
+
+	// Setting Redis
+	redis := cs.NewRedisClient(c)
+	defer redis.Close()
+
+	// Setting the next-step switches: their methods are template helpers too.
+	switches := nextstep.NewSwitches(c)
 
 	tm := template.NewManager[*w.Context](re).
 		WithHelper(w.NewHelper(c, sites, demos)).
@@ -224,6 +240,8 @@ func serve(c *cli.Context) error {
 		WithHelper(turnstile.NewHelper(c)).
 		WithHelper(stremios.NewHelper()).
 		WithHelper(gift.NewHelper(gifts, pg)).
+		WithHelper(reward.NewHelper(rewards)).
+		WithHelper(switches).
 		WithHelper(offer.NewHelper(offers, func(lang, key string, data map[string]any) string {
 			return si18n.TranslateWithLocalizerData(i18nSvc.Localizer(lang), key, data)
 		}))
@@ -326,6 +344,12 @@ func serve(c *cli.Context) error {
 	}
 	r.Use(metrics.Mark("sess"))
 
+	nsc, err := nextstep.NewControl(c)
+	if err != nil {
+		return err
+	}
+	r.Use(nsc.Middleware())
+
 	// Setting Auth
 	a := auth.New(c, cl, pg)
 
@@ -395,10 +419,6 @@ func serve(c *cli.Context) error {
 	// Setting Migration from v1 to v2
 	wm.RegisterHandler(r)
 
-	// Setting Redis
-	redis := cs.NewRedisClient(c)
-	defer redis.Close()
-
 	// Setting AuthHandlers
 	if a != nil {
 		wau.RegisterHandler(r, tm, a, redis.Get())
@@ -430,6 +450,7 @@ func serve(c *cli.Context) error {
 
 	// Setting Enricher
 	en := makeEnricher(c, cl, pg, sapi, aiCl)
+	en.ProbeLengths = true
 
 	// Setting UserSubtitle service. Returns nil when the deployment is not
 	// configured with USER_SUBTITLE_S3_BUCKET; jobs and handlers then treat
@@ -463,11 +484,27 @@ func serve(c *cli.Context) error {
 	// whether Vault is configured, and vault.New is nil exactly when this is.
 	vaultApi := vault.NewApi(c, cl)
 
-	// Setting Onboarding. Derives the activation checklist from existing
-	// feature tables and keeps no state of its own. Mounted globally, before
-	// any route is registered, because the navbar shows a progress counter on
-	// every page — and after auth/claims, which the resolver reads.
+	// Setting Onboarding. Derives the steps of the checklist from existing
+	// feature tables; all it stores is a mark on the account once nothing is
+	// left to do. Mounted globally, before any route is registered, because the
+	// navbar shows a progress counter on every page — and after auth, claims
+	// and the user settings, which the resolver reads.
 	onboardingSvc := onboarding.New(pg, vaultApi != nil, offers)
+	onboardingSvc.SetTries(func(ctx context.Context, u *auth.User, d *claims.Data) (try onboarding.Try, err error) {
+		t, err := rewards.Title(ctx, u, d, "")
+		if err != nil {
+			return try, err
+		}
+		v, err := rewards.Status(ctx, u, d, reward.KindVault, reward.Ref{})
+		if err != nil {
+			return try, err
+		}
+		try.Titles = t.Left()
+		if v.State == reward.StateAvailable {
+			try.VaultGB, try.VaultDays = v.MaxGB, v.Days
+		}
+		return try, nil
+	})
 	r.Use(w.OnboardingMiddleware(onboardingSvc))
 
 	// Mounted here for the same reason the onboarding middleware above is:
@@ -498,6 +535,15 @@ func serve(c *cli.Context) error {
 		c.Next()
 	}, metrics.Mark("notif"))
 
+	// Below every middleware the navbar reads: in the control arm this route
+	// answers with the error page.
+	wob.RegisterHandler(r, userSettingsSvc)
+
+	// What was saved in this browser before signing in moves into the account on
+	// the first signed-in request. After auth and the access token, whose
+	// identities it tells apart, and before the routes that show a library.
+	r.Use(w.GuestLibraryMiddleware(guestlib.New(redis.Get()), pg), metrics.Mark("guestlib"))
+
 	// Setting JobQueues
 	queues := job.NewQueues(job.NewStorage(redis, gin.Mode()))
 
@@ -513,7 +559,7 @@ func serve(c *cli.Context) error {
 	v := vault.New(c, vaultApi, uc, cl, pg, sapi)
 	gifts.SetVault(v)
 
-	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v)
+	jobs := jj.New(c, queues, tm, sapi, en, i18nSvc, userSubtitleSvc, thumbnailSvc, uc, streamPrefs, cacheIndex, v, rewards)
 
 	// Setting JobHandler
 	wj.RegisterHandler(r, queues)
@@ -548,7 +594,7 @@ func serve(c *cli.Context) error {
 
 	// Setting VaultHandler
 	if v != nil {
-		vh.RegisterHandler(r, v, tm, pg)
+		vh.RegisterHandler(r, v, tm, pg, rewards)
 	}
 
 	// Setting the /trial short link (the Stremio paywall clip's QR code).
@@ -565,7 +611,7 @@ func serve(c *cli.Context) error {
 	links := sess.NewResourceLinks(c)
 
 	// Setting ResourceHandler
-	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get())
+	wr.RegisterHandler(c, r, tm, sapi, jobs, pg, v, en, offers, pics, links, demos, redis.Get(), onboardingSvc, switches, rewards)
 
 	// Setting UploadHandler -- after uc and sapi: a token is cut from the viewer's claims.
 	if up != nil {
@@ -589,6 +635,7 @@ func serve(c *cli.Context) error {
 
 	// Setting ActionHandler
 	wa.RegisterHandler(r, tm, jobs, sapi, actionTS, streamPrefs, links)
+	wa.RegisterFilm(r, pg, rewards)
 
 	// Setting release subscriptions. One service, two surfaces: the profile
 	// lists them, the Discover app and the resource banner create them.
@@ -666,7 +713,7 @@ func serve(c *cli.Context) error {
 	caps := transcodercaps.New(c)
 	caps.Start()
 	defer caps.Close()
-	discover.RegisterHandler(r, tm, pg, en, sb, recSvc != nil, cacheIndex, caps)
+	discover.RegisterHandler(r, tm, pg, en, sb, recSvc != nil, cacheIndex, caps, redis.Get())
 
 	// Setting Discover Watchlist
 	discover_watchlist.RegisterHandler(r, pg, en)
@@ -686,20 +733,21 @@ func serve(c *cli.Context) error {
 	linkResolver := lr.New(cl, pg, sapi, cacheIndex)
 
 	// Setting Stremio (offers: a free viewer's click on a stream only Webtor
-	// can serve plays the paywall clip when a plan with a trial is on sale)
-	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers)
+	// can serve plays the paywall clip when a plan with a trial is on sale;
+	// rewards: unless it is of a title the account tries)
+	err = stremio.RegisterHandler(c, r, ats, sb, pg, linkResolver, offers, rewards, i18nSvc, redis.Get())
 	if err != nil {
 		return err
 	}
 
 	// Setting Handler
-	err = stremio_addon_url.RegisterHandler(c, av, r, pg)
+	err = stremio_addon_url.RegisterHandler(c, av, r, pg, redis.Get())
 	if err != nil {
 		return err
 	}
 
 	// Setting Torznab Indexers
-	err = torznab_indexer.RegisterHandler(c, torznabValidator, r, pg)
+	err = torznab_indexer.RegisterHandler(c, torznabValidator, r, pg, redis.Get())
 	if err != nil {
 		return err
 	}

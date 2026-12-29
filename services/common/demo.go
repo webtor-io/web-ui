@@ -18,11 +18,30 @@ const DemoExamplesFlag = "demo-examples"
 
 // DemoFileFlag (DEMO_FILE) and DemoIMDBIDFlag (DEMO_IMDB_ID) are the file in
 // DEMO_MAGNET's torrent and its film's IMDb id, for the embed examples that
-// need them (handlers/embed/example). Empty, those examples are off.
+// need them (handlers/embed/example); empty, those examples are off. The id is
+// also what enrichment links the torrent to (DemoFilms).
 const (
 	DemoFileFlag   = "demo-file"
 	DemoIMDBIDFlag = "demo-imdb-id"
 )
+
+// DemoFilms are the films the deployment says its demo is, IMDb id by resource
+// id: DEMO_MAGNET's (DEMO_IMDB_ID) and the examples' (imdb).
+func DemoFilms(c *cli.Context) map[string]string {
+	films := map[string]string{}
+	for _, e := range append(ParseDemoExamples(c.String(DemoExamplesFlag)),
+		DemoExample{Kind: "torrent", URL: c.String(DemoMagnetFlag), IMDbID: c.String(DemoIMDBIDFlag)}) {
+		if e.IMDbID == "" {
+			continue
+		}
+		for _, id := range []string{e.infohash(), e.ID} {
+			if id != "" {
+				films[strings.ToLower(id)] = e.IMDbID
+			}
+		}
+	}
+	return films
+}
 
 // DemoExample is one item of the "Try the demo" menu, as DEMO_EXAMPLES lists it.
 type DemoExample struct {
@@ -40,6 +59,9 @@ type DemoExample struct {
 	// ID is the resource id of the item's page, for a link (file, post),
 	// whose id is not in its address: DemoOf finds its page by it.
 	ID string `json:"id"`
+	// IMDbID is the item's film: enrichment links its page to it, whatever
+	// the files are called (DemoFilms).
+	IMDbID string `json:"imdb"`
 	// Play is the path of the file the item starts playing; empty, the
 	// page's own choice of file.
 	Play  string `json:"play"`
@@ -63,6 +85,7 @@ func (e DemoExample) PageHost() string {
 var (
 	demoPlatformRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 	demoHashRe     = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
+	demoIMDbRe     = regexp.MustCompile(`^tt[0-9]{7,10}$`)
 	demoPosterRe   = regexp.MustCompile(`^/pub/[a-z0-9_-]+(/[a-z0-9_-]+)*\.(jpg|png|webp)$`)
 )
 
@@ -125,6 +148,8 @@ func (e DemoExample) invalid() string {
 		return "poster"
 	case e.ID != "" && !demoHashRe.MatchString(e.ID):
 		return "id"
+	case e.IMDbID != "" && !demoIMDbRe.MatchString(e.IMDbID):
+		return "imdb"
 	case e.Play != "" && !ValidPlayPath(e.Play):
 		return "play"
 	}
@@ -186,6 +211,18 @@ func DemoExamples(c *cli.Context) []DemoExample {
 	return ex
 }
 
+// infohash is the torrent's of a torrent or page item, "" of a link.
+func (e DemoExample) infohash() string {
+	switch e.Kind {
+	case "torrent":
+		h, _, _ := ResolveQueryHash(e.URL)
+		return h
+	case "page":
+		return e.Hash
+	}
+	return ""
+}
+
 // DemoOf is the example whose page the resource id is, nil for any other: a
 // torrent item by its address's infohash, a page item by the hash the values
 // give it, any item by its id (any case). By the id alone, for anyone:
@@ -196,14 +233,7 @@ func DemoOf(examples []DemoExample, id string) *DemoExample {
 		return nil
 	}
 	for _, e := range examples {
-		h := ""
-		switch e.Kind {
-		case "torrent":
-			h, _, _ = ResolveQueryHash(e.URL)
-		case "page":
-			h = e.Hash
-		}
-		if strings.EqualFold(h, id) || strings.EqualFold(e.ID, id) {
+		if strings.EqualFold(e.infohash(), id) || strings.EqualFold(e.ID, id) {
 			return &e
 		}
 	}

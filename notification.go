@@ -93,11 +93,29 @@ func sendExpiringNotifications(c *cli.Context) error {
 
 	expirePeriod := c.Duration(vService.VaultResourceExpirePeriodFlag)
 
+	// For the letters that offer the promo plan, once for the run.
+	claimsCl := claims.NewClient(c)
+	defer claimsCl.Close()
+	claimsSvc := claims.New(c, claimsCl, pg)
+	// As serve.go: a nil *payments.Client in the interface would not be nil.
+	var src offer.Source
+	if pc := payments.New(c); pc != nil {
+		src = pc
+	}
+	offers := offer.New(src, donate.Checkout(c))
+	if !offers.Refresh(ctx) {
+		log.Info("letters: no catalog (USE_PAYMENTS, webhook), they go without the speed and the trial")
+	}
+
 	for _, days := range []int{7, 3, 1} {
 		err := sendExpiringNotificationsByDays(ctx, db, expirePeriod, ns, days)
 		if err != nil {
 			log.WithError(err).WithField("days", days).Error("failed to send expiring notifications")
 		}
+	}
+
+	if err := sendRewardEndings(ctx, db, ns, time.Now(), newRewardEndDeps(claimsSvc, offers.Promo())); err != nil {
+		log.WithError(err).Error("failed to send reward-ending letters")
 	}
 
 	if sent, err := ns.SendOwedWinBacks(ctx); err != nil {
@@ -106,7 +124,7 @@ func sendExpiringNotifications(c *cli.Context) error {
 		log.WithField("sent", sent).Info("owed winback letters sent")
 	}
 
-	sendPassEndings(ctx, c, pg, db, ns, expirePeriod)
+	sendPassEndings(ctx, c, db, ns, expirePeriod, claimsSvc, offers)
 
 	// Pruning runs after the sending work above, not before: pruning first
 	// could delete rows this run still needed (e.g. for the mailed-recently
@@ -235,6 +253,77 @@ func sendExpiringNotificationsByDays(ctx context.Context, db *pg.DB, expirePerio
 	return nil
 }
 
+// fetchClaims asks past both caches: the letters go by today's claims.
+func fetchClaims(s *claims.Claims) func(u *models.User) (*claims.Data, error) {
+	return func(u *models.User) (*claims.Data, error) {
+		return s.Fetch(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
+	}
+}
+
+// rewardEndDeps is what the reward-ending letters go by, the same for the whole
+// run. No claims: no letters.
+type rewardEndDeps struct {
+	promo  *offer.Offer
+	claims func(u *models.User) (*claims.Data, error)
+}
+
+// newRewardEndDeps: without a provider Fetch answers made-up free claims.
+func newRewardEndDeps(claimsSvc *claims.Claims, promo *offer.Offer) rewardEndDeps {
+	if !claimsSvc.HasProvider() {
+		return rewardEndDeps{}
+	}
+	return rewardEndDeps{promo: promo, claims: fetchClaims(claimsSvc)}
+}
+
+// sendRewardEndings warns the accounts whose trial copy is deleted between a day
+// and two from now. The run is daily, and the hour its window starts from leaves
+// no gap between two runs that start some minutes apart. A copy the account
+// keeps gets no letter (vault.RewardStays). One account's failure is a Warn.
+func sendRewardEndings(ctx context.Context, db *pg.DB, ns *notification.Service, now time.Time, d rewardEndDeps) error {
+	if d.claims == nil {
+		log.Info("reward-ending letters: claims provider is not configured (CLAIMS_PROVIDER_SERVICE_HOST)")
+		return nil
+	}
+	hour := now.Truncate(time.Hour)
+	rs, err := models.GetVaultRewardsEnding(ctx, db, hour.Add(24*time.Hour), hour.Add(48*time.Hour))
+	if err != nil {
+		return err
+	}
+	for i := range rs {
+		if err := sendRewardEnding(ctx, db, ns, &rs[i], d); err != nil {
+			log.WithError(err).WithField("user_id", rs[i].UserID).Warn("failed to send reward-ending letter")
+		}
+	}
+	return nil
+}
+
+func sendRewardEnding(ctx context.Context, db *pg.DB, ns *notification.Service, r *models.Reward, d rewardEndDeps) error {
+	if stays, err := vService.RewardStays(ctx, db, r); err != nil || stays {
+		return err
+	}
+	res, err := vault.GetResource(ctx, db, *r.ResourceID)
+	if err != nil || res == nil {
+		return err
+	}
+	u, err := models.GetUserByID(ctx, db, r.UserID)
+	if err != nil || u == nil {
+		return err
+	}
+	to := notification.RecipientEmail(u.Email, u.NotificationEmail)
+	l := notification.RewardEndingLetter{ResourceID: res.ResourceID, Name: res.Name, EndsAt: *r.EndsAt, OwnEmail: to == u.Email}
+	// The claims decide only how to keep the copy: unread, the letter still says
+	// when it goes.
+	if cl, err := d.claims(u); err != nil {
+		log.WithError(err).WithField("user_id", u.UserID).Warn("reward-ending letter: failed to read claims, it goes without a way to keep the copy")
+	} else if !claims.Paid(cl) {
+		l.Plan = offer.VaultCTAOf(d.promo, claims.HadTrial(cl), offer.FromRewardEndEmail, res.RequiredVP)
+	} else {
+		points := vService.PointsFromClaims(cl)
+		l.Room = points == nil || *points >= res.RequiredVP
+	}
+	return ns.SendRewardEnding(to, u.UserID, l)
+}
+
 // passEndingLead: a gift ending within this much of a run gets its letter.
 // The run is daily, so a pass is in the window on three runs: a missed run or
 // a failed claims read is caught up the next day, and the unique index keeps
@@ -313,27 +402,15 @@ func runPassEndings(ctx context.Context, now time.Time, d passEndingDeps) (int, 
 // Vault are optional: without the catalog the letters go without the speed
 // and the trial, without Vault without its line. FRIENDS_PASS does not gate
 // it: with giving turned off, the gifts already given still end.
-func sendPassEndings(ctx context.Context, c *cli.Context, pgc *cs.PG, db *pg.DB, ns *notification.Service, expirePeriod time.Duration) {
+func sendPassEndings(ctx context.Context, c *cli.Context, db *pg.DB, ns *notification.Service, expirePeriod time.Duration, claimsSvc *claims.Claims, offers *offer.Service) {
 	passCl := payments.NewPass(c)
 	if passCl == nil {
 		log.Info("pass-ending letters: webhook pass client is not configured (WEBHOOK_SERVICE_HOST)")
 		return
 	}
-	claimsCl := claims.NewClient(c)
-	defer claimsCl.Close()
-	claimsSvc := claims.New(c, claimsCl, pgc)
 	if !claimsSvc.HasProvider() {
 		log.Info("pass-ending letters: claims provider is not configured (CLAIMS_PROVIDER_SERVICE_HOST)")
 		return
-	}
-	// As serve.go: a nil *payments.Client in the interface would not be nil.
-	var src offer.Source
-	if pc := payments.New(c); pc != nil {
-		src = pc
-	}
-	offers := offer.New(src, donate.Checkout(c))
-	if !offers.Refresh(ctx) {
-		log.Info("pass-ending letters: no catalog (USE_PAYMENTS, webhook), the letters go without the speed and the trial")
 	}
 	saved := func(context.Context, uuid.UUID) (*vService.VaultSaved, error) { return nil, nil }
 	if vService.Configured(c) {
@@ -346,10 +423,7 @@ func sendPassEndings(ctx context.Context, c *cli.Context, pgc *cs.PG, db *pg.DB,
 		user: func(ctx context.Context, id uuid.UUID) (*models.User, error) {
 			return models.GetUserByID(ctx, db, id)
 		},
-		// Fetch, past both caches: the letter goes by today's claims.
-		claims: func(u *models.User) (*claims.Data, error) {
-			return claimsSvc.Fetch(&claims.Request{Email: u.Email, PatreonUserID: u.PatreonUserID})
-		},
+		claims: fetchClaims(claimsSvc),
 		saved:  saved,
 		send:   ns.SendPassEnding,
 		letter: notification.PassEndingLetter{FreeRateMbps: offers.FreeRateMbps(), Promo: offers.Promo()},

@@ -101,7 +101,7 @@
     <p class="tx-hint" data-tx-hint data-tone="{{ $hintTone }}"{{ if not $hint }} hidden{{ end }}><span data-tx-htext>{{ $hint }}</span>
         {{- if $.Ctx.Vault }}{{ $page := langPath $lang $.Ctx.Path }}{{ $stored := $.Ctx.Data.VaultStored }}
         {{- if $.Ctx.User | hasAuth }}<a class="tx-vlink" data-tx-vault href="{{ $page }}?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" data-umami-event="vault-clicked" data-umami-event-location="status"{{ with $stored }} data-umami-event-stored="{{ . }}"{{ end }}{{ if not .Vault }} hidden{{ end }}>
-        {{- else }}<a class="tx-vlink" data-tx-vault href="{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ with $stored }} data-umami-event-stored="{{ . }}"{{ end }}{{ if not .Vault }} hidden{{ end }}>
+        {{- else }}<a class="tx-vlink" data-tx-vault href="{{ if eq $.Ctx.Arm "control" }}{{ langPath $lang "/login" }}?from=vault&return-url={{ $page }}{{ else }}{{ signInURL $lang "vault" (print $.Ctx.Path "?pledge-form=true") }}{{ end }}" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status"{{ with $stored }} data-umami-event-stored="{{ . }}"{{ end }}{{ if not .Vault }} hidden{{ end }}>
         {{- end }}<svg aria-hidden="true"><use href="#tx-i-vault"></use></svg><span>{{ t $lang "resource.status.vaultLink" }}</span></a>
         {{- end }}</p>
     {{- template "resource/status_pbox" $ }}

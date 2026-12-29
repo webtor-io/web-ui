@@ -75,10 +75,71 @@ event: the element's `autoplay`, re-armed by a seek's reload; the subtitle catch
 without playing it and lets go at `canplay`. "Continue"
 and the close resume held playback; a film the viewer had paused, or a seek that landed paused,
 stays paused. Play while the popup is up answers "continue" and plays whoever paused (`via: play`
-in `grace-soft-cta-click`) — not a dead key. The trial link resumes nothing. Next, a teardown or the
+in `grace-soft-cta-click`) — not a dead key. The close is Esc, with a × in the popup (the control
+group's) or without one: `cancel` is the answer "dismiss" either way. The trial link resumes nothing,
+nor do the buttons of the next section: none of them is an answer. Next, a teardown or the
 next file drop the hold without resuming. While it holds playback the element carries
 `data-grace-cta-hold`, and the resource page's transfer status reads the player as playing, not
 as a viewer's pause (`lib/playerActivity.js`).
+
+A player can start past the window (back from the sign-in, a restart at such a place): the popup is
+due with its first render, while the page still keeps the player hidden until `canplay`
+(`app/action.js`). A modal dialog inside a hidden box holds the whole page and is not seen, so the
+popup sends `player_show` as it comes up, like the recovery card.
+
+## Full speed from the popup — `film-try.js`
+
+Where the popup offers the rest of this file at full speed (docs/grace_token.md, "The popup";
+docs/rewards.md, "The film reward"), its button is one of two, and the popup and the hold stay while
+either works: Esc, Play and "Continue at N Mbps" do what they always do.
+
+**`.film-start`, an account's.** Busy from the press (`btn-busy`, a spinner, `aria-busy`; a second
+press is swallowed, Enter included), it does two things in turn:
+
+1. `POST /stream-video/film` (`startFilm`). 204, 401 and 409 are the server's word on how it stands, and
+   the next start of the stream shows it, so all three go on. A 400 with a fresh `X-CSRF-Token` is sent once
+   more with that token. Anything else, or 10 s of silence, is a failure.
+2. the stream's background restart (`background-restart.js`, below), `purge=true` as every restart; a start
+   without it is not answered with the player of the ordinary window either (docs/grace_token.md, "The
+   window of one start"). The new player takes the
+   popup away with the old one and stands at the viewer's place, playing — unless the viewer has
+   answered the popup meanwhile and paused. Its window is the whole film; refused (409), its own popup
+   says that a subscription is needed.
+
+A failure of either fills the popup's line (`.film-failed`, a live region: there and empty from the start) and
+frees the button; a job that ends in a
+card of its own (an error, no peers, a slow swarm) is a failure too, as the visible start that shows such
+a card takes the player away. No recovery card: the old player is alive, and `start`'s `onFailed` gives it
+back to its guards and to its own recovery. What its stream reported meanwhile (the session gone, loading
+given up) is judged then (`createRecoveryPolicy` `released`): hls.js has stopped and says it once. The
+same answer comes at once when another restart is already on its way. After Next nothing is started: that
+disposes of the file's restart.
+
+A restart can come in the middle of a session seek: the seek past the window opens the popup while its
+POST is out. The place is then the seek's target, not the element's (`Player.jsx placeNow`), and the pause
+the seek makes is not the viewer's (`playsNow`). The same under the popup once that seek has failed: the
+timeline shows its target and the element never moved. A seek that answers when the new player is already
+on the page does nothing with the old one.
+
+**`.film-sign-in`, a guest's.** An ordinary link to the sign-in in this tab and back to this file with
+`#action=stream`; the script only leaves a note on the way. It is the restart's note
+(`wt-stream-restart`, below) in `localStorage`, for an hour instead of ten minutes: the link of a sign-in
+letter opens in another tab. `play: true` whatever the element says, as the popup holds it, and `film`,
+the item id. On the way back, in this order:
+
+1. `app/resource/get.js`, before it starts the stream for `#action=stream`: `startFilmAtReturn`. A note
+   that names this form's file and torrent, not out of date, loses its `film` (one try, whatever comes
+   of it) and the same POST is made and waited for: the first start already has the speed, and there is
+   no second one. It never throws, and the stream starts whatever the answer.
+2. the new player takes the place from the note, as after a restart: straight there, no question.
+   The tab's own note (`sessionStorage`) goes first.
+
+An answer in the popup after all (the browser's Back, then Esc) takes the note away: without that, a
+later start of the file within the hour would jump to that place. Refused, or back without signing in:
+the place is past the ordinary window, and the popup comes up at once.
+
+`reward-offered` (`kind: film`, `surface: grace`) is counted once a player, where the popup has one of
+the two buttons (docs/analytics.md, "Rewards").
 
 ## Loading spinner — `stall-watch.js`
 
@@ -484,7 +545,8 @@ codec declaration are explicit fields of this start, applied after ordinary back
 cleanup. Next and preferred-language refreshes retain that cleanup. An embed posts its original
 settings through the same background flow. Leaving the file aborts POST/SSE and discards a late
 result. A failed fetch/job leaves the player mounted and offers the existing recovery card once
-the buffer runs out; its manual retry retains the codec fallback and automatic budget. A required
+the buffer runs out; its manual retry retains the codec fallback and automatic budget. (A start that
+passes `onFailed` — "Full speed from the popup" above — tells its caller instead, with no card.) A required
 Turnstile click, a cap/error render, or a failed mount takes the existing visible start path so the
 viewer can act. The old note/deep-link flow below describes that fallback. Native video fullscreen
 on iOS belongs to the media element, so its survival through element replacement is not guaranteed.
@@ -506,7 +568,8 @@ place in the film:
    F2, 2026-09-30: past the budget the card dropped the target, and its click restarted at the old
    place — the note and a signed-in viewer's PUT with it (`forceSendPosition` has no 30 s floor, so a
    restarted player's click at 0.x overwrote the saved position). Written as a
-   note in `sessionStorage` (`wt-stream-restart`, 10 min); the next player of the same file takes it
+   note in `sessionStorage` (`wt-stream-restart`, 10 min; a guest's over the sign-in is in
+   `localStorage`, "Full speed from the popup" above); the next player of the same file takes it
    on mounting and seeks there **without the resume prompt** — exactly there, the last tenth of the
    film included (`resumeAt`'s "start from the top" is about coming back to a file). Not
    `/watch/position`: it answers 204 to a viewer without an account and saves nothing under 30 s. A
@@ -837,22 +900,53 @@ card's spacing (16px 20px, gap 12; 12px 14px, gap 10 and 13 px words under 600 p
 compact button (7px 14px, 13 px). While the page prepares,
 a full piece bar is the divider (`docs/transfer_status.md`, "Piece bar").
 
-**A demo clip's end** is the same kind of card (`<template data-demo-end>`, demo item pages only):
-at `ended` the player draws it over the picture with the resume prompt's scrim and column (10 px
-between the primary and the ghosts) -- "Try your own
-link", "Watch again" (`data-demo-replay`: seek to 0 and play, `handleSeek(0, { play: true })`), and
-for a guest "Sign in" -- and takes it down at `play` or `seeking`; in iPhone fullscreen it takes
-the viewer out of the system player first. `docs/links.md`, "Demo menu".
+**The end of a file** is the same kind of card (`<template data-demo-end>`): at `ended` the player
+draws it over the picture with the resume prompt's scrim and column (10 px between the primary and
+the ghosts) and takes it down at `play` or `seeking`; in iPhone fullscreen it takes the viewer out
+of the system player first. "Watch again" is in every one (`data-demo-replay`: seek to 0 and play,
+`handleSeek(0, { play: true })`). What the file is, the page says: `data-end-kind` on the file card
+(`demo`, `film`, `episode`, `last-episode`), sent as `kind` with `demo-end-shown` each time a card
+comes up, with the card's `step` and `place` if it has a step. A page without the template ends on
+its last frame.
+
+- **A demo clip's** (demo item pages only): "Try your own link", and for a guest "Sign in".
+  `docs/links.md`, "Demo menu".
+- **Any other video's** has a step, `data-step="save"` on the template ("Add to library"; without an
+  account a link to the sign-in), and comes up before the end: `demoEnd.place`. `credits`: from the
+  next card's own moment (`advancePlan`: the start of the credits, or ten seconds before the end
+  without it) a small card in the next card's corner, box and top layer (`.wt-next-card
+  .wt-page-card--credits`, `useDockedPopover`), with "Not now" (`data-demo-later`: none for this file
+  any more) for "Watch again". `end`: at `ended` it goes on in the middle, the focus with it, if it
+  was in the card. `next`: with a next file there is no card, but the save alone
+  (`[data-demo-save]`), a chip in the next card's head, while that card is up. A pause leaves the
+  corner's card, and the big Play with it. Under the iPhone's system player it waits for the way out
+  of it (`webkitendfullscreen`, heard by itself: Done pauses the film, and a paused clock brings
+  nothing up), or for the end; the chip too. Under an open modal dialog the corner's card would lie
+  over it, inert: it comes up at the first tick after the close. A clock that runs a little past the
+  duration is the end (`advancePlan`): the card stays until `ended`, one `demo-end-shown`.
+  The player leaves it out when the library button says that the step is out of date
+  (`lib/libraryAdd.js` `stepOutdated`), and at an `ended` before 90% of the duration: a source that
+  dies under a run started by a seek or a resume ends the run's playlist cleanly, mid-film. Once the
+  save went through, the card or the chip goes, and the save is counted once, `next-step-done` with
+  `surface` = `video-end`. The player's own toast says that a save failed, which the page does not
+  say, and in fullscreen, the page's toast being out of sight, that it went through. While a docked
+  card is up the toast is over the controls (`.wt-player:has(.wt-next-card) .wt-player-toast`): the
+  card is in the top layer, over anything of the player's, and on a phone it takes all the room
+  between the player's top and the controls. Space on one
+  of its buttons presses the button, on the sign-in link too, which is drawn as one; anywhere else
+  it is the player's Play. The control group has no such template, and the card is outside the
+  arbiter of hints: `docs/next_steps.md`, "At the end of a video".
 
 **The cards' links are async navigations** (owner, 2026-12-13: "Try your own link" reloaded the
 whole page). The markup is drawn after the page's async binding (`lib/async.js` `bindAsync`), so the
 player binds what it draws: `PageCardHTML` (`BufferingLabel.jsx`) renders a card's markup and calls
 `rebindAsync` on it each time it is drawn, and the template's links carry
-`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). Leaving
+`data-async-target="main"` -- Umami counts them without holding the click (`lib/umami.js`). The save's
+form is the exception, `#library-button`: a redraw of main would take the player with it. Leaving
 the page takes the player as any async navigation does (main swapped, the stream view's
 `destroyPlayer`, which closes the slow card too).
 
-The demo card owns the picture while it is up: the top bar (title, share) is hidden
+The end's card owns the picture while it is up: the top bar (title, share) is hidden
 (`.wt-player:has(.wt-page-card--end) .wt-player-top-overlay`), as the resume prompt and the recover
 card cover it with their scrims -- on a phone's 16:9 picture the card sits in its band, and its
 gradient, title and share lay over the card's button. On a touch screen (`pointer: coarse`) every
@@ -866,6 +960,16 @@ while it is up (`.wt-player--video:has(.wt-page-card--end)`); the last frame is 
 card goes (a 320 px phone's 16:9 picture, 170 px, by 20 px). Measured in headless Chrome, the page's own wrappers: the
 card 16 px under the box's top and 11 px above the controls at 320, 360, 390 and 430 px in all 12
 languages; without the floor 320-390 px fail again.
+
+A film's card says more than fits that box. So its two buttons share a row in any window, and in a
+small one the second paragraph (`.wt-page-card-text--more`) goes and the buttons are the next card's
+compact ones. Small is up to 600 px wide, a phone, or up to 520 px high: the player is never taller
+than the window leaves it, so a low window makes it narrow, and at 1280x360 a 4:3 player is 288 px
+wide. The controls take 66 px and the card is centred over them, so the box is at least 230 px in a
+small window and 242 px in any other (`.wt-player--video:has(.wt-page-card--end[data-step])`). Both
+come from a taller card, one with a third line (2026-12-22, headless Chrome, 12 languages, 16:9, 4:3
+and 2.39:1 pictures): this one, before its save had an icon, was at most 124 px tall.
+
 No timer outlives the report. Not verified in a browser: native HLS in Safari keeping
 `networkState` at LOADING while stuck would hide a quiet death there. **Found 2026-09-30, not fixed
 here:** in Chrome 154 an append failure before metadata after a `play()` is followed by a `pause` of
@@ -2104,6 +2208,10 @@ what plays.
   superseded request. Next checks again after waiting: a subtitle/audio choice made during a cold
   start gets a new render. An obsolete result cannot start its AI translation. This preserves the
   fast path when choices have not changed.
+- A prewarm that **failed** is not tried again for a minute (`PREWARM_RETRY_MS`), unless a choice
+  changed: the player asks on every `timeupdate`, and what failed mostly fails again (an anonymous
+  viewer whose Turnstile check wants a click, a start that ends in an error card). Pressing Next, or
+  the automatic move at the end, does not wait out the pause.
 - A next file the viewer had already started asks "continue from … / start over" like any other
   file. The first version answered it silently (the settings-restart note, `markAutoResume`); that
   read as the saved position being ignored, and the question is the viewer's to answer.
@@ -2163,11 +2271,18 @@ what plays.
   effect: it is something to look at.
 - **Music prewarms from the middle** (`PREWARM_AT_TRACK` 0.5): 10% of a three-minute song is
   eighteen seconds, less than a cold start, and the album would stutter between tracks.
+- **Its head may hold a chip**: the save of the page's card for the end of the video ("The end of a
+  file"), across from the kicker, or under it where the words do not fit. It is as the next card is:
+  up with it, at the end and while the next file loads too, gone with it.
 - **The card is a top-layer popover** docked to the player's bottom-right corner, above the control
   bar (`useDockedPopover`): inside the frame (`overflow: hidden`) a phone-width player cut its top
   off. It follows a scroll (only its own position changes: the room it needs does not), is re-placed
-  on resize / a change of its height, and re-shown on a fullscreen change (the top layer is ordered
-  by arrival). **It stays inside the player** (`dockCard`): a card
+  on resize / a change of its height, and re-shown when fullscreen is entered (the top layer is ordered
+  by arrival) and after the player was moved into a page rendered anew (`syncPage`, `loadAsyncView`'s
+  keepJobs): out of the document a popover closes, and the `async` event that follows both moves
+  brings it back. With the player scrolled up out of the window it is not drawn (`dockCard` `out`;
+  the end card's corner too): at the window's edge it stood over the navbar. The move to the next
+  file goes by the clock, card in sight or not. **It stays inside the player** (`dockCard`): a card
   taller than the room between the top bar and the controls takes the top bar's place (the player's
   `data-docked-tall`: no title or share while it is up), and a player too short even then grows by
   what is missing (an inline `min-height`, the picture letterboxed) while it is up. On a 320-390 px
@@ -2231,6 +2346,10 @@ and discards it); a result later than 25 s before the end or earlier than 10 min
 result. Event `next-item-credits {source: loaded|fetched|none, found, lead_s}`. Container chapters
 ("End Credits") would be more exact; `content-prober` does not ask ffprobe for them yet.
 
+Looked for only where something hangs on the answer: a next file to offer, a signed-in viewer
+("Watched" and the credits, below), or a page with a step for the end of the video ("The end of a
+file"), a visitor without an account included.
+
 Between two players the new container takes the old picture's `aspect-ratio`
 (`initPlayer({ aspectRatio })`): until `canplay` reports the real one it had a default height, and
 the controls, pinned to its bottom, jumped inside the held stage. That default is 16:9 since
@@ -2256,7 +2375,8 @@ series' progress, and as the file offered for resume. It is the same moment the 
 next episode. `credits_at` is client input, so it is believed only inside the window credits can
 occupy (25 s … 10 min before the end, the bounds `credits.js` uses); outside it the 90% rule stands
 alone. The lookup therefore runs for signed-in viewers of any video, not only when there is a next
-file. `watched` is still recomputed on every update (rewinding un-watches, as before).
+file; a guest's answer is for the card alone, no mark is kept for them. `watched` is still
+recomputed on every update (rewinding un-watches, as before).
 
 ## Saved position — `useWatchHistory`
 

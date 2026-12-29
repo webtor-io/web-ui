@@ -113,9 +113,9 @@ func TryInsertOrLockMediaInfo(ctx context.Context, db *pg.DB, resourceID string,
 	//   - Forbidden: a lifted ban or stoplisting sends no event, so it is
 	//     retried like Done. While the ban holds the run stops at rest-api's
 	//     403 on the listing, before any mapper.
-	// Error waits for enrich run --force-error (docs/ai_enrichment.md):
-	// usually every mapper and the AI fallback failed, and an automatic retry
-	// would pay for them again each day.
+	// Error waits for enrich run --force-error (docs/ai_enrichment.md): a
+	// failed listing, link lookup or database call, and every mapper failure
+	// from before 2026-12-27, when one ended the resource in Error.
 	err = tx.Model(&existing).
 		Context(ctx).
 		Where("resource_id = ?", resourceID).

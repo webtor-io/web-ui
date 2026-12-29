@@ -32,20 +32,21 @@ type VideoRef struct {
 // against the IMDB profile".
 func ResolveVideoFromResourcePath(ctx context.Context, db *pg.DB, resourceID string, path string) (*VideoRef, error) {
 	// Try movie first. A single-file torrent has a movie row whose path may
-	// be NULL (movie IS the whole resource); multi-file packs set path.
+	// be NULL (movie IS the whole resource); multi-file packs set path. The
+	// file's own row decides, without a link too: a link the length check
+	// removed (enrich.CheckDuration) must not come back from a NULL-path row.
 	var movie struct {
 		VideoID string `pg:"video_id"`
 	}
 	_, err := db.QueryOneContext(ctx, &movie, `
-		SELECT mm.video_id
+		SELECT coalesce(mm.video_id, '') AS video_id
 		FROM movie m
-		JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id
+		LEFT JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id
 		WHERE m.resource_id = ?
-			AND mm.video_id IS NOT NULL
 			AND (m.path = ? OR m.path IS NULL)
-		ORDER BY (m.path = ?) DESC
+		ORDER BY m.path IS NULL, mm.video_id IS NULL
 		LIMIT 1
-	`, resourceID, path, path)
+	`, resourceID, path)
 	if err == nil && movie.VideoID != "" {
 		return &VideoRef{Kind: VideoRefKindMovie, VideoID: movie.VideoID}, nil
 	}

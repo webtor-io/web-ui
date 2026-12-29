@@ -2,7 +2,6 @@ package j
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/webtor-io/web-ui/jobs/scripts"
@@ -30,11 +29,11 @@ func (*storedRun) Sub(context.Context, string, string) (chan job.LogItem, error)
 // are taken a moment apart on the real clock: a ten-minute bucket rolling
 // between two of them would fail the test once.
 func TestActionIDFollowsVaultRead(t *testing.T) {
-	const h = "0123456789abcdef0123456789abcdef01234567"
+	const h = copyID // the one fakeVault answers for
 	c := &web.Context{Lang: "en", ApiClaims: &api.Claims{SessionID: "sess-1"}}
 	vsud := models.NewVideoStreamUserData(h, "item-1", &models.StreamSettings{})
-	start := func(read func(context.Context, string) (*vaultModels.Resource, error)) string {
-		s := &Jobs{q: job.NewQueues(&storedRun{}), i18n: &i18n.Service{}, vaultRead: read}
+	start := func(v vaultReads) string {
+		s := &Jobs{q: job.NewQueues(&storedRun{}), i18n: &i18n.Service{}, vault: v}
 		j, err := s.Action(c, h, "item-1", "stream-video", &models.StreamSettings{}, false, vsud, false, "", "", nil)
 		if err != nil {
 			t.Fatal(err)
@@ -45,27 +44,19 @@ func TestActionIDFollowsVaultRead(t *testing.T) {
 		_, id := scripts.Action(nil, nil, nil, nil, nil, nil, nil, nil, c, h, "item-1", "stream-video", &models.StreamSettings{}, nil, vsud, scripts.WarmupSettings{}, scripts.GraceSettings{}, false, false, "", "", nil, vaultKey)
 		return id
 	}
-	answer := func(res *vaultModels.Resource, err error) func(context.Context, string) (*vaultModels.Resource, error) {
-		return func(_ context.Context, id string) (*vaultModels.Resource, error) {
-			if id != h {
-				t.Errorf("Vault read for %q, want the resource %q", id, h)
-			}
-			return res, err
-		}
-	}
 
 	none := start(nil)
 	if none != want("") {
 		t.Errorf("without Vault: id %s, want %s (no Vault part)", none, want(""))
 	}
-	if got := start(answer(nil, nil)); got != none {
+	if got := start(&fakeVault{}); got != none {
 		t.Errorf("not in Vault: id %s, want the one without Vault %s", got, none)
 	}
-	stored := start(answer(&vaultModels.Resource{Vaulted: true}, nil))
+	stored := start(&fakeVault{res: &vaultModels.Resource{Vaulted: true}})
 	if stored == none || stored != want("/vault/") {
 		t.Errorf("stored: id %s, want %s (/vault/), not the one without Vault %s", stored, want("/vault/"), none)
 	}
-	if got := start(answer(nil, errors.New("read failed"))); got != want("/vault-unknown/") {
+	if got := start(&fakeVault{fail: "GetResource"}); got != want("/vault-unknown/") {
 		t.Errorf("failed read: id %s, want %s (/vault-unknown/)", got, want("/vault-unknown/"))
 	}
 }

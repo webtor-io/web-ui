@@ -499,7 +499,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                     addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], name: done, host: done, status: 'done', count: streams.length };
                     bySource[indexerIdx] = streams;
                 } catch (e) {
-                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], status: 'error' };
+                    addonStatuses[indexerIdx] = { ...addonStatuses[indexerIdx], status: 'error', notice: e.notice };
                 }
                 if (current()) {
                     dispatch({ type: 'SHOW_MODAL', modal: { view: 'fetching', title, poster, metaId, itemType, ...itemMeta, addons: [...addonStatuses], ...modalExtra } });
@@ -742,7 +742,9 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 },
             });
 
-            if (!response.ok) throw new Error('POST failed');
+            // 429: too many torrents in a row, in the server's words.
+            const notice = response.status === 429 && (await response.json().catch(() => ({}))).error;
+            if (!response.ok) throw Object.assign(new Error('POST failed'), { notice });
             const data = await response.json();
             const logUrl = data.job_log_url;
             if (!logUrl) throw new Error('No job log URL');
@@ -753,7 +755,7 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
         } catch (e) {
             dispatch({ type: 'SHOW_MODAL', modal: {
                 view: 'streams', title: currentTitle, poster: currentPoster, ...currentIdentity, streams: [],
-                error: t('discover.resourcePrepError'),
+                error: e.notice || t('discover.resourcePrepError'),
                 backToEpisodes: currentBackToEpisodes,
             }});
         }
@@ -1383,7 +1385,8 @@ export function DiscoverApp({ addonUrls, addonSeeds, hasCustomAddons }) {
                 dispatch({ type: 'WATCHLIST_REMOVE', videoId });
                 if (window.toast) window.toast.error(result.message || t('discover.networkError'));
             } else if (window.toast && result.message) {
-                window.toast.success(result.message);
+                // A page loaded before a deploy may hold a toast without stepDone.
+                ((result.stepDone && window.toast.stepDone) || window.toast.success)(result.message);
             }
         }
     }, [state.watchlistIds, state.watchlistItems, state.selectedType, state.isSearchMode]);

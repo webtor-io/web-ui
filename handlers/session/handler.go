@@ -17,26 +17,20 @@ import (
 	"github.com/webtor-io/web-ui/services/tracksession"
 )
 
-const (
-	redisHostFlag = "session-redis-host"
-	redisPortFlag = "session-redis-port"
-	redisPassFlag = "session-redis-pass"
-)
-
 func RegisterFlags(f []cli.Flag) []cli.Flag {
 	return append(f,
 		cli.StringFlag{
-			Name:   redisHostFlag,
+			Name:   common.SessionRedisHostFlag,
 			Usage:  "session redis host",
 			EnvVar: "REDIS_MASTER_SERVICE_HOST, REDIS_SERVICE_HOST",
 		},
 		cli.StringFlag{
-			Name:   redisPassFlag,
+			Name:   common.SessionRedisPassFlag,
 			Usage:  "session redis pass",
 			EnvVar: "REDIS_PASS",
 		},
 		cli.IntFlag{
-			Name:   redisPortFlag,
+			Name:   common.SessionRedisPortFlag,
 			Usage:  "session redis port",
 			EnvVar: "REDIS_MASTER_SERVICE_PORT, REDIS_SERVICE_PORT",
 		},
@@ -46,16 +40,33 @@ func RegisterFlags(f []cli.Flag) []cli.Flag {
 // CSRFTokenHeader carries the session's current CSRF token on a CSRF 400.
 const CSRFTokenHeader = "X-CSRF-Token"
 
+// A session lives maxAge from its last save. The save that creates it, with
+// nothing in it but the CSRF salt, gives firstMaxAge: most are of clients that
+// never send the cookie back. A page asks once for the rest (KeepPath).
+const (
+	maxAge      = 86400 * 30
+	firstMaxAge = 86400 * 3
+)
+
+// KeepPath is what the first page of a session fetches (layouts/main.html,
+// views/embed): a browser that runs scripts keeps its session, and so its place
+// in the statistics, for maxAge even if it opens a single page. The fetch is
+// keepalive: it outlives the page, or the store would have the session kept and
+// the browser would not have the cookie that says so.
+const KeepPath = "/session/keep"
+
 type Session struct {
 	ID   string
 	CSRF string
+	// Keep: the page is to fetch KeepPath, the session was never kept.
+	Keep bool
 }
 
 func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string) (err error) {
 	var store sessions.Store
-	if c.String(redisHostFlag) != "" && c.Int(redisPortFlag) != 0 {
-		url := fmt.Sprintf("%v:%v", c.String(redisHostFlag), c.Int(redisPortFlag))
-		store, err = redis.NewStore(10, "tcp", url, c.String(redisPassFlag), []byte(c.String(common.SessionSecretFlag)))
+	if common.SessionRedisConfigured(c) {
+		url := fmt.Sprintf("%v:%v", c.String(common.SessionRedisHostFlag), c.Int(common.SessionRedisPortFlag))
+		store, err = redis.NewStore(10, "tcp", url, c.String(common.SessionRedisPassFlag), []byte(c.String(common.SessionSecretFlag)))
 		if err != nil {
 			return err
 		}
@@ -80,13 +91,16 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 	} else {
 		log.Infof("DOMAIN %q is not https: the session cookie is SameSite=Lax and not Secure, so a player embedded on another site cannot keep a session; if this instance is served over https, set DOMAIN=https://...", domain)
 	}
-	store.Options(sessions.Options{
+	opts := sessions.Options{
 		Path:     "/",
-		MaxAge:   86400 * 30,
+		MaxAge:   maxAge,
 		Secure:   secure,
 		HttpOnly: true,
 		SameSite: sameSite,
-	})
+	}
+	store.Options(opts)
+	firstOpts := opts
+	firstOpts.MaxAge = firstMaxAge
 	r.Use(sessions.Sessions("session", store))
 	r.Use(func(ctx *gin.Context) {
 		id := ctx.GetHeader("X-Session-ID")
@@ -101,6 +115,12 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 		}
 
 	})
+	// Before the CSRF middleware, whose error path creates the session too.
+	r.Use(func(c *gin.Context) {
+		if s := sessions.Default(c); s.Get(csrfSaltKey) == nil {
+			s.Options(firstOpts)
+		}
+	})
 	r.Use(csrf.Middleware(csrf.Options{
 		Secret: c.String(common.SessionSecretFlag),
 		ErrorFunc: func(c *gin.Context) {
@@ -113,7 +133,7 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 			// The token is derived from a salt kept in the session, and a page
 			// holds the one it was rendered with. A tab left playing for hours
 			// (audiobooks, mostly) can outlive that session -- its cookie lasts
-			// 30 days from the last write, not the last visit -- and then
+			// maxAge from the last write, not the last visit -- and then
 			// failed every later position save with this 400 until reloaded:
 			// 1133 on 2026-11-07, from three tabs. The current token travels
 			// back so script callers can carry on. Nothing new is exposed:
@@ -130,10 +150,29 @@ func RegisterHandler(c *cli.Context, r *gin.Engine, csrfIgnorePrefixes []string)
 		}
 	})
 	r.Use(func(c *gin.Context) {
+		s, token := sessions.Default(c), csrf.GetToken(c)
+		// The session exists by now: a save from here on has something to keep.
+		s.Options(opts)
 		c.Request = c.Request.WithContext(context.WithValue(c.Request.Context(), Session{}, &Session{
-			CSRF: csrf.GetToken(c),
-			ID:   sessions.Default(c).ID(),
+			CSRF: token,
+			ID:   s.ID(),
+			Keep: s.Get(keepAliveKey) == nil,
 		}))
+	})
+	r.GET(KeepPath, func(c *gin.Context) {
+		// Without the cookie this is a session of its own, and nobody's: the
+		// browser takes no cookies.
+		// The save gives the session its full life.
+		if s := sessions.Default(c); s.Get(keepAliveKey) == nil {
+			if _, err := c.Cookie("session"); err == nil {
+				s.Set(keepAliveKey, true)
+				if err := s.Save(); err != nil {
+					log.WithError(err).Warn("failed to keep the session alive")
+				}
+			}
+		}
+		c.Header("Cache-Control", "no-store")
+		c.Status(http.StatusNoContent)
 	})
 	return
 }
@@ -150,3 +189,18 @@ func GetFromContext(c *gin.Context) *Session {
 	}
 	return nil
 }
+
+// ID is the session id of the request, "" when there is no session.
+func ID(c *gin.Context) string {
+	if s := GetFromContext(c); s != nil {
+		return s.ID
+	}
+	return ""
+}
+
+// csrfSaltKey is where gin-csrf keeps its salt: the first thing in any session.
+const csrfSaltKey = "csrfSalt"
+
+// keepAliveKey marks a session that KeepPath has kept. An older one holds a
+// date under it, which reads the same.
+const keepAliveKey = "keep-alive-day"

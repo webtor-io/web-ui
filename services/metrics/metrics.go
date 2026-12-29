@@ -74,6 +74,7 @@ type set struct {
 	jobsInFly    prometheus.Gauge
 	paywall      *prometheus.CounterVec
 	trial        *prometheus.CounterVec
+	checklist    *prometheus.CounterVec
 	caps         *prometheus.GaugeVec
 	capChecks    *prometheus.CounterVec
 	fallback     *prometheus.CounterVec
@@ -121,8 +122,12 @@ func newSet(r prometheus.Registerer) *set {
 		}, []string{"lang", "method"}),
 		trial: f.NewCounterVec(prometheus.CounterOpts{
 			Namespace: namespace, Name: "trial_shortlink_total",
-			Help: "Visits to the /trial short link, by where it sent them (checkout, donate, none = nothing on sale), campaign (paywall, none, other) and the site surface the link sat on (from: offer.TrialFroms, none, other).",
-		}, []string{"target", "campaign", "from"}),
+			Help: "Visits to the /trial short link, by where it sent them (checkout, donate, none = nothing on sale), campaign (paywall, none, other) and the site surface the link sat on (from: offer.TrialFroms, none, other) and the next-steps arm of the browser (treatment, control).",
+		}, []string{"target", "campaign", "from", "arm"}),
+		checklist: f.NewCounterVec(prometheus.CounterOpts{
+			Namespace: namespace, Name: "onboarding_checklist_total",
+			Help: "Pages of signed-in users that asked for the onboarding checklist, by next-steps arm (treatment, control) and what answered: query = the progress was read from the database; the rest answered no checklist without it (window: an account past the activation window, control only; done, hidden: the account's marks, nosettings: its settings could not be read, treatment only); other = anything else. Every pair exists at 0.",
+		}, []string{"arm", "outcome"}),
 		caps: f.NewGaugeVec(prometheus.GaugeOpts{
 			Namespace: namespace, Name: "transcoder_capability",
 			Help: "What content-transcoder last said about HEVC passthrough (GET /capabilities): 1 on the answer in effect (on, off, unknown = none heard since start), 0 on the others.",
@@ -206,14 +211,21 @@ func newSet(r prometheus.Registerer) *set {
 			s.statusView.WithLabelValues(k, m).Add(0)
 		}
 	}
+	for _, arm := range []string{armControl, armTreatment} {
+		for _, o := range checklistOutcomes {
+			s.checklist.WithLabelValues(arm, o).Add(0)
+		}
+	}
 	// A series that first appears at 1 has no earlier sample, and
 	// increase() loses that first click -- of every surface, on every
 	// restart (the player's label: 46 against 79 in the log over a week).
 	// The ones a link on the site makes exist at 0 from the start.
 	for _, target := range []string{TrialTargetCheckout, TrialTargetDonate} {
-		s.trial.WithLabelValues(target, "none", offer.TrialFromNone).Add(0)
-		for _, from := range offer.TrialFroms {
-			s.trial.WithLabelValues(target, "none", from).Add(0)
+		for _, arm := range []string{armControl, armTreatment} {
+			s.trial.WithLabelValues(target, "none", offer.TrialFromNone, arm).Add(0)
+			for _, from := range offer.TrialFroms {
+				s.trial.WithLabelValues(target, "none", from, arm).Add(0)
+			}
 		}
 	}
 	return s
@@ -375,11 +387,38 @@ const (
 	TrialTargetNone     = "none"
 )
 
+// The next-steps arms as the counter names them. The values equal
+// nextstep.ArmControl and ArmTreatment; metrics cannot import nextstep
+// (nextstep -> handlers/session -> services/auth -> services/metrics).
+const (
+	armControl   = "control"
+	armTreatment = "treatment"
+)
+
+// armLabel bounds the arm to the two the counter knows: control, or
+// treatment for everything else.
+func armLabel(arm string) string {
+	if arm == armControl {
+		return armControl
+	}
+	return armTreatment
+}
+
 // TrialShortlink counts one visit to /trial. utmCampaign and from are the
 // raw query values; both are bounded here — from to a surface a link on the
 // site names (offer.TrialFroms), "none" without one, "other" for the rest.
-func TrialShortlink(target, utmCampaign, from string) {
-	std.trial.WithLabelValues(target, campaignLabel(utmCampaign), offer.TrialFromLabel(from)).Inc()
+// arm is the visit's next-steps arm, bounded by armLabel.
+func TrialShortlink(target, utmCampaign, from, arm string) {
+	std.trial.WithLabelValues(target, campaignLabel(utmCampaign), offer.TrialFromLabel(from), armLabel(arm)).Inc()
+}
+
+var checklistOutcomes = []string{"window", "done", "nosettings", "hidden", "query", "other"}
+
+// OnboardingChecklist counts one resolve of the onboarding checklist for a
+// signed-in user (services/web loadOnboarding: at most one a request). Both
+// labels are bounded: arm by armLabel, outcome to checklistOutcomes.
+func OnboardingChecklist(arm, outcome string) {
+	std.checklist.WithLabelValues(armLabel(arm), oneOf(outcome, checklistOutcomes)).Inc()
 }
 
 // statusKeys and statusModes are what the status view counter takes as

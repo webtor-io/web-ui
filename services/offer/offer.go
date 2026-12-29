@@ -16,6 +16,8 @@ package offer
 
 import (
 	"context"
+	"math"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -59,6 +61,9 @@ type Offer struct {
 	// tier that grants none (nil in the catalog means unlimited, so true).
 	VaultPoints int64
 	HasVault    bool
+	// MonthlyUSD is the plan's price a month as FormatUSD writes it, "" for
+	// a plan that is not monthly or has no price.
+	MonthlyUSD string
 	// TrialDays > 0 only when the plan has a trial AND the checkout can
 	// start it — a trial nobody can start is not offered.
 	TrialDays int
@@ -175,6 +180,26 @@ func (s *Service) FasterOnSale(rateMbps float64) bool {
 	return false
 }
 
+// VaultAbove is the Vault of the smallest plan on sale that holds vp points, in
+// GB; 0 when none does. An unlimited one has no size to name and is not counted.
+func (s *Service) VaultAbove(vp float64) int64 {
+	c := s.Catalog()
+	if c == nil {
+		return 0
+	}
+	var least int64
+	for _, p := range c.Prices {
+		t := c.Tier(p.TierID)
+		if !p.IsAvailable() || t == nil || t.VaultPoints == nil || float64(*t.VaultPoints) < vp {
+			continue
+		}
+		if least == 0 || *t.VaultPoints < least {
+			least = *t.VaultPoints
+		}
+	}
+	return least
+}
+
 // FreeRateMbps is the free tier's speed cap, 0 when there is no cap to state:
 // no catalog, no free tier in it, or a free tier without a limit. Copy that
 // quotes the cap reads it here rather than typing the number into a locale.
@@ -277,6 +302,9 @@ func (s *Service) offerFor(c *payments.Catalog, p payments.Price) *Offer {
 		o.VaultPoints = *t.VaultPoints
 		o.HasVault = *t.VaultPoints > 0
 	}
+	if p.PeriodDays == 30 && p.AmountUSD > 0 {
+		o.MonthlyUSD = FormatUSD(p.AmountUSD)
+	}
 	if s.checkout == nil {
 		return o
 	}
@@ -289,4 +317,12 @@ func (s *Service) offerFor(c *payments.Catalog, p payments.Price) *Offer {
 	}
 	o.URL = s.checkout(p.TierName, p.PeriodDays, false)
 	return o
+}
+
+// FormatUSD writes a price without its sign: "5", "4.50".
+func FormatUSD(v float64) string {
+	if v == math.Trunc(v) {
+		return strconv.FormatFloat(v, 'f', 0, 64)
+	}
+	return strconv.FormatFloat(v, 'f', 2, 64)
 }

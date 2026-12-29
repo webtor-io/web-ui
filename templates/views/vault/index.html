@@ -95,6 +95,12 @@
             {{ else }}
               {{- template "status/badge" (statusBadge "vault" "vault" (t $.Lang "vault.pledges.saved")) }}
             {{ end }}
+            {{- /* The account's trial copy: until when it is kept. Under the pill,
+                 as Expiring's time is: on a phone the name's column is too
+                 narrow for words. */}}
+            {{- if .Reward }}
+            <span class="block text-[11px] leading-tight text-w-sub mt-0.5" data-vault-reward>{{ template "vault/reward-state" withContext $ .Reward }}</span>
+            {{- end }}
           </td>
         </tr>
         {{ end }}
@@ -174,10 +180,11 @@
     {{/* The root of "remove selected" (partials/bulk_select.html), offered
          while at least one pledge can go: out of its freeze, and not an
          upload's. In select mode the title row sticks, so the buttons stay
-         at hand down a long table. */}}
-    {{ $removable := false }}
-    {{ range .Data.Pledges }}{{ if and .Resource (not .IsFrozen) (not (uploadOwned .ResourceID)) }}{{ $removable = true }}{{ end }}{{ end }}
-    <div class="group/bulk" data-bulk-confirm="{{ t $.Lang "vault.bulkRemoveConfirm" }}">
+         at hand down a long table. A trial copy among them took no points, so
+         none are promised back. */}}
+    {{ $removable := false }}{{ $confirm := "vault.bulkRemoveConfirm" }}
+    {{ range .Data.Pledges }}{{ if and .Resource (not .IsFrozen) (not (uploadOwned .ResourceID)) }}{{ $removable = true }}{{ if .Reward }}{{ $confirm = "vault.bulkRemoveTrial" }}{{ end }}{{ end }}{{ end }}
+    <div class="group/bulk" data-bulk-confirm="{{ t $.Lang $confirm }}">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 group-data-[bulk-on]/bulk:sticky group-data-[bulk-on]/bulk:top-[72px] group-data-[bulk-on]/bulk:z-10 group-data-[bulk-on]/bulk:py-2 group-data-[bulk-on]/bulk:bg-w-bg/90 group-data-[bulk-on]/bulk:backdrop-blur-lg">
       <h2 class="text-base font-bold tracking-tight">{{ t $.Lang "vault.dashboard.pledgesTitle" }}</h2>
       {{ if $removable }}<div class="flex items-center">{{ template "bulk_select/bar" (withContext $ "/vault/remove") }}</div>{{ end }}
@@ -194,6 +201,23 @@
         {{- template "status/badge_sprite" }}
         <div id="vault-pledges" data-async-layout="{{`{{ template "vault/pledges_table" $ }}`}}">
           {{ template "vault/pledges_table" . }}
+        </div>
+      {{ else if or (eq .Data.Reason "try") (eq .Data.Reason "used") }}
+        {{- /* The offer's frame (docs/uikit.html §29). */}}
+        <div class="offer-card">
+          <div class="offer-card-in">
+            {{ template "icons" "vault" }}
+            <h3>{{ t $.Lang "vault.dashboard.emptyTitle" }}</h3>
+            {{- if eq .Data.Reason "try" }}
+            <p class="offer-card-text">{{ t $.Lang "vault.reward.lead" }} {{ tp $.Lang "vault.reward.terms" "GB" .Data.Reward.MaxGB "Keep" (tn $.Lang "vault.reward.days" .Data.Reward.Days) }}</p>
+            <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ langPath $.Lang "/" }}" data-async-target="main" data-umami-event="vault-empty-open-torrent">{{ t $.Lang "vault.dashboard.emptyCTA" }}</a></div>
+            {{- else }}
+            <p class="offer-card-text">{{ t $.Lang "vault.plan.needMore" }}</p>
+            {{- end }}
+          </div>
+          <div class="offer-card-foot">
+            {{ template "vault/plan-cta" withContext $ (vaultCTA (hadTrial $.Claims) "vault-page" 0.0 (eq .Data.Reason "try")) }}
+          </div>
         </div>
       {{ else if .Data.IsFree }}
         <div class="bg-base-200/50 rounded-xl p-4 flex items-center gap-4 flex-wrap">

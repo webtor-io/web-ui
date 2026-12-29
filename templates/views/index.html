@@ -86,9 +86,12 @@
      them -- own files, a platform's page -- its bottom padding and the first
      section's top padding would stack into an empty band under the drop
      zone, so such a hero has none. */}}
+{{/* The hero's New Year look, home and tool pages alike, by date
+     (web.Helper.NewYear). Styles: style.css, "New Year hero". */}}
 <!-- Hero Section -->
-<section class="flex flex-col items-center text-center relative overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
+<section class="{{ if newYear }}hero-ny {{ end }}flex flex-col items-center text-center relative overflow-hidden max-sm:overflow-x-clip max-sm:overflow-y-visible pt-[120px] {{ if or (not .Tool) .Tool.SpeaksOfTorrents }}pb-16 {{ end }}px-3 sm:px-6">
     {{ template "hero_backdrop" }}
+    {{ if newYear }}{{ template "hero_snow" }}{{ end }}
 
     <!-- big logo -->
     <div class="hero-logo font-logo text-[clamp(4rem,10vw,6.5rem)] font-light tracking-tight leading-none mb-7 relative z-10">
@@ -147,7 +150,7 @@
     {{ if uploadsEnabled }}{{ if $.User | hasAuth }}{{ template "upload/log" (withContext $ "mb-10 max-w-[680px]") }}{{ else }}<div class="upload-sign-in-slot relative z-10 w-full max-w-[680px]"></div>
     <template id="upload-sign-in"><div class="mb-10 p-4 rounded-xl bg-base-300/20 border border-w-line/40 text-center" data-umami-impression="private-refused-shown" data-umami-impression-code="upload" data-umami-impression-reason="sign_in">
         <p class="mb-4 text-w-sub">{{ t $.Lang "upload.signIn" }}</p>
-        <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="btn btn-soft" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
+        <a href="{{ langPath $.Lang "/login" }}?from=upload&return-url={{ langPath $.Lang $.Path }}" class="btn btn-soft" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
     </div></template>{{ end }}{{ end }}
 
     {{ if $.ErrKey }}
@@ -332,7 +335,10 @@
          every magnet/search/upload submit. Same reason as "Job" and "Args"
          above. */}}
     {{ if has . "Onboarding" }}{{ template "onboarding_checklist" (withContext $ .Onboarding) }}{{ end }}
-    {{ template "continue_watching" (withContext $ .ContinueWatching) }}
+    {{/* The element stays when the last card is removed: the answer is swapped into it. */}}
+    <div id="continue-watching" class="contents" data-async-layout="{{`{{ with .Data }}{{ template "continue_watching" (withContext $ .ContinueWatching) }}{{ end }}`}}">
+        {{ template "continue_watching" (withContext $ .ContinueWatching) }}
+    </div>
     {{ template "discover" (withContext $ .Tool) }}
 
     <div class="mt-6 w-full max-w-[680px]">
@@ -341,8 +347,8 @@
     {{ $home := and (not .Tool) (not (has . "Job")) }}
     {{ if $home }}{{ template "gift/strips" $ }}{{ end }}
     {{/* Shown to whoever does not have a paid plan yet: a sales banner
-         follows the sale, not the ads claim. Not under the gift's end strip,
-         which offers the same plan's trial (docs/friends_pass.md, «The
+         follows the sale, not the ads claim. Not under the strip of a gift's
+         end, which offers the same plan's trial (docs/friends_pass.md, «The
          strips»). */}}
     {{ if and (not ($.Claims | isPaid)) promoOffer (not (and $home (giftStrip $.Claims))) }}
     <div id="promo-banner" class="relative max-w-[680px] mx-auto z-10" data-umami-impression="promo-shown">

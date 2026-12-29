@@ -51,6 +51,21 @@ function updateDescription(val) {
     }
 }
 
+// Which hint the page keeps (lib/hint.js) is decided while the body is still
+// hidden, and again after every async swap. This 'async' listener is registered
+// before initAsyncView() on purpose: a view may call offerHint, and next to a
+// fresh, not yet settled weaker block the offer would be refused, and that block
+// may be hidden right after (the visit has shown a stronger kind): nothing shows.
+try {
+    // The listener first: should the first decision throw, later swaps are
+    // still settled.
+    window.addEventListener('async', () => settleHints(document));
+    settleHints(document);
+} catch (e) {
+    // A hint too many is better than a page left hidden.
+    console.error('settling hints failed', e);
+}
+
 // Unhide the body before anything that can fail at runtime — especially the
 // umami chunk import below: it fetches a contenthash-named chunk that 404s
 // when a stale cached layout.js survives a redeploy (Chrome tab discard →
@@ -61,7 +76,7 @@ hideProgress();
 
 if (window._umami) {
     try {
-        const { eventDefaults, firstTouch } = await import('../lib/trackContext');
+        const { eventDefaults, sessionData } = await import('../lib/trackContext');
         const umami = (await import('../lib/umami')).init(window, {
             ...window._umami,
             // Gin session cookie id, rendered in <head> before this script; the
@@ -75,7 +90,7 @@ if (window._umami) {
         // Identify once, before any view-specific script tracks: the first
         // touch goes as session data, not on every event (docs/analytics.md).
         if (window._sessionID) {
-            umami.identify(window._sessionID, firstTouch());
+            umami.identify(window._sessionID, sessionData());
         }
     } catch (e) {
         // Analytics chunk failed to load (stale bundle after deploy, flaky
@@ -96,6 +111,7 @@ import initAsyncView from '../lib/asyncView';
 import loadAsyncView from '../lib/loadAsyncView';
 import toast from '../lib/toast';
 import { initDemoMenu } from '../lib/demoMenu';
+import { settleHints } from '../lib/hint';
 
 // Lang switcher: flip <html lang> synchronously on click — before the
 // async-target fetch starts — so any client-side code reading
@@ -133,7 +149,7 @@ bindAsync({
             const u = new URL(res.url);
             if (u.searchParams.get('status') === 'success') {
                 const msg = u.searchParams.get('message');
-                if (msg) toast.success(msg);
+                if (msg) toast[u.searchParams.has('step_done') ? 'stepDone' : 'success'](msg);
             }
         } catch(e) { /* ignore URL parse errors */ }
         return res;

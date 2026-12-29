@@ -42,5 +42,7 @@ const (
 	FieldTypeSport       FieldType = "sport"
 	FieldTypeCourse      FieldType = "course"
 	FieldTypePPV         FieldType = "ppv"
+	FieldTypeFrameSize   FieldType = "frame_size"
+	FieldTypeCRC         FieldType = "crc"
 	FieldTypeUnknown     FieldType = "unknown"
 )

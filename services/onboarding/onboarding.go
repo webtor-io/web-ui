@@ -1,18 +1,20 @@
-// Package onboarding builds the activation checklist shown to freshly
-// registered users on the home page.
+// Package onboarding builds the checklist of steps shown to signed-in users on
+// the home page: in the control arm to new accounts only (ActivationWindow), in
+// treatment to an account of any age until nothing is left that it can do or
+// the person hides the checklist.
 //
-// Why a checklist and not a post-signup wizard: 88% of /login hits carry a
-// return-url (63% of them from the Discover auth gate), so the overwhelming
-// majority of registrations happen mid-task. An interstitial would interrupt
+// Why a checklist and not a post-signup wizard: most people register mid-task
+// (the sign-in page usually has a return-url). An interstitial would interrupt
 // the very thing the user signed up to do; a passive card on the home page
 // costs them nothing and is still there when they come back.
 //
-// Every registered user gets the card, but two of the five steps are unusable
+// The tier does not decide who gets it, but two of the five steps are unusable
 // on the free tier and render locked. Vault shows an upsell instead of
 // contents, and while a free user can install the Stremio addon, webtor itself
 // is not offered as a streaming backend — link_resolver.CheckAvailability
 // returns nothing for unpaid users when requiresPayment is set, which is how
-// the addon calls it. See docs/onboarding.md.
+// the addon calls it. A try that is left opens its row (SetTries). See
+// docs/onboarding.md.
 package onboarding
 
 import (
@@ -20,20 +22,23 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
-	uuid "github.com/satori/go.uuid"
 	cs "github.com/webtor-io/common-services"
 
 	"github.com/webtor-io/web-ui/models"
+	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/claims"
+	"github.com/webtor-io/web-ui/services/nextstep"
 	"github.com/webtor-io/web-ui/services/offer"
 )
 
-// ActivationWindow bounds how long the checklist follows a new account.
+// ActivationWindow bounds how long the checklist follows a new account in the
+// control arm, which keeps the checklist as it was before the experiment: it
+// expires, and no one is asked to dismiss it.
 //
-// Retention is decided early — users still inactive after two weeks are
-// already lost by every cohort we have. Showing the card forever would nag the
-// wrong people, so it expires instead of asking the user to dismiss it. That is
-// also what keeps this feature free of a progress table, a dismiss flag and a
-// GDPR export entry: nothing about the checklist is persisted.
+// Treatment has no window. Two marks stand in for it: User.OnboardingDoneAt
+// (nothing left to do) and UserSettings.OnboardingHiddenAt (the person hid it).
+// Both come with rows the request has read already, so an old account that is
+// done or has hidden the checklist costs no more than the window did.
 const ActivationWindow = 14 * 24 * time.Hour
 
 // The checklist types live in models so services/web can carry them on
@@ -58,10 +63,11 @@ const (
 // entry expires. A checklist that does not tick when you tick it is worse than
 // an extra query.
 //
-// The query is cheap to skip rather than cheap to cache: accounts past the
-// activation window never reach here at all (the middleware checks age from
-// the session's user row), so this runs only for the narrow cohort the card is
-// aimed at.
+// The query is cheap to skip rather than cheap to cache, and the middleware
+// (services/web.loadOnboarding) skips it with what the request has already
+// read: in control for accounts past the activation window, in treatment for
+// accounts with either mark. So this runs only for those the card may be shown
+// to.
 type Service struct {
 	pg           *cs.PG
 	vaultEnabled bool
@@ -69,7 +75,18 @@ type Service struct {
 	// trial, locked rows invite the user to try the feature instead of
 	// asking them to buy it sight unseen.
 	trials TrialOffer
+	// tries is what an account may still try without a plan. nil: nothing.
+	tries Tries
 }
+
+// Try is what a free account may still try of the paid steps.
+type Try struct {
+	Titles             int // movies or episodes in Stremio
+	VaultGB, VaultDays int // a copy in Vault: the largest torrent, 0 for none, and how long it is kept
+}
+
+// Tries reads what u, a free account, may still try.
+type Tries func(ctx context.Context, u *auth.User, d *claims.Data) (Try, error)
 
 // TrialOffer is the promo plan the checklist may invite to (offer.Service).
 type TrialOffer interface {
@@ -79,6 +96,9 @@ type TrialOffer interface {
 func New(pg *cs.PG, vaultEnabled bool, trials TrialOffer) *Service {
 	return &Service{pg: pg, vaultEnabled: vaultEnabled, trials: trials}
 }
+
+// SetTries opens the paid rows to the accounts tries finds a try of them for.
+func (s *Service) SetTries(tries Tries) { s.tries = tries }
 
 // trialDays is the promo plan's trial, 0 without one (or without a catalog).
 func (s *Service) trialDays() int {
@@ -92,37 +112,61 @@ func (s *Service) trialDays() int {
 }
 
 // Get returns the checklist for a signed-in user, or nil when it should not be
-// rendered: no DB, unknown account, account older than ActivationWindow, or
-// every step the user can actually complete is already done.
+// rendered: no DB, unknown account, every step the user can actually complete
+// is already done, or, in control only, an account older than ActivationWindow.
 //
-// paid does not decide visibility — every registered user gets the checklist.
-// It decides which steps are actionable and which render locked.
-func (s *Service) Get(ctx context.Context, userID uuid.UUID, paid bool, now time.Time) (*Checklist, error) {
+// With the progress read, nil in treatment means nothing is left that this
+// account can do. That is when the done mark is written, once: from the next
+// request on, the middleware sees it and does not call Get. The mark is for
+// u.Tier, the stored tier; if that changed meanwhile, the next request decides
+// anew.
+//
+// The tier does not decide visibility. It decides which steps are actionable
+// and which render locked.
+func (s *Service) Get(ctx context.Context, u *auth.User, d *claims.Data, arm string, now time.Time) (*Checklist, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, nil
 	}
-	p, err := models.GetOnboardingProgress(ctx, db, userID, s.vaultEnabled)
+	p, err := models.GetOnboardingProgress(ctx, db, u.ID, s.vaultEnabled)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to get onboarding progress")
 	}
 	if p == nil {
 		return nil, nil
 	}
-	return build(p, s.vaultEnabled, paid, s.trialDays(), now), nil
+	// Asked only when the answer can change the row. A failure is not "none":
+	// that could leave nothing to do, and the mark below is for good.
+	paid, try := PaidTier(d), Try{}
+	if s.tries != nil && arm != nextstep.ArmControl && !paid && (!p.HasStremio || s.vaultEnabled && !p.HasVault) {
+		if try, err = s.tries(ctx, u, d); err != nil {
+			return nil, errors.Wrap(err, "failed to read what is left to try")
+		}
+	}
+	days := s.trialDays()
+	if arm != nextstep.ArmControl && claims.HadTrial(d) {
+		days = 0 // the plan's trial is not given twice
+	}
+	cl := buildWithTries(p, s.vaultEnabled, paid, days, try, arm, now)
+	if cl == nil && arm != nextstep.ArmControl {
+		if err := models.MarkOnboardingDone(ctx, db, u.ID, u.Tier); err != nil {
+			return nil, err
+		}
+	}
+	return cl, nil
 }
 
 // Preview renders the checklist exactly as a freshly registered account of the
-// given tier sees it: pristine progress, no database, no activation-window
-// concern. It exists for the dev-only `?onboarding=free|paid` override — the
-// real resolver is useless for review on a developer's own account, which is
-// both past the activation window and has every step done, so the card would
-// be nil long before the tier mattered.
-func (s *Service) Preview(paid bool, now time.Time) *Checklist {
-	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), now)
+// given tier sees it: pristine progress, no database, no window and no marks.
+// It exists for the dev-only `?onboarding=free|paid` override — the real
+// resolver is useless for review on a developer's own account, which has every
+// step done, so the card would be nil whatever the tier.
+func (s *Service) Preview(paid bool, arm string, now time.Time) *Checklist {
+	return build(&models.OnboardingProgress{CreatedAt: now}, s.vaultEnabled, paid, s.trialDays(), arm, now)
 }
 
-// paidOnlySteps are the steps a free account cannot complete. Vault shows an
+// paidOnlySteps are the steps a free account cannot complete, each only while it
+// has no try of it left. Vault shows an
 // upsell instead of contents, and while a free user can install the Stremio
 // addon, webtor itself is not offered as a streaming backend —
 // link_resolver.CheckAvailability returns nothing for unpaid users when
@@ -132,9 +176,31 @@ var paidOnlySteps = map[StepKey]bool{
 	StepStremio: true,
 }
 
-// build is the whole decision, kept pure so it can be tested without a DB.
-func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, now time.Time) *Checklist {
-	if now.Sub(p.CreatedAt) >= ActivationWindow {
+// stremioRow is the Stremio row as not yet done: the checklist and Next show
+// the same one.
+func stremioRow() Step {
+	return Step{
+		Key:      StepStremio,
+		TitleKey: "onboarding.stremio.title",
+		DescKey:  "onboarding.stremio.desc",
+		CTAKey:   "onboarding.stremio.cta",
+		Path:     "/profile",
+		Fragment: "#stremio",
+		// Fragment-bearing, so no async navigation.
+		UmamiEvent: "onboarding-stremio",
+	}
+}
+
+// build is what the progress decides, kept pure so it can be tested without a
+// DB. In treatment nil must only ever mean that no step is left which the
+// account can do: Get stores it.
+func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, arm string, now time.Time) *Checklist {
+	return buildWithTries(p, vaultEnabled, paid, trialDays, Try{}, arm, now)
+}
+
+// buildWithTries is build for an account with that left to try.
+func buildWithTries(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int, try Try, arm string, now time.Time) *Checklist {
+	if arm == nextstep.ArmControl && now.Sub(p.CreatedAt) >= ActivationWindow {
 		return nil
 	}
 
@@ -190,24 +256,14 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 		})
 	}
 
-	stremio := Step{
-		Key:      StepStremio,
-		Done:     p.HasStremio,
-		TitleKey: "onboarding.stremio.title",
-		DescKey:  "onboarding.stremio.desc",
-		CTAKey:   "onboarding.stremio.cta",
-		Path:     "/profile",
-		Fragment: "#stremio",
-		// Fragment-bearing, so no async navigation.
-		UmamiEvent: "onboarding-stremio",
-	}
+	stremio := stremioRow()
+	stremio.Done = p.HasStremio
 	if paid {
 		// Right after the account row for paying users: connecting the
-		// addon is the strongest retention action we have measured (×9),
-		// and paid cohorts were converting to it WORSE than free ones
-		// (6.6% vs 8.9%, 2026-08) with the row parked last. For free users
-		// the row is locked and stays at the end — a card that opens with
-		// a padlock reads as an advert.
+		// addon is the strongest retention action we have measured, and
+		// paid cohorts were converting to it WORSE than free ones with the
+		// row parked last. For free users the row is locked and stays at
+		// the end — a card that opens with a padlock reads as an advert.
 		rest := append([]Step{stremio}, steps[1:]...)
 		steps = append(steps[:1], rest...)
 	} else {
@@ -221,6 +277,18 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 	for i := range steps {
 		if steps[i].Done {
 			done++
+			continue
+		}
+		// With a try left it is an ordinary row, where the locked one stands.
+		if try.Titles > 0 && steps[i].Key == StepStremio {
+			steps[i].DescKey = "stremio.try.offer"
+			steps[i].DescCount = try.Titles
+			outstanding++
+			continue
+		}
+		if try.VaultGB > 0 && steps[i].Key == StepVault {
+			steps[i].TryGB, steps[i].TryDays = try.VaultGB, try.VaultDays
+			outstanding++
 			continue
 		}
 		if !paid && paidOnlySteps[steps[i].Key] {
@@ -272,5 +340,6 @@ func build(p *models.OnboardingProgress, vaultEnabled, paid bool, trialDays int,
 		Steps: steps,
 		Done:  done,
 		Total: done + outstanding,
+		Arm:   arm,
 	}
 }

@@ -106,7 +106,7 @@ Implemented in `handlers/resource/get.go` `prepareGetData`: `WatchedPaths` is au
 1. Resolves the `(resource_id, path)` to a `VideoRef` (movie or episode) via `models.ResolveVideoFromResourcePath`.
 2. Calls `Service.MarkMovieWatched` or `Service.MarkEpisodeWatched` with `source = models.UserVideoSourceAuto90pct`.
 
-If the resource has not been enriched yet (no `video_id`), the resolver returns `nil` and the call is silently skipped. The IMDB-level profile update is **best-effort**: failures are logged but do not fail the playback position request. Resume is the critical path.
+If the resource has not been enriched yet (no `video_id`), the resolver returns `nil` and the call is silently skipped. So it does for a film's file whose link the length check removed at the start of playback ([ai_enrichment.md](ai_enrichment.md#the-length-check)): the file's own row decides, and a row without a path is read only when the file has none. The IMDB-level profile update is **best-effort**: failures are logged but do not fail the playback position request. Resume is the critical path.
 
 Subsequent position frames at 90%+ do not retrigger — the transition check prevents write amplification.
 

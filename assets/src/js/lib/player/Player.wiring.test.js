@@ -169,11 +169,12 @@ function mount({ tracks = [], hlsTracks = [], tag = 'video' } = {}) {
     // A fake left on window by an earlier test would be picked up by the
     // next mount's activateSubtitle. Cleared before prepare() installs one.
     window.hlsPlayer = null;
+    window._videoEnd = null; // the played time of an earlier test's file
 
     const calls = [];
     let respond = () => ({ ok: true, status: 200, headers: new dom.window.Headers() });
     globalThis.fetch = (url, params) => {
-        calls.push({ url, params, body: params && params.body ? (params.body instanceof dom.window.FormData ? Object.fromEntries(params.body) : JSON.parse(params.body)) : null });
+        calls.push({ url, params, body: params && params.body ? (params.body instanceof dom.window.FormData || params.body instanceof URLSearchParams ? Object.fromEntries(params.body) : JSON.parse(params.body)) : null });
         return Promise.resolve(respond(url, params, calls.length));
     };
     window.fetch = globalThis.fetch;
@@ -6748,6 +6749,7 @@ test('the prompt answered "Continue", the film plays on: its place is carried', 
     assert.equal(p.video.dataset.runOffset, '600', 'the new run starts at the saved place');
     p.video.paused = false;
     p.video.currentTime = 20;
+    p.video.dispatchEvent(new dom.window.Event('playing')); // the seek is over
     window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
     await settle();
     assert.equal(rec.got.length, 1);
@@ -7337,7 +7339,7 @@ for (const c of [
 // clip's end over the picture. The card is the Go-rendered one
 // (handlers/resource TestPlayerCardFixturesAreCurrent), the job's render --
 // the harness's #page -- in its log, #file around it, as on the page.
-const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
+const CARDS = Object.fromEntries(['plain', 'demo-guest', 'demo-user', 'film-guest', 'film-user', 'episode-guest'].map((n) => [n, readFileSync(path.join(HERE, `__fixtures__/file-card-${n}.html`), 'utf8')]));
 const cardPage = (markup) => `<div id="file">${markup}</div>`;
 function inCard(page, name) {
     const main = document.createElement('main');
@@ -7840,6 +7842,30 @@ test('player.css: the demo card -- a box of 190 px, no top bar over it, a finger
     assert.equal((findRule(rules, '.wt-page-card--end .wt-page-card-body', [COARSE]) || {}).gap, '6px');
 });
 
+// The film's card is taller, and short on a phone and in a low window, which
+// narrows the player itself. The demo's keeps its own floor (above).
+test('player.css: the card at a film\'s end -- short on a phone and in a low window, a box it fits', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const SMALL = '@media (max-width: 600px), (max-height: 520px)';
+    const box = '.wt-player--video:has(.wt-page-card--end[data-step])';
+    assert.equal((findRule(rules, box) || {})['min-height'], '242px');
+    assert.equal((findRule(rules, box, [SMALL]) || {})['min-height'], '230px');
+    assert.equal((findRule(rules, '.wt-page-card-text--more', [SMALL]) || {}).display, 'none');
+    const btn = findRule(rules, '.wt-page-card--end[data-step] .wt-resume-btn', [SMALL]) || {};
+    assert.deepEqual([btn.padding, btn['font-size']], ['7px 14px', '13px'], 'the next card\'s compact button');
+});
+
+// One template for both places, each with its own way out.
+test('player.css: Not now is the corner card\'s, Watch again and the second paragraph the middle\'s', () => {
+    const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
+    const hidden = rules.filter((r) => r.decls.display === 'none').flatMap((r) => r.sel.split(',').map((x) => x.trim()));
+    for (const [sel, want] of [
+        ['.wt-page-card--end [data-demo-later]', true], ['.wt-page-card--end [data-demo-replay]', false],
+        ['.wt-page-card--credits [data-demo-replay]', true], ['.wt-page-card--credits [data-demo-later]', false],
+        ['.wt-page-card--credits .wt-page-card-text--more', true],
+    ]) assert.equal(hidden.includes(sel), want, sel);
+});
+
 // A card button's words wrap rather than run out of its card: in the audio
 // player's one-row recover card "Продолжить просмотр" ran 37 px past a 320
 // px phone (cs, fr, it, nl, pl, pt too; ru past 360 px; gallery,
@@ -7964,8 +7990,8 @@ test('the demo card goes when it plays or seeks again', async (t) => {
     }
 });
 
-// Umami demo-end-shown, no props: the denominator of the card's demo-end
-// clicks. Once each time the card comes up -- not on a render while it is
+// Umami demo-end-shown, with the kind of the end: the denominator of the card's
+// demo-end clicks. Once each time the card comes up -- not on a render while it is
 // up, not when it goes, not where there is no card (not a demo).
 const endShown = (p) => p.events.filter((e) => e.name === 'demo-end-shown');
 test('the demo card is counted once each time it comes up', async (t) => {
@@ -7977,7 +8003,7 @@ test('the demo card is counted once each time it comes up', async (t) => {
     p.video.dispatchEvent(new dom.window.Event('ended'));
     await settle();
     assert.ok(endCard(p));
-    assert.deepEqual(endShown(p).map((e) => e.data), [undefined], 'shown: one event, no props');
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'demo' }], 'shown: one event');
     // Renders while it is up: the time and the volume move.
     for (const [prop, v, name] of [['currentTime', 7, 'timeupdate'], ['volume', 0.4, 'volumechange'], ['currentTime', 9, 'timeupdate']]) {
         p.video[prop] = v;
@@ -8013,6 +8039,200 @@ test('the demo card is neither drawn nor counted while the next file loads', asy
     assert.equal(streams.length, 1, 'fixture: the next file\'s start is under way');
     assert.equal(endCard(p), null, 'not drawn');
     assert.equal(endShown(p).length, 0, 'not counted');
+});
+
+// ---- the end of a file, counted (video-end.js) ---------------------------
+//
+// One video-end per file, with or without a card, and how much of the file
+// was played. What was played belongs to the file, not to the element: a
+// restart of the stream mounts a new one.
+const ends = (p) => p.events.filter((e) => e.name === 'video-end').map((e) => e.data);
+// plays: the element's clock from one second to another, told once a second.
+function plays(video, from, to) {
+    for (let at = from; at <= to; at++) {
+        video.currentTime = at;
+        video.dispatchEvent(new dom.window.Event('timeupdate'));
+    }
+}
+const endsNow = async (video) => {
+    video.dispatchEvent(new dom.window.Event('ended'));
+    await settle();
+};
+const filmPage = (page) => {
+    page.video.setAttribute('controls', '');
+    page.video.dataset.duration = '45';
+    inCard(page, 'plain');
+};
+const { replacePlayerOnStage } = await import('./player-stage.js');
+// remounts: another player on the same stage, the way a restart and a move to
+// the next file both do it. Returns its element.
+async function remounts(t, p, attrs) {
+    t.after(() => window.dispatchEvent(new CustomEvent('player_ready'))); // ends the stage's 15 s hold
+    const doc = new dom.window.DOMParser().parseFromString(
+        `<div class="relative"><video class="player" controls data-duration="45" ${attrs}></video></div>`, 'text/html');
+    await replacePlayerOnStage(doc, {
+        stage: p.container.querySelector('.wt-player-stage'), root: p.container, aspectRatio: '', initPlayer, destroyPlayer,
+    });
+    await settle();
+    return p.container.querySelector('video.player');
+}
+
+test('video-end: once per file, card or not, with the share that was played', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 45);
+    assert.deepEqual(ends(p), [], 'not before the end');
+    await endsNow(p.video);
+    assert.equal(endCard(p), null, 'fixture: no card here');
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }]);
+    plays(p.video, 0, 45);
+    await endsNow(p.video);
+    assert.equal(ends(p).length, 1, 'watched again: the same file');
+});
+
+test('video-end: what a seek jumps over was not watched', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 9);
+    plays(p.video, 42, 45);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 30 }]);
+});
+
+test('video-end: a restart of the same file goes on with what was played before it', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 20);
+    const again = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    assert.notEqual(again, p.video, 'fixture: a new element');
+    plays(again, 20, 45);
+    await endsNow(again);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }], 'both parts');
+    const third = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    plays(third, 0, 45);
+    await endsNow(third);
+    assert.equal(ends(p).length, 1, 'watched again after a restart: still the same file');
+});
+
+test('video-end: a player that is gone leaves no listener on its element', async (t) => {
+    t.after(() => destroyPlayer());
+    const left = { ended: 0, timeupdate: 0 };
+    const p = await mountPlayer((page) => {
+        filmPage(page);
+        for (const [method, by] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+            page.video[method] = function (type, ...rest) {
+                if (type in left) left[type] += by;
+                return dom.window.EventTarget.prototype[method].call(this, type, ...rest);
+            };
+        }
+    });
+    assert.ok(left.ended > 0 && left.timeupdate > 0, 'fixture: they are counted');
+    destroyPlayer();
+    assert.deepEqual(left, { ended: 0, timeupdate: 0 });
+});
+
+for (const [what, attrs] of [
+    ['another file', 'data-resource-id="res" data-path="other.mkv"'],
+    ['another torrent\'s file of the same name', 'data-resource-id="res2" data-path="movie.mkv"'],
+]) {
+    test(`video-end: ${what} starts its own count`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await mountPlayer(filmPage);
+        plays(p.video, 0, 45);
+        await endsNow(p.video);
+        const other = await remounts(t, p, attrs);
+        plays(other, 36, 45);
+        await endsNow(other);
+        assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }, { kind: 'film', watched: 20 }]);
+    });
+}
+
+test('video-end: a demo is a demo, a page without the file card (an embed) sends none', async (t) => {
+    t.after(() => destroyPlayer());
+    const demo = await mountPlayer((page) => { page.video.dataset.duration = '45'; inCard(page, 'demo-guest'); });
+    plays(demo.video, 0, 45);
+    await endsNow(demo.video);
+    assert.deepEqual(ends(demo), [{ kind: 'demo', watched: 100 }]);
+    destroyPlayer();
+    const embed = await mountPlayer((page) => { page.video.dataset.duration = '45'; });
+    plays(embed.video, 0, 45);
+    await endsNow(embed.video);
+    assert.deepEqual(ends(embed), []);
+});
+
+test('video-end: without the server\'s duration, the element\'s own at the end', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer((page) => { filmPage(page); delete page.video.dataset.duration; });
+    plays(p.video, 22, 45);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [], 'neither knows: no event');
+    Object.defineProperty(p.video, 'duration', { configurable: true, value: 45 });
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 50 }]);
+});
+
+// A source that dies under a run started by a seek or a resume ends the run's
+// playlist cleanly, and the element fires `ended` in the middle of the film.
+test('video-end: a stream that broke off is not the end; after a restart the real one counts both parts', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await mountPlayer(filmPage);
+    plays(p.video, 0, 14);
+    await endsNow(p.video);
+    assert.deepEqual(ends(p), []);
+    const again = await remounts(t, p, 'data-resource-id="res" data-path="movie.mkv"');
+    plays(again, 14, 45);
+    await endsNow(again);
+    assert.deepEqual(ends(p), [{ kind: 'film', watched: 100 }]);
+});
+
+// The element's clock and its own duration are the run's, not the film's.
+for (const [what, offset, to, own, want] of [
+    ['a run that reaches the end of the film', 40, 5, null, [{ kind: 'film', watched: 10 }]],
+    ['a run that broke off', 10, 5, null, []],
+    ['a run, without the server\'s duration', 40, 5, 5, [{ kind: 'film', watched: 10 }]],
+]) {
+    test(`video-end: ${what}`, async (t) => {
+        t.after(() => destroyPlayer());
+        const p = await mountPlayer((page) => {
+            filmPage(page);
+            Object.assign(page.video.dataset, { sessionId: 's1', sessionSeekUrl: '/session/seek' });
+            page.setResponse(() => ({ ok: true, status: 200, json: async () => ({ offset }) })); // where the run starts
+            if (own) {
+                delete page.video.dataset.duration;
+                Object.defineProperty(page.video, 'duration', { configurable: true, value: own });
+            }
+        });
+        assert.equal(p.video.dataset.runOffset, String(offset), 'fixture: the run\'s place in the film');
+        plays(p.video, 0, to);
+        await endsNow(p.video);
+        assert.deepEqual(ends(p), want);
+    });
+}
+
+// The next file prepared, the move happens inside the `ended` event itself:
+// the player is gone before a listener added after the move's gets its turn.
+// Then the last episode, under the card of the one before it (the harness's
+// page answers no sync, as a page in fullscreen asks for none).
+test('video-end: an episode that moves on at once, then the last one under the old card', async (t) => {
+    const { p, streams, deliver } = await mountWithNext(t, (page) => {
+        page.video.dataset.duration = '100';
+        inCard(page, 'plain').querySelector('[data-end-kind]').dataset.endKind = 'episode';
+    });
+    p.video.paused = false;
+    plays(p.video, 80, 90);
+    await settle();
+    assert.equal(streams.length, 1, 'fixture: the next file is being prepared');
+    await deliver(' data-duration="45"');
+    p.video.dispatchEvent(new dom.window.Event('ended'));
+    assert.equal(p.video.isConnected, false, 'fixture: moved on inside the event');
+    assert.deepEqual(ends(p), [{ kind: 'episode', watched: 10 }]);
+    await settle();
+    const last = document.querySelector('video.player');
+    assert.equal(last.dataset.path, 'ep2.mkv', 'fixture: the next file\'s player');
+    assert.equal(last.closest('#file').querySelector('[data-end-kind]').dataset.endKind, 'episode', 'fixture: the old card');
+    plays(last, 0, 45);
+    await endsNow(last);
+    assert.deepEqual(ends(p).slice(1), [{ kind: 'last-episode', watched: 100 }]);
 });
 
 test('the demo card\'s Watch again: from the start, playing', async (t) => {
@@ -8141,14 +8361,696 @@ test('in iPhone fullscreen the slow start leaves it; a page without the card doe
     assert.equal(qfs.exit, 0, 'the embed: no card, the viewer stays');
 });
 
-test('in iPhone fullscreen a demo clip\'s end leaves it; a page that is no demo does not', async (t) => {
+test('in iPhone fullscreen a card at the end leaves it; an end without one does not', async (t) => {
     t.after(() => destroyPlayer());
-    for (const [card, want] of [['demo-guest', 1], ['plain', 0]]) {
-        const p = await demoPlayer(card);
+    for (const [card, lib, want] of [['demo-guest', '', 1], ['plain', ADD, 0], ['film-guest', SIGN_IN, 1], ['film-user', REMOVE, 0]]) {
+        const p = await filmPlayer(card, lib);
         const fs = nativeFullscreen(p.video);
-        p.video.dispatchEvent(new dom.window.Event('ended'));
+        await endsNow(p.video);
+        assert.equal(fs.exit, want, `${card} ${lib}`);
+        destroyPlayer();
+    }
+});
+
+// ---- the end of a film: the offer to save it -----------------------------
+//
+// The page's template (partials/file.html, data-step) in the demo card's place.
+// What it says is checked against the library button at the end and at every
+// answer that lands in the button, as the card after a download does
+// (lib/nextStep.js).
+const ADD = '/en/lib/add';
+const REMOVE = '/en/lib/remove';
+const SIGN_IN = 'sign-in';
+// The library button: a form with this action, a guest's link to the sign-in,
+// or '', a button that a failed save emptied.
+const libraryForm = (lib) => (lib === SIGN_IN ? '<a href="/login" data-save-at-sign-in="1">Add to library</a>'
+    : lib ? `<form method="post" action="${lib}" data-async-target="#library-button"></form>` : '');
+// filmPlayer: a card of the page with a library button beside it.
+const filmPlayer = (card, lib, prepare) => mountPlayer((page) => {
+    page.video.setAttribute('controls', '');
+    libraryButton(inCard(page, card), lib);
+    if (prepare) prepare(page);
+});
+function libraryButton(main, lib) {
+    main.insertAdjacentHTML('afterbegin', `<div id="library-button">${libraryForm(lib)}</div>`);
+}
+// answers: lib/loadAsyncView.js puts an answer into the button, then says so;
+// the navbar that came with it is a second event.
+async function answers(lib) {
+    const button = document.getElementById('library-button');
+    button.innerHTML = libraryForm(lib);
+    for (const target of [button, document.createElement('nav')]) window.dispatchEvent(new CustomEvent('async', { detail: { target } }));
+    await settle();
+}
+// An exception in a listener only reaches the window in jsdom.
+function windowErrors(t) {
+    const errors = [];
+    const on = (e) => { errors.push(e.message); e.preventDefault(); };
+    window.addEventListener('error', on);
+    t.after(() => window.removeEventListener('error', on));
+    return errors;
+}
+
+// Umami next-step-done: the save the card saw go through.
+const done = (p) => p.events.filter((e) => e.name === 'next-step-done').map((e) => e.data);
+const SAVED = { step: 'save', surface: 'video-end', arm: 'treatment' };
+
+test('a film that ends: save to the library, inside the player', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+        const p = await filmPlayer(card, lib);
+        await endsNow(p.video);
+        assert.ok(endCard(p).closest('.wt-player-stage'), 'inside the player: in fullscreen too');
+        assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later'], card);
+        assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'film', step: 'save', place: 'end' }]);
+        assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'one message: no big play button');
+        destroyPlayer();
+    }
+});
+
+test('no save card once the torrent is in the library, nor where the button was emptied', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const lib of [REMOVE, '']) {
+        const p = await filmPlayer('film-user', lib);
+        await endsNow(p.video);
+        assert.equal(endCard(p), null, lib);
+        assert.deepEqual(endShown(p), []);
+        assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as without a card');
+        destroyPlayer();
+    }
+});
+
+// Control, the switch off, a member with nothing to offer: no template.
+test('a film without a card ends as it did', async (t) => {
+    t.after(() => destroyPlayer());
+    const errors = windowErrors(t);
+    const p = await filmPlayer('plain', ADD);
+    await endsNow(p.video);
+    await answers(REMOVE);
+    assert.equal(endCard(p), null);
+    assert.deepEqual(endShown(p), []);
+    assert.ok(p.container.querySelector('.wt-player-big-play'));
+    assert.deepEqual(errors, []);
+});
+
+// After a move to the last episode in fullscreen the page's card is still the
+// one of the episode before it.
+test('the last episode under the card of the one before it: the card, by the player\'s own next file', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await filmPlayer('episode-guest', SIGN_IN);
+    await endsNow(p.video);
+    assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later']);
+    assert.deepEqual(endShown(p).map((e) => e.data), [{ kind: 'episode', step: 'save', place: 'end' }]);
+});
+
+// A pack of several shows can read as a film (GetData.EndKind): the player's
+// next file wins. Autoplay off, or the next file's loading alone would keep the
+// card away.
+test('at the end of an episode with a next file the save is in the next card; a demo\'s card is as it was', async (t) => {
+    t.after(() => window.localStorage.removeItem('wt-player-prefs'));
+    for (const [card, lib, want] of [['episode-guest', SIGN_IN, false], ['film-user', ADD, false], ['demo-guest', ADD, true]]) {
+        window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+        const { p, streams } = await mountWithNext(t, (page) => libraryButton(inCard(page, card), lib));
+        await endsNow(p.video);
+        assert.equal(streams.length, 0, 'fixture: nothing loads');
+        assert.ok(p.container.querySelector('.wt-next-card'), 'fixture: the next file is offered');
+        assert.equal(!!endCard(p), want, card);
+        assert.equal(!!saveChip(p), !want, card);
+        assert.deepEqual(endShown(p).map((e) => e.data.place), [want ? undefined : 'next'], card);
+        destroyPlayer();
+    }
+});
+
+// A demo's clip that breaks off: as before, whatever its place.
+test('no card for a film whose stream broke off; its real end has one', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, lib] of [['film-user', ADD], ['demo-guest', ADD]]) {
+        const p = await filmPlayer(card, lib, (page) => { page.video.dataset.duration = '45'; });
+        p.video.currentTime = 14;
+        await endsNow(p.video);
+        assert.equal(!!endCard(p), card === 'demo-guest', card);
+        p.video.currentTime = 45;
+        await endsNow(p.video);
+        assert.ok(endCard(p), card);
+        destroyPlayer();
+    }
+});
+
+test('saved, by whichever button: the card goes, the save is counted once', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
+    const p = await filmPlayer('film-user', ADD);
+    await endsNow(p.video);
+    await answers(REMOVE);
+    assert.equal(endCard(p), null);
+    assert.deepEqual(done(p), [SAVED], 'one answer, several events: one save');
+    assert.equal(p.video.paused, true);
+    await answers(ADD);
+    await answers(REMOVE);
+    assert.deepEqual(done(p), [SAVED], 'once per card');
+    assert.equal(endShown(p).length, 1);
+    destroyPlayer();
+    // The answer after the card has gone, as it does over a network.
+    const late = await filmPlayer('film-user', ADD);
+    await endsNow(late.video);
+    late.video.dispatchEvent(new window.Event('play'));
+    await settle();
+    await answers(REMOVE);
+    assert.deepEqual(done(late), [], 'no card to count it for');
+});
+
+test('a save that failed leaves the card, and its button, as they were', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
+    const p = await filmPlayer('film-user', ADD);
+    await endsNow(p.video);
+    const button = endCard(p).querySelector('button[type="submit"]');
+    for (const lib of ['', ADD]) { // a bare error empties the library button, a redirect draws it anew
+        await answers(lib);
+        assert.equal(endCard(p).querySelector('button[type="submit"]'), button, `"${lib}"`);
+        assert.deepEqual(done(p), [], `"${lib}": nothing was saved`);
+    }
+    await answers(REMOVE);
+    assert.equal(endCard(p), null, 'the next try went through');
+    assert.deepEqual(done(p), [SAVED]);
+});
+
+// The player binds what it draws, and the window hears of that too
+// (rebindAsync). The torrent of a demo can be in the library all along.
+test('a demo\'s card does not end with a save', async (t) => {
+    const errors = windowErrors(t);
+    t.after(() => { destroyPlayer(); delete document.fullscreenElement; });
+    const p = await filmPlayer('demo-guest', REMOVE);
+    await endsNow(p.video);
+    Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
+    for (const lib of [REMOVE, '']) {
+        await answers(lib);
+        assert.deepEqual(actions(endCard(p)), ['own-link', 'replay', 'sign-in']);
+    }
+    assert.deepEqual(errors, [], 'it has no save to speak of');
+});
+
+test('the save button posts to the library: the page, the player and fullscreen stay', async (t) => {
+    const saved = { FormData: globalThis.FormData, DOMParser: globalThis.DOMParser };
+    globalThis.FormData = dom.window.FormData;
+    globalThis.DOMParser = dom.window.DOMParser;
+    let exits = 0;
+    document.exitFullscreen = () => { exits++; return Promise.resolve(); };
+    t.after(() => {
+        destroyPlayer();
+        Object.assign(globalThis, saved);
+        delete document.exitFullscreen;
+    });
+    const p = await filmPlayer('film-user', ADD);
+    bindPage(t);
+    await endsNow(p.video);
+    const at = window.location.href;
+    p.setResponse(() => ({ ok: true, status: 200, url: at, headers: new dom.window.Headers(), text: async () => libraryForm(REMOVE) }));
+    const n = p.calls.length;
+    click(endCard(p).querySelector('button[type="submit"]'));
+    await settle();
+    const posts = p.calls.slice(n);
+    assert.equal(posts.length, 1);
+    assert.equal(new URL(posts[0].url).pathname, '/lib/add');
+    assert.equal(posts[0].params.method, 'post');
+    assert.equal(posts[0].body.resource_id, '13579bdf02468ace13579bdf02468ace13579bdf');
+    assert.equal(document.querySelector('#library-button form').getAttribute('action'), REMOVE, 'the answer is the button\'s');
+    assert.equal(window.location.href, at);
+    assert.equal(document.querySelector('video.player'), p.video, 'main was not redrawn');
+    assert.equal(exits, 0);
+    assert.equal(endCard(p), null);
+});
+
+// lib/saveAtSignIn.js notes the click and saves the torrent once they are back.
+test('without an account the save leads to the sign-in, for this torrent', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await filmPlayer('film-guest', SIGN_IN);
+    bindPage(t);
+    await endsNow(p.video);
+    const link = endCard(p).querySelector('[data-demo-save]');
+    assert.equal(link.dataset.saveAtSignIn, '13579bdf02468ace13579bdf02468ace13579bdf');
+    await navigatesAsync(p, link);
+});
+
+// The page says nothing of a save that failed (app/layout.js), so the player
+// does. That it went through the page's toast says, out of sight in fullscreen.
+test('the player says that a save failed, and in fullscreen that it went through', async (t) => {
+    const errors = windowErrors(t);
+    t.after(() => { destroyPlayer(); delete document.fullscreenElement; });
+    const said = (p) => p.container.querySelector('.wt-player-toast')?.textContent ?? null;
+    for (const [fullscreen, card, lib, want] of [
+        [true, 'film-user', REMOVE, 'Added to library'],
+        [true, 'film-user', '', 'Something went wrong. Please try again.'],
+        [false, 'film-user', REMOVE, null],
+        [false, 'film-user', ADD, 'Something went wrong. Please try again.'],
+        [false, 'film-guest', SIGN_IN, null],
+    ]) {
+        const p = await filmPlayer(card, card === 'film-guest' ? SIGN_IN : ADD);
+        await endsNow(p.video);
+        if (fullscreen) Object.defineProperty(document, 'fullscreenElement', { value: p.container.querySelector('.wt-player-stage'), configurable: true });
+        window.dispatchEvent(new CustomEvent('async', { detail: { target: document.createElement('div') } }));
         await settle();
-        assert.equal(fs.exit, want, card);
+        assert.equal(said(p), null, 'another part of the page was redrawn');
+        await answers(lib);
+        assert.equal(said(p), want, `${fullscreen} ${card} "${lib}"`);
+        destroyPlayer();
+        delete document.fullscreenElement;
+    }
+    assert.deepEqual(errors, [], 'a guest\'s card has no form to answer');
+});
+
+test('the focus in the corner\'s card goes with it to the middle', async (t) => {
+    t.after(() => destroyPlayer());
+    const focused = [];
+    const focus = dom.window.HTMLElement.prototype.focus;
+    dom.window.HTMLElement.prototype.focus = function (o) { focused.push([this.dataset.umamiEventAction, o]); return focus.call(this, o); };
+    t.after(() => { dom.window.HTMLElement.prototype.focus = focus; });
+    for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+        for (const inside of [true, false]) {
+            const p = await longFilm(card, lib);
+            await playsAt(p, 1195);
+            if (inside) cornerCard(p).querySelector('[data-demo-later]').focus();
+            focused.length = 0;
+            await endsNow(p.video);
+            assert.deepEqual(focused, inside ? [['save', { preventScroll: true }]] : [], `${card}, in the card: ${inside}`);
+            assert.equal(endCard(p).contains(document.activeElement), inside);
+            destroyPlayer();
+        }
+    }
+});
+
+test('space on a button of the film\'s card presses it, on the sign-in link too, wherever the card is; elsewhere it is the player\'s', async (t) => {
+    t.after(() => destroyPlayer());
+    const space = (el, repeat = false) => {
+        const e = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true, repeat });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+    };
+    const pages = {
+        middle: async (card, lib) => { const p = await filmPlayer(card, lib); await endsNow(p.video); return [p, endCard(p)]; },
+        corner: async (card, lib) => { const p = await longFilm(card, lib); await playsAt(p, 1195); return [p, cornerCard(p)]; },
+        next: async (card, lib) => { const { p } = await longEpisode(t, card, lib); await playsAt(p, 1195); return [p, saveChip(p)]; },
+    };
+    for (const [place, open] of Object.entries(pages)) {
+        const [p, card] = await open('film-user', ADD);
+        let toggled = 0;
+        p.video.play = () => { toggled++; return Promise.resolve(); };
+        p.video.pause = () => { toggled++; };
+        const buttons = card.querySelectorAll('button');
+        assert.ok(buttons.length, place);
+        for (const button of buttons) assert.equal(space(button), false, `${place}: left to the browser`);
+        assert.equal(toggled, 0, place);
+        assert.equal(space(document.body), true);
+        assert.equal(toggled, 1, place);
+        destroyPlayer();
+        // The sign-in is a link drawn as a button: a browser would scroll.
+        const [guest, guestCard] = await open('film-guest', SIGN_IN);
+        guest.video.play = guest.video.pause = p.video.play;
+        const link = guestCard.querySelector('a');
+        let clicks = 0;
+        link.addEventListener('click', (e) => { clicks++; e.preventDefault(); e.stopImmediatePropagation(); }, true);
+        assert.equal(space(link), true, `${place}: no scroll`);
+        assert.equal(clicks, 1, place);
+        assert.equal(space(link, true), true, 'held down: no scroll');
+        assert.equal(clicks, 1, 'held down: one press');
+        assert.equal(toggled, 1, `${place}: not the player's`);
+        destroyPlayer();
+    }
+    const demo = await filmPlayer('demo-guest', ADD);
+    demo.video.play = () => Promise.resolve();
+    await endsNow(demo.video);
+    assert.equal(space(endCard(demo).querySelector('button')), true, 'a demo\'s card: as before');
+});
+
+// Not a candidate of the arbiter (lib/hint.js): hiding the banner above the
+// player would make the player jump.
+test('the end card leaves the page\'s hint alone', async (t) => {
+    window._oneHint = true;
+    window.sessionStorage.setItem('hint-visit', 'release-sub');
+    t.after(() => { destroyPlayer(); delete window._oneHint; window.sessionStorage.removeItem('hint-visit'); });
+    const p = await filmPlayer('film-user', ADD, () => {
+        document.body.insertAdjacentHTML('afterbegin', '<div id="banner" data-hint="release-sub" data-hint-shown></div>');
+    });
+    await endsNow(p.video);
+    assert.ok(endCard(p));
+    await answers(REMOVE);
+    const banner = document.getElementById('banner');
+    assert.equal(banner.hidden, false);
+    assert.ok(banner.hasAttribute('data-hint-shown'));
+    assert.equal(p.container.querySelector('[data-hint]'), null, 'no candidate itself');
+    assert.equal(window.sessionStorage.getItem('hint-visit'), 'release-sub');
+});
+
+// The card after a download (lib/nextStep.js) may be up above the player and
+// hears the same answer.
+test('one save with the page\'s card up too: each counts it, both go', async (t) => {
+    const { initNextStep } = await import('../nextStep.js');
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
+    const p = await filmPlayer('film-user', ADD, () => {
+        document.querySelector('main').insertAdjacentHTML('afterbegin', `<div id="next-step-download" data-hint="next-step" hidden>
+            <div data-step="save"><h2>Save?</h2><form></form></div></div>
+            <a data-transfer-download></a>`);
+    });
+    const card = document.getElementById('next-step-download');
+    t.after(initNextStep(card));
+    click(document.querySelector('a[data-transfer-download]'));
+    await endsNow(p.video);
+    assert.ok(!card.hidden && endCard(p), 'fixture: both are up');
+    await answers(REMOVE);
+    assert.deepEqual(done(p).map((d) => d.surface).sort(), ['download', 'video-end']);
+    assert.deepEqual([card.hidden, endCard(p)], [true, null]);
+});
+
+// ---- the same offer before the end ---------------------------------------
+//
+// At the credits, or ten seconds before the end where they are not known: the
+// next card's own moment (next-item.js advancePlan). Small, in its corner; at
+// the end the same card is in the middle. With a next file the save is a chip
+// in the next card.
+const cornerCard = (p) => p.container.querySelector('.wt-page-card--credits');
+const saveChip = (p) => p.container.querySelector('.wt-next-card .wt-next-card-save');
+const LONG = { duration: '1200' };
+const longFilm = (card, lib, attrs) => filmPlayer(card, lib, (page) => Object.assign(page.video.dataset, LONG, attrs));
+const longEpisode = (t, card, lib, attrs) => mountWithNext(t, (page) => {
+    Object.assign(page.video.dataset, LONG, attrs);
+    libraryButton(inCard(page, card), lib);
+});
+// playsAt: the film plays at this second. The clock, the next card, the save in
+// it and its event are a frame each: longer than settle().
+async function playsAt(p, at) {
+    p.video.paused = false;
+    p.video.currentTime = at;
+    await settle();
+    await settle();
+}
+const places = (p) => endShown(p).map((e) => e.data);
+
+test('the card in the corner: at the credits, or ten seconds before the end without them, not before', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [attrs, before, at] of [[{ creditsAt: '1000' }, 998, 1001], [{}, 1188, 1191]]) {
+        for (const [card, lib] of [['film-guest', SIGN_IN], ['film-user', ADD]]) {
+            const p = await longFilm(card, lib, attrs);
+            await playsAt(p, before);
+            assert.equal(cornerCard(p), null, `${card}: not at ${before}`);
+            assert.deepEqual(places(p), []);
+            await playsAt(p, at);
+            assert.ok(cornerCard(p).closest('.wt-player-stage'), `${card}: at ${at}, inside the player`);
+            assert.equal(endCard(p), null);
+            assert.deepEqual(actions(cornerCard(p)), ['save', 'replay', 'later']);
+            assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'credits' }]);
+            await playsAt(p, before);
+            assert.equal(cornerCard(p), null, 'sought back');
+            await playsAt(p, at);
+            assert.ok(cornerCard(p), 'and there again');
+            assert.equal(places(p).length, 2, 'each time it comes up');
+            destroyPlayer();
+        }
+    }
+});
+
+test('at the end the corner\'s card moves to the middle, counted once', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1195);
+    p.video.currentTime = 1200;
+    await endsNow(p.video);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(actions(endCard(p)), ['save', 'replay', 'later']);
+    assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'credits' }]);
+    // The element's clock may run a little past the server's duration.
+    destroyPlayer();
+    const past = await longFilm('film-user', ADD);
+    await playsAt(past, 1195);
+    await playsAt(past, 1200.4);
+    assert.ok(cornerCard(past));
+    await endsNow(past.video);
+    assert.ok(endCard(past));
+    assert.equal(places(past).length, 1);
+    // A stream that breaks off in the credits: neither card.
+    destroyPlayer();
+    const broken = await longFilm('film-user', ADD, { creditsAt: '1000' });
+    await playsAt(broken, 1010);
+    assert.ok(cornerCard(broken));
+    broken.video.currentTime = 1030;
+    Object.defineProperty(broken.video, 'ended', { value: true, configurable: true });
+    await endsNow(broken.video);
+    assert.deepEqual([cornerCard(broken), endCard(broken)], [null, null]);
+});
+
+test('Not now in the corner: no card for this file any more, at its end either', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1192);
+    click(cornerCard(p).querySelector('[data-demo-later]'));
+    await settle();
+    assert.equal(cornerCard(p), null);
+    assert.equal(p.video.currentTime, 1192, 'the film goes on where it was');
+    await playsAt(p, 600);
+    await playsAt(p, 1195);
+    assert.equal(cornerCard(p), null);
+    await endsNow(p.video);
+    assert.equal(endCard(p), null);
+    assert.equal(places(p).length, 1);
+    assert.ok(p.container.querySelector('.wt-player-big-play'), 'the ended film\'s play button, as without a card');
+});
+
+test('a save from the corner: the card goes, counted once, and does not come back at the end', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { destroyPlayer(); delete window._nxArm; });
+    const p = await longFilm('film-user', ADD);
+    await playsAt(p, 1192);
+    await answers(REMOVE);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(done(p), [SAVED]);
+    await playsAt(p, 1195);
+    await endsNow(p.video);
+    assert.deepEqual([cornerCard(p), endCard(p)], [null, null]);
+    assert.equal(places(p).length, 1);
+});
+
+test('under the iPhone\'s system player the corner\'s card waits: for the way out of it, or for the end', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    const fs = nativeFullscreen(p.video);
+    await playsAt(p, 1195);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(places(p), [], 'nobody would see it: not counted');
+    assert.equal(fs.exit, 0, 'nobody is taken out of the film');
+    await endsNow(p.video);
+    assert.ok(endCard(p));
+    assert.equal(fs.exit, 1);
+    assert.deepEqual(places(p).map((d) => d.place), ['end']);
+    destroyPlayer();
+    const out = await longFilm('film-user', ADD);
+    nativeFullscreen(out.video);
+    await playsAt(out, 1192);
+    out.video.webkitDisplayingFullscreen = false;
+    await playsAt(out, 1194);
+    assert.ok(cornerCard(out));
+});
+
+// Done stops the film, and a paused clock says nothing more.
+test('out of the iPhone\'s system player with the film paused: the corner\'s card and the chip come up', async (t) => {
+    t.after(() => destroyPlayer());
+    const leaves = async (video) => {
+        video.paused = true;
+        video.dispatchEvent(new dom.window.Event('pause'));
+        await settle();
+        video.webkitDisplayingFullscreen = false;
+        video.dispatchEvent(new dom.window.Event('webkitendfullscreen'));
+        await settle();
+    };
+    for (const [at, want] of [[1195, true], [600, false]]) {
+        const p = await longFilm('film-user', ADD);
+        nativeFullscreen(p.video);
+        await playsAt(p, at);
+        await leaves(p.video);
+        assert.equal(!!cornerCard(p), want, `at ${at}`);
+        assert.deepEqual(places(p).map((d) => d.place), want ? ['credits'] : []);
+        destroyPlayer();
+        const { p: ep } = await longEpisode(t, 'film-user', ADD);
+        nativeFullscreen(ep.video);
+        await playsAt(ep, at);
+        assert.equal(!!ep.container.querySelector('.wt-next-card'), want, 'fixture: the next file is offered');
+        assert.equal(saveChip(ep), null);
+        await leaves(ep.video);
+        assert.equal(!!saveChip(ep), want, `at ${at}, with a next file`);
+        assert.deepEqual(places(ep).map((d) => d.place), want ? ['next'] : []);
+        destroyPlayer();
+    }
+    // Ended there, autoplay off: the next file is offered on the page.
+    t.after(() => window.localStorage.removeItem('wt-player-prefs'));
+    window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+    const { p } = await longEpisode(t, 'film-user', ADD);
+    nativeFullscreen(p.video);
+    await playsAt(p, 1195);
+    await endsNow(p.video);
+    assert.equal(saveChip(p), null);
+    await leaves(p.video);
+    assert.ok(saveChip(p));
+});
+
+// The card would come up over the dialog, dead: everything outside a modal
+// one is inert. A browser without :modal has no top layer for the card either.
+test('under an open modal dialog the corner\'s card waits for its close', async (t) => {
+    const { querySelector } = document;
+    t.after(() => { destroyPlayer(); delete document.querySelector; });
+    let modal = () => null;
+    document.querySelector = function (s) { return s === 'dialog:modal' ? modal() : querySelector.call(this, s); };
+    const p = await longFilm('film-user', ADD);
+    modal = () => p.modal;
+    await playsAt(p, 1192);
+    assert.equal(cornerCard(p), null);
+    assert.deepEqual(places(p), []);
+    modal = () => null;
+    await playsAt(p, 1193);
+    assert.ok(cornerCard(p));
+    modal = () => p.modal;
+    await playsAt(p, 1194);
+    assert.ok(cornerCard(p), 'a dialog opened over the card: the card is under it');
+    destroyPlayer();
+    const old = await longFilm('film-user', ADD);
+    modal = () => { throw new dom.window.DOMException('unknown pseudo-class', 'SyntaxError'); };
+    await playsAt(old, 1195);
+    assert.ok(cornerCard(old));
+});
+
+test('a pause under the corner\'s card keeps the big Play', async (t) => {
+    t.after(() => destroyPlayer());
+    const p = await longFilm('film-user', ADD);
+    p.video.dispatchEvent(new dom.window.Event('play'));
+    await playsAt(p, 1195);
+    assert.equal(p.container.querySelector('.wt-player-big-play'), null, 'fixture: it plays');
+    p.video.paused = true;
+    p.video.dispatchEvent(new dom.window.Event('pause'));
+    await settle();
+    assert.ok(cornerCard(p));
+    assert.ok(p.container.querySelector('.wt-player-big-play'));
+    // Playing on, or a seek inside the credits, is no reason to go.
+    for (const name of ['play', 'seeking']) p.video.dispatchEvent(new dom.window.Event(name));
+    await playsAt(p, 1197);
+    assert.ok(cornerCard(p));
+    assert.equal(places(p).length, 1);
+});
+
+// Control and the switch off: no template. A demo's card has no step: its end only.
+test('nothing before the end without the page\'s card, for a saved torrent, for a demo', async (t) => {
+    t.after(() => destroyPlayer());
+    for (const [card, lib] of [['plain', ADD], ['film-user', REMOVE], ['demo-guest', ADD]]) {
+        const p = await longFilm(card, lib);
+        await playsAt(p, 1195);
+        assert.equal(cornerCard(p), null, card);
+        assert.deepEqual(places(p), [], card);
+        destroyPlayer();
+        const { p: ep } = await longEpisode(t, card, lib);
+        await playsAt(ep, 1195);
+        assert.ok(ep.container.querySelector('.wt-next-card'), 'fixture: the next file is offered');
+        assert.equal(saveChip(ep), null, `${card}, with a next file`);
+        assert.deepEqual(places(ep), [], card);
+        destroyPlayer();
+    }
+});
+
+test('with a next file the save is a chip in the next card, gone once saved', async (t) => {
+    window._nxArm = 'treatment';
+    t.after(() => { delete window._nxArm; });
+    for (const attrs of [{ creditsAt: '1000' }, {}]) {
+        const { p } = await longEpisode(t, 'film-user', ADD, attrs);
+        await playsAt(p, attrs.creditsAt ? 998 : 1188);
+        assert.equal(saveChip(p), null);
+        await playsAt(p, attrs.creditsAt ? 1001 : 1191);
+        assert.deepEqual(actions(saveChip(p)), ['save'], 'the save alone');
+        assert.equal(saveChip(p).querySelector('form').getAttribute('action'), '/lib/add');
+        assert.equal(cornerCard(p), null, 'one card in the corner');
+        assert.deepEqual(places(p), [{ kind: 'film', step: 'save', place: 'next' }]);
+        await answers(REMOVE);
+        assert.equal(saveChip(p), null);
+        assert.ok(p.container.querySelector('.wt-next-card'), 'the next card stays');
+        assert.deepEqual(done(p), [SAVED], 'one answer, several events: one save');
+        destroyPlayer();
+    }
+});
+
+test('without an account the chip is the link to the sign-in', async (t) => {
+    const { p } = await longEpisode(t, 'episode-guest', SIGN_IN);
+    bindPage(t);
+    await playsAt(p, 1195);
+    assert.deepEqual(places(p), [{ kind: 'episode', step: 'save', place: 'next' }]);
+    const link = saveChip(p).querySelector('a[data-save-at-sign-in]');
+    await navigatesAsync(p, link);
+});
+
+test('the chip stays at the end and while the next file loads, and goes with a cancelled next card', async (t) => {
+    t.after(() => window.localStorage.removeItem('wt-player-prefs'));
+    window.localStorage.setItem('wt-player-prefs', JSON.stringify({ autoplayNext: false }));
+    const ended = await longEpisode(t, 'film-user', ADD);
+    await playsAt(ended.p, 1195);
+    await playsAt(ended.p, 1200.4); // past the server's duration
+    assert.ok(saveChip(ended.p));
+    await endsNow(ended.p.video);
+    assert.ok(saveChip(ended.p));
+    assert.equal(places(ended.p).length, 1);
+    destroyPlayer();
+    window.localStorage.removeItem('wt-player-prefs');
+    const loads = await longEpisode(t, 'film-user', ADD);
+    await playsAt(loads.p, 1195);
+    click(loads.p.container.querySelector('.wt-next-card-go'));
+    await settle();
+    assert.equal(loads.streams.length, 1, 'fixture: the next file\'s start is under way');
+    assert.ok(saveChip(loads.p));
+    assert.equal(places(loads.p).length, 1);
+    destroyPlayer();
+    // Moved on in the middle of the film: the next card comes up loading.
+    const early = await longEpisode(t, 'film-user', ADD);
+    await playsAt(early.p, 600);
+    keydown('n');
+    await settle();
+    await settle();
+    assert.ok(saveChip(early.p));
+    assert.equal(places(early.p).length, 1);
+    destroyPlayer();
+    const { p } = await longEpisode(t, 'film-user', ADD);
+    await playsAt(p, 1195);
+    click(p.container.querySelector('.wt-next-card-link'));
+    await settle();
+    await playsAt(p, 1197);
+    await endsNow(p.video);
+    assert.deepEqual([saveChip(p), cornerCard(p), endCard(p)], [null, null, null]);
+    assert.equal(places(p).length, 1);
+});
+
+// The next card goes out of sight with its player (useDockedPopover); the move
+// is the clock's.
+test('the player scrolled out of the window: no card over the page, and the next file still comes', async (t) => {
+    const proto = dom.window.HTMLElement.prototype;
+    Object.assign(proto, { showPopover() {}, hidePopover() {}, getBoundingClientRect: () => ({ top: -900, right: 800, bottom: -450, left: 0, width: 800, height: 450 }) });
+    t.after(() => { for (const name of ['showPopover', 'hidePopover', 'getBoundingClientRect']) delete proto[name]; });
+    const { p, streams } = await longEpisode(t, 'film-user', ADD, { creditsAt: '1000' });
+    p.video.dispatchEvent(new dom.window.Event('play'));
+    await playsAt(p, 1001);
+    assert.equal(p.container.querySelector('.wt-next-card').style.visibility, 'hidden');
+    assert.equal(streams.length, 0, 'fixture: the countdown runs');
+    await playsAt(p, 1012);
+    assert.equal(streams.length, 1);
+});
+
+// The lookup can cost a request (credits.js): only for a viewer it is of use to.
+test('a guest\'s credits are looked up only where the page has the card, and bring it up', async (t) => {
+    t.after(() => destroyPlayer());
+    const stamp = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.000`;
+    const vtt = `WEBVTT\n\n${Array.from({ length: 30 }, (_, i) => `${stamp(410 + i * 20)} --> ${stamp(412 + i * 20)}\nLine\n`).join('\n')}`;
+    for (const [card, lib, want] of [['film-guest', SIGN_IN, 1], ['plain', SIGN_IN, 0], ['film-guest', '', 0], ['demo-guest', SIGN_IN, 0]]) {
+        const p = await longFilm(card, lib);
+        p.setResponse(() => ({ ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({}), text: async () => vtt }));
+        await playsAt(p, 700);
+        const asked = p.calls.length;
+        await playsAt(p, 730);
+        assert.equal(p.calls.slice(asked).length, want, `${card} ${lib}`);
+        assert.deepEqual(p.events.filter((e) => e.name === 'next-item-credits').map((e) => [e.data.found, e.data.next]), want ? [[true, false]] : []);
+        // The last line ends at 992.
+        await playsAt(p, 1000);
+        assert.equal(!!cornerCard(p), !!want, `${card} ${lib}`);
         destroyPlayer();
     }
 });
@@ -9526,4 +10428,487 @@ test('player.css: the stage between two players is black only while it is empty'
     const rules = cssRules(new URL('../../../styles/player.css', import.meta.url));
     assert.equal(findRule(rules, '.wt-player-stage--switching').background, undefined);
     assert.equal(findRule(rules, '.wt-player-stage--empty').background, '#000');
+});
+
+// ---- full speed for the rest of the file, from the grace popup (film-try.js) --
+//
+// The popup as partials/action/grace_popup.html renders it for a file with a try:
+// a <dialog> without a close button, the try's button (a guest's is a link to the
+// sign-in), the plan button, "Watch at N Mbps". The window of the fixture is
+// 1200 s, the film a transcoder session's.
+const FILM_BUTTON = '<button type="button" class="film-start">Watch the rest</button><p class="film-failed" role="status" data-failed="Try again"></p>';
+const SIGN_IN_LINK = '<a class="film-sign-in" href="/login?from=film">Sign in</a>';
+const NEED_PLAN = '<button type="button" disabled>Watch at full speed</button>';
+function filmDialog(page, action, sec = 1200) {
+    page.video.dataset.graceDurationSec = String(sec);
+    page.container.insertAdjacentHTML('beforeend', `<dialog id="grace-cta" data-upsell-surface="grace"><div tabindex="-1">${action}
+        <a class="offer-card-plan" href="/trial?from=grace" target="_blank">plan</a><button type="button" class="grace-cta-continue">5 Mbps</button></div></dialog>`);
+}
+const accountNote = () => JSON.parse(window.localStorage.getItem(RESTART_NOTE_KEY) || 'null');
+const byAPopup = (p) => p.events.filter((e) => e.name === 'reward-offered').map((e) => e.data);
+const cancel = () => {
+    const e = new dom.window.Event('cancel', { cancelable: true });
+    graceCta().dispatchEvent(e);
+    return e;
+};
+// mountFilm: the player past the window, its popup up, over a page whose start
+// form and jobs answer: `film` POST /stream-video/film (a status, or a promise of
+// one), `start` the stream's own start (as `film`), `seek` a promise the session
+// seek's POST waits for; say() is the job's next line, deliver() its end, a new
+// player whose own popup is `html`.
+async function mountFilm(t, { film = 204, start = 200, seek = null, action = FILM_BUTTON, at = 1205, prepare = null } = {}) {
+    withHlsJs(t);
+    cleanRestart();
+    window.localStorage.removeItem(RESTART_NOTE_KEY);
+    stubDialog(t);
+    const saved = { ES: window.EventSource, form: globalThis.FormData, parser: globalThis.DOMParser };
+    globalThis.FormData = dom.window.FormData;
+    globalThis.DOMParser = dom.window.DOMParser;
+    window._userId = 'u1';
+    const streams = [];
+    window.EventSource = class { constructor() { streams.push(this); } close() {} };
+    // The elements played but the first one (playback() below is its own).
+    const played = [];
+    const proto = dom.window.HTMLMediaElement.prototype;
+    const play = proto.play;
+    proto.play = function record() { played.push(this); return Promise.resolve(); };
+    t.after(() => {
+        destroyPlayer();
+        proto.play = play;
+        cleanRestart();
+        window.localStorage.removeItem(RESTART_NOTE_KEY);
+        delete window._userId;
+        window.EventSource = saved.ES;
+        globalThis.FormData = saved.form;
+        globalThis.DOMParser = saved.parser;
+        window.dispatchEvent(new CustomEvent('player_ready'));
+    });
+    const p = await mountPlayer((page) => {
+        sessionPlayer(page);
+        page.modal.dataset.itemId = 'item';
+        pageStartForm(page, 'item');
+        filmDialog(page, action);
+        page.setResponse((url) => {
+            if (url === '/stream-video/film') return Promise.resolve(film).then((status) => ({ status, headers: new dom.window.Headers() }));
+            if (String(url).endsWith('/stream-video')) return Promise.resolve(start).then((status) => ({ ok: status === 200, status, text: async () => '<div data-async-progress-log="/job/film"></div>' }));
+            if (seek && String(url).includes('/seek')) return seek;
+            return { ok: true, status: 200, headers: new dom.window.Headers(), json: async () => ({ offset: 0 }) };
+        });
+        if (prepare) prepare(page);
+    });
+    const log = playback(p.video);
+    if (at) await playPast(p, at);
+    return {
+        p, log, played,
+        press: () => click(document.querySelector('.film-start')),
+        asked: () => p.calls.filter((c) => c.url === '/stream-video/film').map((c) => c.body),
+        starts: () => p.calls.filter((c) => String(c.url).endsWith('/stream-video')).map((c) => c.body),
+        line: () => document.querySelector('.film-failed'),
+        say: async (line) => {
+            streams.at(-1).onmessage({ data: JSON.stringify(line) });
+            await settle();
+        },
+        deliver: async (html = '', sec = 2147483647) => {
+            streams.at(-1).onmessage({ data: JSON.stringify({ level: 'rendertemplate', body: `<div><video class="player" controls autoplay data-resource-id="res" data-item-id="item" data-path="movie.mkv" data-duration="3600" data-grace-duration-sec="${sec}"></video>${html}</div>` }) });
+            await settle();
+            await settle();
+            return p.container.querySelector('video.player');
+        },
+    };
+}
+
+test('film: the sign-in leaves the place and the file for an hour, and does not touch the click; an answer here takes it back', async (t) => {
+    const { p } = await mountFilm(t, { action: SIGN_IN_LINK });
+    assert.ok(graceCta().open, 'fixture: the popup is up');
+    assert.deepEqual(byAPopup(p), [{ kind: 'film', surface: 'grace' }]);
+    const link = document.querySelector('.film-sign-in');
+    let prevented = null;
+    document.addEventListener('click', (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    const now = Date.now();
+    click(link);
+    assert.equal(prevented, false, 'the link goes where it goes');
+    const { until, ...note } = accountNote();
+    assert.deepEqual(note, { resourceID: 'res', path: 'movie.mkv', at: 1205, play: true, grace: '', film: 'item' });
+    assert.ok(Math.abs(until - now - 3600000) < 1000, 'for an hour');
+    assert.equal(restartNote(), null, 'not in the tab\'s own storage');
+    assert.ok(graceCta().open, 'no answer yet');
+    // Back by the browser's Back, and Esc.
+    cancel();
+    assert.equal(accountNote(), null);
+});
+
+test('film: back in another tab, the player goes to the place without a question, once', async (t) => {
+    withHlsJs(t);
+    cleanRestart();
+    t.after(() => { destroyPlayer(); cleanRestart(); });
+    window.localStorage.setItem(RESTART_NOTE_KEY, JSON.stringify({
+        resourceID: 'res', path: 'movie.mkv', at: 1872, play: true, grace: '', until: Date.now() + 60000,
+    }));
+    const p = await mountPlayer((page) => sessionPlayer(page));
+    await settle();
+    assert.equal(seekPosts(p).length, 1);
+    assert.ok(String(seekPosts(p)[0].url).endsWith('t=1872'));
+    assert.equal(p.container.querySelector('.wt-resume-prompt'), null);
+    assert.equal(accountNote(), null, 'taken once');
+});
+
+// Nothing was started (refused, or back without signing in): the place is past the
+// window, so the popup is due with the first render, while the page still keeps
+// the player hidden (app/action.js) -- and a modal dialog nobody sees holds the page.
+test('film: back with nothing started, the popup is up at once, over a player the page shows for it', async (t) => {
+    let shown = 0;
+    const onShow = () => { assert.equal(graceCta().open, false, 'shown first'); shown++; };
+    window.addEventListener('player_show', onShow);
+    t.after(() => window.removeEventListener('player_show', onShow));
+    const { p } = await mountFilm(t, {
+        action: NEED_PLAN, at: 0,
+        prepare: (page) => {
+            page.video.setAttribute('controls', '');
+            window.localStorage.setItem(RESTART_NOTE_KEY, JSON.stringify({ resourceID: 'res', path: 'movie.mkv', at: 1500, play: true, grace: '', until: Date.now() + 60000 }));
+        },
+    });
+    assert.ok(graceCta().open);
+    assert.equal(shown, 1);
+    assert.equal(p.container.querySelector('.wt-player-time span').textContent, '25:00');
+    assert.deepEqual(byAPopup(p), [], 'this one offers no try');
+});
+
+test('film: one press asks and starts the stream again in place, the popup open until the new player', async (t) => {
+    const { p, press, asked, starts, deliver, played } = await mountFilm(t);
+    press();
+    press();
+    assert.ok(document.querySelector('.film-start').classList.contains('btn-busy'));
+    await settle();
+    assert.deepEqual(asked(), [{ 'resource-id': 'res', 'item-id': 'item' }], 'one request for two presses');
+    assert.equal(starts().length, 1);
+    assert.equal(starts()[0].purge, 'true', 'past the job of the ordinary window');
+    assert.equal(starts()[0]['item-id'], 'item');
+    assert.ok(graceCta().open, 'open while the stream starts');
+    assert.equal(p.video.paused, true);
+    const next = await deliver();
+    assert.notEqual(next, p.video);
+    assert.equal(graceCta(), null, 'gone with the old player');
+    assert.equal(next.currentTime, 1205);
+    assert.deepEqual(played, [next], 'and plays');
+    assert.equal('graceCtaAnswered' in next.dataset, false);
+    assert.equal(p.events.find((e) => e.name === 'grace-soft-cta-click'), undefined, 'not an answer');
+});
+
+test('film: refused by the start after the press, the new player says so at the same place', async (t) => {
+    const { press, deliver } = await mountFilm(t, { film: 409 });
+    press();
+    await settle();
+    const next = await deliver(`<dialog id="grace-cta"><div>${NEED_PLAN}<button type="button" class="grace-cta-continue"></button></div></dialog>`, 1200);
+    assert.equal(document.querySelectorAll('#grace-cta').length, 1);
+    assert.ok(graceCta().open);
+    assert.equal(next.dataset.graceDurationSec, '1200');
+});
+
+test('film: not started, or the stream did not come back -- the line, no card, and the button works again', async (t) => {
+    for (const [name, opts, starts] of [['the server failed', { film: 500 }, 0], ['the stream\'s start failed', { start: 503 }, 1]]) await t.test(name, async (t) => {
+        const f = await mountFilm(t, { ...opts, prepare: (page) => page.video.setAttribute('controls', '') });
+        assert.equal(f.line().textContent, '');
+        f.press();
+        await settle();
+        assert.equal(f.starts().length, starts);
+        assert.equal(f.line().textContent, 'Try again');
+        assert.ok(graceCta().open);
+        assert.equal(f.p.container.querySelector('.wt-recover'), null, 'the old player is alive: no card');
+        f.press();
+        await settle();
+        assert.equal(f.asked().length, 2, 'asked again');
+        // Answered after it: the film plays, and the player recovers by itself as
+        // any other -- a session gone now is restarted, not swallowed.
+        click(document.querySelector('.grace-cta-continue'));
+        await settle();
+        assert.equal(f.p.video.paused, false);
+        const before = f.starts().length;
+        window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+        await settle();
+        assert.equal(f.starts().length, before + 1);
+    });
+});
+
+// The job got as far as a card of its own (an error, no peers, a slow swarm). The
+// page's visible start, which shows such a card, would take the film away.
+test('film: the stream\'s job ends in a card -- the film that plays stays, and nothing is started again', async (t) => {
+    for (const level of ['error', 'custom']) for (const closed of [false, true]) await t.test(`${level}, the popup ${closed ? 'closed' : 'open'}`, async (t) => {
+        const f = await mountFilm(t);
+        const submits = recordSubmits();
+        t.after(submits.stop);
+        f.press();
+        await settle();
+        if (closed) click(document.querySelector('.grace-cta-continue'));
+        await settle();
+        await f.say({ level, body: '<p>a card</p>', message: 'failed' });
+        assert.equal(f.p.container.querySelector('video.player'), f.p.video);
+        assert.deepEqual(submits.got, []);
+        assert.equal(f.starts().length, 1);
+        assert.equal(graceCta().open, !closed);
+        assert.equal(f.p.video.paused, !closed);
+        assert.equal(document.querySelector('.film-start').classList.contains('btn-busy'), false);
+    });
+});
+
+// The session, or the network under it, went while the full-speed start was out,
+// and that start failed too: hls.js has said it once and will not again.
+test('film: the stream lost while it starts, and the start failed -- the player recovers by itself once the popup is answered', async (t) => {
+    const lost = {
+        'the session gone': [() => deadFragment(), 1, null],
+        'refused for good': [() => deadFragment(410, 'gone\n'), 0, 'network'],
+    };
+    for (const [name, [error, restarts, card]] of Object.entries(lost)) for (const early of [false, true]) await t.test(`${name}, answered ${early ? 'before' : 'after'} the start failed`, async (t) => {
+        let fail;
+        const f = await mountFilm(t, { start: new Promise((r) => { fail = r; }) });
+        const goOn = () => click(document.querySelector('.grace-cta-continue'));
+        f.press();
+        await settle();
+        window.hlsPlayer.trigger(Hls.Events.ERROR, error());
+        await settle();
+        if (early) goOn();
+        await settle();
+        assert.equal(f.starts().length, 1, 'one start at a time');
+        fail(503);
+        await settle();
+        if (!early) {
+            assert.equal(f.starts().length, 1, 'the popup first');
+            assert.ok(graceCta().open);
+            goOn();
+        }
+        await settle();
+        f.p.video.dispatchEvent(new dom.window.Event('waiting'));
+        await settle();
+        assert.equal(f.starts().length, 1 + restarts);
+        const shown = f.p.events.filter((e) => e.name === 'player-recover-card-shown').map((e) => e.data.reason);
+        // The restart finds the same 503 here: the card is then its own.
+        assert.deepEqual(shown, [card || 'network']);
+    });
+});
+
+test('film: the stream lost while it starts, and the new player came -- nothing else is started', async (t) => {
+    const f = await mountFilm(t);
+    f.press();
+    await settle();
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, 1205);
+    assert.equal(f.starts().length, 1);
+});
+
+// The seek past the window puts the popup up at once, and its POST can be out for
+// seconds: the element still stands at the old place then.
+test('film: pressed while the seek that brought the popup is out -- the new player stands where the seek goes', async (t) => {
+    const f = await mountFilm(t, { at: 1195, seek: new Promise(() => {}) });
+    keydown('ArrowRight');
+    await settle();
+    assert.ok(graceCta().open, 'fixture: the popup is up');
+    assert.equal(seekPosts(f.p).length, 1);
+    assert.equal(f.p.video.currentTime, 1195, 'fixture: the element has not moved');
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    assert.ok(to >= 1200, `fixture: past the window, ${to}`);
+    f.press();
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
+});
+
+test('film: closed, then sought while it starts -- the new player stands where the seek goes, and plays', async (t) => {
+    const f = await mountFilm(t, { seek: new Promise(() => {}) });
+    f.press();
+    await settle();
+    cancel();
+    await settle();
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    assert.ok(to > 1205);
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
+});
+
+// That seek may have failed by the time the button is pressed: the timeline shows
+// its target, the element never left the old place.
+test('film: pressed after the seek that brought the popup failed -- the new player stands where the timeline does', async (t) => {
+    for (const status of [404, 403, 502]) await t.test(`the POST answered ${status}`, async (t) => {
+        const f = await mountFilm(t, { at: 1195, seek: Promise.resolve({ ok: false, status }) });
+        keydown('ArrowRight');
+        await settle();
+        assert.ok(graceCta().open, 'fixture: the popup is up');
+        assert.equal(f.p.video.currentTime, 1195, 'fixture: the element has not moved');
+        const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+        f.press();
+        await settle();
+        const next = await f.deliver();
+        assert.equal(next.currentTime, to);
+        assert.deepEqual(f.played, [next]);
+    });
+});
+
+test('film: closed, sought, and only then the speed is there -- the seek\'s pause is not the viewer\'s', async (t) => {
+    for (const paused of [false, true]) await t.test(paused ? 'paused before the seek' : 'playing', async (t) => {
+        let answer;
+        const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }), seek: new Promise(() => {}) });
+        f.press();
+        await settle();
+        cancel();
+        await settle();
+        if (paused) f.p.video.pause();
+        await settle();
+        keydown('ArrowRight');
+        await settle();
+        assert.ok(f.p.video.paused, 'fixture: the seek has stopped the old run');
+        answer(204);
+        await settle();
+        const next = await f.deliver();
+        assert.deepEqual(f.played, paused ? [] : [next]);
+    });
+});
+
+// Native HLS plays its new run itself once the POST answers: not on an element
+// that is off the page, where nobody could stop it.
+test('film: a seek of the old player answers after the new one came -- the old one is left alone', async (t) => {
+    let answer;
+    const f = await mountFilm(t, {
+        seek: new Promise((r) => { answer = r; }),
+        prepare: (page) => {
+            Hls.isSupported = () => false; // withHlsJs puts it back
+            page.video.canPlayType = () => 'maybe';
+        },
+    });
+    assert.ok(!window.hlsPlayer, 'fixture: no hls.js');
+    f.press();
+    await settle();
+    cancel();
+    await settle();
+    keydown('ArrowRight');
+    await settle();
+    assert.equal(seekPosts(f.p).length, 1);
+    const old = f.p.video;
+    let loads = 0;
+    old.load = () => { loads += 1; };
+    Hls.isSupported = () => true;
+    await f.deliver();
+    assert.equal(old.isConnected, false, 'fixture: the new player is on the page');
+    const plays = f.log.play;
+    answer({ ok: true, status: 200, json: async () => ({ offset: 1200 }) });
+    await settle();
+    assert.deepEqual([loads, f.log.play - plays], [0, 0]);
+});
+
+// The player's own recovery reads the place the same way: the playlist can say
+// that the session is gone before the seek's POST does.
+test('a session found gone while a seek is out: the restart stands where the seek goes', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { action: NEED_PLAN, at: 600, seek: new Promise((r) => { answer = r; }) });
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    assert.equal(f.starts().length, 1);
+    // The seek goes through after all, and the viewer watches on from there.
+    answer({ ok: true, status: 200, json: async () => ({ offset: to }) });
+    await settle();
+    f.p.video.currentTime = 5;
+    f.p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to + 5);
+    assert.deepEqual(f.played, [next]);
+});
+
+test('a session found gone while a seek is out, and by the seek too: the restart plays there', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { action: NEED_PLAN, at: 600, seek: new Promise((r) => { answer = r; }) });
+    keydown('ArrowRight');
+    await settle();
+    const to = Number(new URL(seekPosts(f.p)[0].url).searchParams.get('t'));
+    window.hlsPlayer.trigger(Hls.Events.ERROR, deadFragment());
+    await settle();
+    answer({ ok: false, status: 404 });
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, to);
+    assert.deepEqual(f.played, [next]);
+});
+
+test('film: the popup closed while it starts -- the film plays, and the new player stands where it is by then', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }) });
+    f.press();
+    cancel();
+    await settle();
+    assert.equal(graceCta().open, false);
+    assert.equal(f.p.video.paused, false, 'the film plays meanwhile');
+    answer(204);
+    await settle();
+    assert.equal(f.starts().length, 1);
+    f.p.video.currentTime = 1230;
+    await settle();
+    const next = await f.deliver();
+    assert.equal(next.currentTime, 1230);
+});
+
+test('film: closed and paused while it is asked for -- the new player is paused too', async (t) => {
+    let answer;
+    const f = await mountFilm(t, { film: new Promise((r) => { answer = r; }) });
+    f.press();
+    cancel();
+    await settle();
+    f.p.video.pause();
+    await settle();
+    answer(204);
+    await settle();
+    await f.deliver();
+    assert.deepEqual(f.played, []);
+});
+
+test('film: Next while it is asked for -- this file is not started again', async (t) => {
+    let answer;
+    const f = await mountFilm(t, {
+        film: new Promise((r) => { answer = r; }),
+        prepare: (page) => {
+            Object.assign(page.video.dataset, { nextItemId: 'i2', nextPath: 'ep2.mkv', nextKind: 'episode' });
+            // What canMoveOn looks for.
+            page.container.insertAdjacentHTML('beforeend', '<div id="content"></div>');
+            page.container.querySelector('form.stream-video').setAttribute('data-async-target', '#content');
+        },
+    });
+    f.press();
+    keydown('n');
+    await settle();
+    answer(204);
+    await settle();
+    assert.deepEqual(f.starts().map((b) => b['item-id']), ['i2'], 'the next file\'s start, and no other');
+});
+
+test('film: the whole file inside the window -- no popup and no lock, whatever the time', async (t) => {
+    const { p, clock } = await mountLabelled(t, (page) => filmDialog(page, NEED_PLAN, 2147483647));
+    const activity = createPlayerActivity(document);
+    t.after(() => activity.stop());
+    publishPlayerLabel(CAP_LABEL);
+    await filmPlays(p, clock, 7000);
+    await filmStalls(p, clock);
+    assert.equal(graceCta().open, false);
+    assert.equal(activity.inGrace(), true);
+    assert.equal(activity.graceOfferDue(), false);
+    assert.ok(bufferingPill(p), 'fixture: it buffers');
+    assert.equal(lockButton(p), null);
+});
+
+test('film: a popup without a close button -- Esc is "dismiss", and space on its button is the button\'s', async (t) => {
+    const { p, log } = await mountFilm(t, { action: NEED_PLAN });
+    const space = new dom.window.KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    document.querySelector('.grace-cta-continue').dispatchEvent(space);
+    await settle();
+    assert.equal(space.defaultPrevented, false);
+    assert.equal(graceClick(p), undefined, 'not Play');
+    assert.equal(cancel().defaultPrevented, true);
+    await settle();
+    assert.equal(graceCta().open, false);
+    assert.equal(graceClick(p).data.action, 'dismiss');
+    assert.equal(log.play, 1, 'the film goes on');
 });

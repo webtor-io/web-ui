@@ -1,4 +1,5 @@
-"""Render the Stremio paywall clips: pub/stremio/paywall-<lang>.mp4.
+"""Render the Stremio paywall clips: pub/stremio/paywall-<lang>.mp4 and, for a
+viewer whose free trial is spent, paywall-<lang>-plan.mp4.
 
 A free viewer who clicks a stream in the Stremio addon that only Webtor's
 servers could play is redirected to this clip (handlers/stremio/paywall.go).
@@ -7,10 +8,11 @@ Two screens, 12 s, 1280x720:
   1. "This stream plays through Webtor's servers" / "To watch it, you need a
      paid Webtor plan";
   2. "Start a free trial", "webtor.io/trial" with a QR code for a phone, and
-     the small print about using the same email or Patreon account.
+     the small print about using the same email or Patreon account; in the
+     -plan clip "Choose a plan" and "webtor.io/donate".
 
-Every word comes from the stremio.paywall.* keys in locales/<lang>.json, one
-clip per locale file. The clip carries no numbers — trial length, speed,
+Every word comes from the stremio.paywall.* keys in locales/<lang>.json, two
+clips per locale file. The clip carries no numbers — trial length, speed,
 price live in the offer catalog, and the clip cannot follow them.
 
 Usage, from the web-ui root (see docs/stremio.md, "The paywall clip"):
@@ -67,9 +69,12 @@ CJK_LANGS = {"zh"}
 # test recomputes the digest with the same order and format, so a changed
 # translation that was not re-rendered fails there.
 KEYS = ["title", "needsPlan", "trial", "open", "sameAccount"]
+# The file name's suffix -> the page the clip leads to and the key of the headline
+# over it, which stands in KEYS in place of "trial".
+VARIANTS = {"": ("trial", "trial"), "-plan": ("donate", "plan")}
 DEFAULT_LANG = "en"
 SITE = "https://webtor.io"
-SHORT = "webtor.io/trial"
+SHORT = "webtor.io/"
 # Must match handlers/trial PaywallUTM.
 UTM = "utm_source=stremio&utm_medium=video&utm_campaign=paywall"
 DIGEST_MARKER = "webtor-paywall-src:"
@@ -93,16 +98,18 @@ LOGO_PINK = (0xF6, 0x70, 0xB3)  # assets/src/images/logo-night.svg
 LOGO_DARK = (0x0F, 0x17, 0x2A)
 
 
-def qr_url(lang: str) -> str:
+def qr_url(lang: str, page: str) -> str:
     prefix = "" if lang == DEFAULT_LANG else "/" + lang
-    return f"{SITE}{prefix}/trial?{UTM}"
+    return f"{SITE}{prefix}/{page}?{UTM}"
 
 
-def source_digest(texts: dict, lang: str) -> str:
+def source_digest(texts: dict, lang: str, variant: str) -> str:
+    page, headline = VARIANTS[variant]
     h = hashlib.sha256()
     for k in KEYS:
+        k = headline if k == "trial" else k
         h.update(f"stremio.paywall.{k}={texts[k]}\n".encode())
-    h.update(f"qr={qr_url(lang)}\n".encode())
+    h.update(f"qr={qr_url(lang, page)}\n".encode())
     return h.hexdigest()
 
 
@@ -165,7 +172,7 @@ def comfortaa(size: float) -> ImageFont.FreeTypeFont:
 def check_glyphs(texts: dict, lang: str):
     """Fail on a character the font cannot draw rather than render a box."""
     cmap = TTFont(str(_CJK_FONT or _INTER)).getBestCmap()
-    for k in KEYS:
+    for k in texts:
         for ch in texts[k]:
             if ch not in " \u00a0" and ord(ch) not in cmap:
                 sys.exit(f"{lang}: stremio.paywall.{k} has {ch!r} (U+{ord(ch):04X}), which the font has no glyph for")
@@ -381,10 +388,11 @@ def qr_card(url: str, target: int) -> Image.Image:
     return card
 
 
-def screen2(texts, lang) -> Image.Image:
+def screen2(texts, lang, variant) -> Image.Image:
+    page, headline = VARIANTS[variant]
     im = canvas()
     margin = 96
-    card = qr_card(qr_url(lang), 344)
+    card = qr_card(qr_url(lang, page), 344)
     card_x = W - margin - card.width
     col_w = card_x - margin - 64
     lockup_top, lockup_icon = 72, 44
@@ -397,9 +405,9 @@ def screen2(texts, lang) -> Image.Image:
     mid = (lockup_top + lockup_icon + note_top) / 2
     card_y = round(mid - card.height / 2)
 
-    tf, ts, tl = fit(texts["trial"], 800, col_w, 2, 58, 38, "trial")
+    tf, ts, tl = fit(texts[headline], 800, col_w, 2, 58, 38, headline)
     of, os_, ol = fit(texts["open"], 500, col_w, 2, 30, 22, "open")
-    uf, us, ul = fit(SHORT, 800, col_w, 1, 72, 48, "short link")
+    uf, us, ul = fit(SHORT + page, 800, col_w, 1, 72, 48, "short link")
     gap_t, gap_u = 28, 10
     left_h = block_height(len(tl), ts, tf) + gap_t + block_height(len(ol), os_, of) + gap_u + block_height(1, us, uf)
     y = mid - left_h / 2
@@ -407,12 +415,11 @@ def screen2(texts, lang) -> Image.Image:
     lockup(im, margin, lockup_top, lockup_icon, 52, centred=False)
     y = text_block(im, tl, tf, ts, margin, y, None, align="left", grad=(PINK, PURPLE_L))
     y = text_block(im, ol, of, os_, margin, y + gap_t, SUB, align="left")
-    # "webtor.io/" white, "trial" pink, like the wordmark.
+    # "webtor.io/" white, the page pink, like the wordmark.
     d = ImageDraw.Draw(im)
     uy = (y + gap_u) * S
-    head, tail = SHORT.rsplit("/", 1)
-    d.text((margin * S, uy), head + "/", font=uf, fill=TEXT)
-    d.text((margin * S + d.textlength(head + "/", font=uf), uy), tail, font=uf, fill=PINK)
+    d.text((margin * S, uy), SHORT, font=uf, fill=TEXT)
+    d.text((margin * S + d.textlength(SHORT, font=uf), uy), page, font=uf, fill=PINK)
     if note_top < card_y + card.height + 24:
         sys.exit(f"{lang}: the small print would overlap the QR code")
     text_block(im, nl_note, nf_note, ns_note, margin, note_top, SUB, align="left", lh=1.35)
@@ -482,7 +489,7 @@ def locales() -> dict:
     for p in sorted((ROOT / "locales").glob("??.json")):
         d = json.loads(p.read_text(encoding="utf-8"))
         texts = {}
-        for k in KEYS:
+        for k in KEYS + ["plan"]:
             v = d.get("stremio.paywall." + k)
             if not isinstance(v, str) or not v.strip():
                 sys.exit(f"{p.name}: stremio.paywall.{k} is missing")
@@ -495,7 +502,7 @@ def main():
     global _INTER, _COMFORTAA, _CJK_FONT
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--lang", action="append", help="render only this language (repeatable)")
-    ap.add_argument("--frames", type=Path, help="also save each screen as <lang>-1.png / <lang>-2.png here")
+    ap.add_argument("--frames", type=Path, help="also save each screen as <lang>-1.png, <lang>-2.png and <lang>-plan-2.png here")
     args = ap.parse_args()
     if shutil.which(ffmpeg_cmd()[0]) is None:
         sys.exit(f"{ffmpeg_cmd()[0]} not found; set FFMPEG (see the docstring)")
@@ -514,15 +521,18 @@ def main():
             texts = all_texts[lang]
             _CJK_FONT = noto_sc_path() if lang in CJK_LANGS else None
             check_glyphs(texts, lang)
-            s1, s2 = Path(tmp) / f"{lang}-1.png", Path(tmp) / f"{lang}-2.png"
+            s1 = Path(tmp) / f"{lang}-1.png"
             screen1(texts).save(s1)
-            screen2(texts, lang).save(s2)
             if args.frames:
                 shutil.copy(s1, args.frames / s1.name)
-                shutil.copy(s2, args.frames / s2.name)
-            out = OUT_DIR / f"paywall-{lang}.mp4"
-            size = encode(s1, s2, out, source_digest(texts, lang), lang)
-            print(f"{out.relative_to(ROOT)}: {size} bytes")
+            for variant in VARIANTS:
+                s2 = Path(tmp) / f"{lang}{variant}-2.png"
+                screen2(texts, lang, variant).save(s2)
+                if args.frames:
+                    shutil.copy(s2, args.frames / s2.name)
+                out = OUT_DIR / f"paywall-{lang}{variant}.mp4"
+                size = encode(s1, s2, out, source_digest(texts, lang, variant), lang)
+                print(f"{out.relative_to(ROOT)}: {size} bytes")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,9 @@ import (
 	uuid "github.com/satori/go.uuid"
 	log "github.com/sirupsen/logrus"
 	"github.com/urfave/cli"
+	proto "github.com/webtor-io/claims-provider/proto"
 	cs "github.com/webtor-io/common-services"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -22,14 +24,17 @@ import (
 
 // Interfaces for testability
 type reaperVault interface {
-	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error
+	RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (rewardReturned bool, err error)
 	RemoveResource(ctx context.Context, resourceID string) error
 	UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels.UserVP, error)
+	SettleRewards(ctx context.Context, known map[uuid.UUID]bool) (dated, settled int, err error)
 }
 
-// reaperClaims answers what Vault balance a user's claims grant right now.
+// reaperClaims answers what a user's claims grant right now: the Vault balance,
+// and whether the account is free with a trial copy to take.
 type reaperClaims interface {
 	Points(user *auth.User) (*float64, error)
+	VaultTry(user *auth.User) (bool, error)
 }
 
 type claimsPoints struct {
@@ -37,10 +42,23 @@ type claimsPoints struct {
 }
 
 // errPassUnknown: the claims could not read the gift pass, so their points
-// may lack the gift's. The resync takes it as a failed lookup.
+// may lack the gift's. It is taken as a failed lookup.
 var errPassUnknown = errors.New("claims could not read the gift pass")
 
 func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
+	d, err := c.get(user)
+	if err != nil {
+		return nil, err
+	}
+	return vault.PointsFromClaims(d), nil
+}
+
+func (c *claimsPoints) VaultTry(user *auth.User) (bool, error) {
+	d, err := c.get(user)
+	return !claims.Paid(d) && claims.TrialTerms(d, proto.TrialKind_TRIAL_KIND_VAULT) != nil, err
+}
+
+func (c *claimsPoints) get(user *auth.User) (*claims.Data, error) {
 	d, err := c.cl.Get(&claims.Request{Email: user.Email, PatreonUserID: user.PatreonUserID})
 	if err != nil {
 		return nil, err
@@ -48,11 +66,11 @@ func (c *claimsPoints) Points(user *auth.User) (*float64, error) {
 	if claims.PassUnknown(d) {
 		return nil, errPassUnknown
 	}
-	return vault.PointsFromClaims(d), nil
+	return d, nil
 }
 
 type reaperNotification interface {
-	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource) error
+	SendTransferTimeout(to string, userID uuid.UUID, r *vaultModels.Resource, rewardReturned bool) error
 	SendExpired(to string, userID uuid.UUID, r *vaultModels.Resource) error
 }
 
@@ -61,6 +79,8 @@ type reaperStore interface {
 	GetResourcePledgesWithUsers(ctx context.Context, resourceID string) ([]vaultModels.Pledge, error)
 	GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error)
 	GetUserVPsWithPledges(ctx context.Context) ([]vaultModels.UserVP, error)
+	RepairFunding(ctx context.Context) ([]string, error)
+	GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error)
 }
 
 // pgReaperStore wraps *pg.DB to implement reaperStore
@@ -82,6 +102,14 @@ func (s *pgReaperStore) GetUserVPsWithPledges(ctx context.Context) ([]vaultModel
 
 func (s *pgReaperStore) GetGhostResources(ctx context.Context) ([]vaultModels.Resource, error) {
 	return vaultModels.GetGhostResources(ctx, s.db)
+}
+
+func (s *pgReaperStore) RepairFunding(ctx context.Context) ([]string, error) {
+	return vaultModels.RepairFunding(ctx, s.db)
+}
+
+func (s *pgReaperStore) GetResource(ctx context.Context, resourceID string) (*vaultModels.Resource, error) {
+	return vaultModels.GetResource(ctx, s.db, resourceID)
 }
 
 type reaper struct {
@@ -226,7 +254,26 @@ func (r *reaper) Close() {
 func (r *reaper) run(ctx context.Context) {
 	// First, so the pledges it defunds start their expire period now and
 	// not an hour later.
-	r.resyncUserVP(ctx)
+	known := r.resyncUserVP(ctx)
+
+	// On the balances as they are now, and before the list below: the copies it
+	// ends go with this run. After a failure the trial pledges stay funded until
+	// the next one.
+	if dated, settled, err := r.vault.SettleRewards(ctx, known); err != nil {
+		log.WithError(err).Warn("failed to settle vault rewards")
+	} else {
+		log.WithField("dated", dated).WithField("settled", settled).Info("vault rewards settled")
+	}
+
+	// Before anything is deleted: a wrong count marks a paid copy as expired.
+	repaired, err := r.store.RepairFunding(ctx)
+	if err != nil {
+		log.WithError(err).Warn("failed to recount funding, nothing is reaped")
+		return
+	}
+	if len(repaired) > 0 {
+		log.WithField("count", len(repaired)).WithField("resource_ids", repaired).Info("recounted funding")
+	}
 
 	resources, err := r.store.GetExpiredResources(ctx, r.expirePeriod, r.abandonedExpirePeriod, r.transferTimeoutPeriod)
 	if err != nil {
@@ -268,16 +315,24 @@ func (r *reaper) run(ctx context.Context) {
 // view) and not a wave of cancellations, and nothing is changed. A user whose
 // claims cannot be fetched, or whose gift pass the claims could not read, is
 // skipped, never read as free; the final line counts them in skipped.
-func (r *reaper) resyncUserVP(ctx context.Context) {
+//
+// It returns the users whose balance is now what this run's claims give, none
+// when the claims look broken: SettleRewards deletes nobody else's trial copy.
+func (r *reaper) resyncUserVP(ctx context.Context) map[uuid.UUID]bool {
 	if r.claims == nil {
-		return
+		return nil
 	}
 	vps, err := r.store.GetUserVPsWithPledges(ctx)
 	if err != nil {
 		log.WithError(err).Warn("failed to get user balances for resync")
-		return
+		return nil
 	}
-	var stale []*auth.User
+	known := map[uuid.UUID]bool{}
+	type balance struct {
+		u      *auth.User
+		points *float64
+	}
+	var stale []balance
 	drops, skipped := 0, 0
 	for i := range vps {
 		vp := &vps[i]
@@ -300,25 +355,31 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 			continue
 		}
 		if pointsEqual(vp.Total, points) {
+			known[u.ID] = true
 			continue
 		}
 		if vault.PointsLowered(vp.Total, points) {
 			drops++
 		}
-		stale = append(stale, u)
+		stale = append(stale, balance{u, points})
 	}
 	if drops > r.maxVPDrops {
 		log.WithField("drops", drops).
 			WithField("max_drops", r.maxVPDrops).
 			WithField("checked", len(vps)).
 			Error("balance resync would lower more balances than allowed, claims look broken; nothing changed")
-		return
+		return nil
 	}
-	for _, u := range stale {
+	for _, b := range stale {
+		u := b.u
 		vp, err := r.vault.UpdateUserVP(ctx, u)
 		if err != nil {
 			log.WithError(err).WithField("user_id", u.ID).Warn("failed to resync user balance")
 			continue
+		}
+		// UpdateUserVP reads the claims itself and may keep the balance.
+		if vp != nil && pointsEqual(vp.Total, b.points) {
+			known[u.ID] = true
 		}
 		l := log.WithField("user_id", u.ID)
 		if vp != nil && vp.Total != nil {
@@ -331,6 +392,7 @@ func (r *reaper) resyncUserVP(ctx context.Context) {
 		WithField("lowered", drops).
 		WithField("skipped", skipped).
 		Info("balance resync done")
+	return known
 }
 
 func pointsEqual(a, b *float64) bool {
@@ -384,6 +446,18 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 		WithField("is_transfer_timeout", isTransferTimeout).
 		Info("processing resource")
 
+	// The list was read at the start of the run, and letters go out in
+	// between: a new pledge or a copy that has arrived writes the row.
+	now, err := r.store.GetResource(ctx, resource.ResourceID)
+	if err != nil {
+		log.WithError(err).WithField("resource_id", resource.ResourceID).Warn("failed to read resource again, skipping it")
+		return
+	}
+	if now == nil || !now.UpdatedAt.Equal(resource.UpdatedAt) {
+		log.WithField("resource_id", resource.ResourceID).Info("resource changed since it was listed, left to the next run")
+		return
+	}
+
 	// Get all pledges for this resource with user information
 	pledges, err := r.store.GetResourcePledgesWithUsers(ctx, resource.ResourceID)
 	if err != nil {
@@ -414,9 +488,19 @@ func (r *reaper) reapResource(ctx context.Context, resource vaultModels.Resource
 	log.WithField("resource_id", resource.ResourceID).Info("deleted resource")
 }
 
+// vaultTry: the account can take a trial copy again. A failure costs it only the
+// wording of the letter.
+func (r *reaper) vaultTry(u *models.User) bool {
+	try, err := r.claims.VaultTry(&auth.User{ID: u.UserID, Email: u.Email, PatreonUserID: u.PatreonUserID})
+	if err != nil {
+		log.WithError(err).WithField("user_id", u.UserID).Warn("failed to get claims for a letter")
+	}
+	return err == nil && try
+}
+
 func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.Pledge, resource vaultModels.Resource, isTransferTimeout bool) {
 	// Remove pledge
-	err := r.vault.RemovePledge(ctx, &pledge)
+	returned, err := r.vault.RemovePledge(ctx, &pledge)
 	if err != nil {
 		log.WithError(err).
 			WithField("resource_id", resource.ResourceID).
@@ -445,14 +529,17 @@ func (r *reaper) removePledgeAndNotify(ctx context.Context, pledge vaultModels.P
 	// the check.
 	addr := notification.RecipientEmail(pledge.User.Email, pledge.User.NotificationEmail)
 
-	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout)
+	// The letter that a transfer failed says a trial copy can be taken again, not
+	// that points are back, so that has to be true.
+	rewardReturned := isTransferTimeout && returned && r.vaultTry(pledge.User)
+	r.sendNotification(addr, pledge.UserID, resource, isTransferTimeout, rewardReturned)
 }
 
-func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout bool) {
+func (r *reaper) sendNotification(email string, userID uuid.UUID, resource vaultModels.Resource, isTransferTimeout, rewardReturned bool) {
 	var err error
 	var action string
 	if isTransferTimeout {
-		err = r.notification.SendTransferTimeout(email, userID, &resource)
+		err = r.notification.SendTransferTimeout(email, userID, &resource, rewardReturned)
 		action = "transfer timeout"
 	} else {
 		err = r.notification.SendExpired(email, userID, &resource)

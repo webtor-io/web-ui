@@ -25,8 +25,9 @@ function writeCollapsed(collapsed) {
 
 // How many people actually see the card is the question that decides whether
 // it deserves more surfaces, so the impression is reported here rather than
-// inferred from home-page views: the card renders for a narrow slice of them
-// (signed in, account under two weeks old, steps outstanding).
+// inferred from home-page views: the card renders only for signed-in accounts
+// with steps outstanding, in the control arm only for new ones, in treatment
+// only for those that have not hidden it.
 //
 // done/total/locked ride along so free and paid impressions stay separable and
 // so we can tell "seen at 1/3" from "seen at 3/3".
@@ -37,7 +38,8 @@ function writeCollapsed(collapsed) {
 let impressionReported = false;
 
 function trackImpression(root) {
-    if (impressionReported || !window.umami) {
+    // A card the arbiter hid (lib/hint.js) was not seen.
+    if (impressionReported || !window.umami || root.closest('[data-hint-hidden]')) {
         return;
     }
     impressionReported = true;
@@ -45,6 +47,7 @@ function trackImpression(root) {
         done: Number(root.dataset.onboardingDone || 0),
         total: Number(root.dataset.onboardingTotal || 0),
         locked: Number(root.dataset.onboardingLocked || 0),
+        arm: root.dataset.onboardingArm,
     });
 }
 

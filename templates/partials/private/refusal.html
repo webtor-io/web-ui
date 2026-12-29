@@ -30,7 +30,7 @@
     {{- end }}
     {{- if .Data.SignIn }}
     <div class="mt-4 flex justify-end">
-        <a href="{{ langPath $.Lang "/login" }}?return-url={{ langPath $.Lang $.Path }}" class="btn btn-sm btn-soft-cyan" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
+        <a href="{{ langPath $.Lang "/login" }}?from=private&return-url={{ langPath $.Lang $.Path }}" class="btn btn-sm btn-soft-cyan" data-async-target="main">{{ t $.Lang "private.page.signIn" }}</a>
     </div>
     {{- else if .Data.Upload }}
     <form action="{{ langPath $.Lang "/" }}" method="post" enctype="multipart/form-data" data-async-target="{{ .Data.Target }}"{{ if ne .Data.Target "main" }} data-async-push-state="false"{{ end }} class="mt-4 flex justify-end">

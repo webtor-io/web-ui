@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"path"
 	"sort"
 	"time"
 
@@ -54,7 +55,9 @@ func (wh *WatchHistory) Progress() int {
 	return p
 }
 
-// DisplayName returns the enriched title or torrent name.
+// DisplayName returns the enriched title, the torrent name, or else the file's
+// name: a position merged from a guest library may belong to a torrent that has
+// no torrent_resource row and no recognised title.
 func (wh *WatchHistory) DisplayName() string {
 	if wh.Title != "" {
 		return wh.Title
@@ -62,7 +65,7 @@ func (wh *WatchHistory) DisplayName() string {
 	if wh.Torrent != nil && wh.Torrent.Name != "" {
 		return wh.Torrent.Name
 	}
-	return ""
+	return path.Base(wh.Path)
 }
 
 // The one rule for "this file has been watched". Two ways to get there,
@@ -475,10 +478,15 @@ func GetWatchedPaths(ctx context.Context, db *pg.DB, userID uuid.UUID, resourceI
 	return result, nil
 }
 
-func DeleteWatchHistory(ctx context.Context, db *pg.DB, userID uuid.UUID, resourceID string, path string) error {
+// DeleteWatchHistory forgets what a user has played of a resource: every file's
+// position and watched flag. All of them, not the file on the card alone: with
+// one episode of a series left, GetRecentlyWatched would offer the next one and
+// the card would be back. The marks by title (movie_status, episode_status,
+// series_status) stay.
+func DeleteWatchHistory(ctx context.Context, db *pg.DB, userID uuid.UUID, resourceID string) error {
 	_, err := db.Model((*WatchHistory)(nil)).
 		Context(ctx).
-		Where("user_id = ? AND resource_id = ? AND path = ?", userID, resourceID, path).
+		Where("user_id = ? AND resource_id = ?", userID, resourceID).
 		Delete()
 	if err != nil {
 		return errors.Wrap(err, "failed to delete watch history")

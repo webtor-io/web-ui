@@ -8,6 +8,7 @@ import (
 	"github.com/webtor-io/web-ui/services/auth"
 	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/nextstep"
 )
 
 // userSettingsContextKey is the gin-context key the user-settings
@@ -80,7 +81,10 @@ type Context struct {
 	Data      any
 	CSRF      string
 	SessionID string
-	ErrKey    string
+	// KeepSession: the page is to ask for the session's full life
+	// (session.KeepPath, layouts/main.html).
+	KeepSession bool
+	ErrKey      string
 	// ErrArgs are the numbers the ErrKey message quotes, nil for a message
 	// that quotes none (every key but error.hash_length).
 	ErrArgs      *ErrArgs
@@ -103,6 +107,10 @@ type Context struct {
 	OpenInstance bool
 	// Vault reports whether the vault service is configured.
 	Vault bool
+	// NxBucket and Arm are the request's next-steps assignment; -1 means no
+	// bucket (no session id). Arm is never empty.
+	NxBucket int
+	Arm      string
 	// UnreadNotifications is the signed-in user's unread notification
 	// count, populated by the middleware in serve.go. Zero for anonymous
 	// requests and for any request that middleware did not run on.
@@ -171,12 +179,15 @@ func NewContext(c *gin.Context) *Context {
 	}
 	settings := GetUserSettings(c)
 
+	a := nextstep.FromContext(c.Request.Context())
+
 	return &Context{
 		CSRF:                sess.CSRF,
 		User:                user,
 		Claims:              cl,
 		ApiClaims:           aCl,
 		SessionID:           sess.ID,
+		KeepSession:         sess.Keep,
 		TierUpdated:         tu,
 		UserSettings:        settings,
 		Lang:                lang,
@@ -184,6 +195,8 @@ func NewContext(c *gin.Context) *Context {
 		SuggestLang:         suggest,
 		OpenInstance:        auth.IsOpenInstance(c),
 		Vault:               vaultEnabled(c),
+		NxBucket:            a.Bucket,
+		Arm:                 a.Arm,
 		UnreadNotifications: unreadNotifications(c),
 		ginCtx:              c,
 	}

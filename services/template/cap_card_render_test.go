@@ -79,7 +79,7 @@ func capCardTemplate(t *testing.T, svc *i18n.Service, o *offer.Offer) *template.
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}`); err != nil {
+	if _, err := tpl.Parse(`{{ define "user_subtitles_view" }}<!--stub-->{{ end }}{{ define "grace/offer" }}{{ end }}`); err != nil {
 		t.Fatal(err)
 	}
 	return tpl

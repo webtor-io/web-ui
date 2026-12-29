@@ -510,7 +510,7 @@ All columns are nullable. Pre-existing rows (added before migration #52) carry N
 
 **Capture sites:**
 - `POST /stremio/addon-url/add` and `/batch-add` — `AddonValidator.ValidateAndFetch` parses the manifest once and persists the snapshot together with the URL. Failures inside `batch-add` are tolerated (snapshot left NULL); single-add still fails the request because that's the user's only feedback signal.
-- `POST /stremio/addon-url/:id/refresh-snapshot` — server-side re-fetch + persist. Returns the new snapshot in JSON. Used by:
+- `POST /stremio/addon-url/:id/refresh-snapshot` — server-side re-fetch + persist (429 past the account's limit, `docs/user_errors.md`, "Limits per visitor"; the lazy backfill ignores it). Returns the new snapshot in JSON. Used by:
   1. The lazy backfill from the Discover client (when `fetchAllManifests` succeeds for an addon whose snapshot is missing or older than 7 days).
   2. The per-addon "Refresh" button in the profile UI.
 

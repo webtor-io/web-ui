@@ -104,10 +104,10 @@ func TestEnPrefixRedirectUncached(t *testing.T) {
 
 // /api/... and /api-credentials/... are API surface on the main host: JSON
 // consumers (the Swagger prefill fetch among them) must not be bounced through
-// a language redirect.
+// a language redirect; nor the fetch that keeps a session (handlers/session).
 func TestAPIPathsBypassLanguageRouting(t *testing.T) {
 	h := langEngine(t, nil)
-	for _, p := range []string{"/api/v1/docs/index.html", "/api-credentials/key"} {
+	for _, p := range []string{"/api/v1/docs/index.html", "/api-credentials/key", "/session/keep"} {
 		if w := langGet(h, "example.com", p, "ru"); w.Code != http.StatusOK {
 			t.Errorf("%s with ru cookie: got %d, want 200 pass-through", p, w.Code)
 		}

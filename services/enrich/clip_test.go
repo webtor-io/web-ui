@@ -47,12 +47,12 @@ func TestEnrichClipSkipsMappers(t *testing.T) {
 					w.WriteHeader(http.StatusInternalServerError)
 					return
 				}
-				_, _ = w.Write([]byte(`{"id":"` + id + `","name":"Evening walk by the river.mp4","files_count":1,` +
+				_, _ = w.Write([]byte(`{"id":"` + id + `","name":"Evening walk by the river WEB-DL.mp4","files_count":1,` +
 					`"link":{"kind":"` + kind + `","host":"posts.example.org"}}`))
 				return
 			case "/resource/" + id + "/list":
 				b, _ := json.Marshal(ra.ListResponse{Count: 1, Items: []ra.ListItem{{Type: ra.ListTypeFile,
-					Name: "Evening walk by the river.mp4", PathStr: "/Evening walk by the river.mp4",
+					Name: "Evening walk by the river WEB-DL.mp4", PathStr: "/Evening walk by the river WEB-DL.mp4",
 					MediaFormat: ra.Video, Size: 52428800}}})
 				_, _ = w.Write(b)
 				return

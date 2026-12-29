@@ -95,6 +95,45 @@ test('failed network stays in the player; interaction and non-player renders use
     assert.equal(p.video.isConnected, true);
 });
 
+// The grace popup's full speed over a living player: its failure is the popup's
+// to say, and the player is nobody's restart again -- its guards and its own
+// recovery work (Player.jsx ownRestart, blocked).
+test('a start whose caller tells its failure: no card, and the player is its own again', async () => {
+    const p = page();
+    const r = p.create({ fetchRender: async () => null });
+    let told = 0;
+    await r.start({ position: { play: true }, onFailed: () => told++ });
+    assert.deepEqual([told, p.failures(), r.engaged, r.failed], [1, 0, false, false]);
+    await r.start({ position: { play: true } });
+    assert.deepEqual([told, p.failures(), r.engaged, r.failed], [1, 1, true, true], 'the next start is an ordinary one');
+});
+
+// The job ended with a card or a question of its own. For a player that is gone the
+// page's visible start shows it; here that start would take away the playing film.
+test('a start whose caller tells its failure: a job that ends in a card is one too, and the film stays', async () => {
+    const p = page();
+    let told = 0;
+    const onFailed = () => told++;
+    await p.create({ fetchRender: async (f, opts) => { opts.onVisibleRequired(); return null; } }).start({ position: { play: true }, onFailed });
+    await p.create({ fetchRender: async () => new p.w.DOMParser().parseFromString('<p>a card</p>', 'text/html') }).start({ position: { play: true }, onFailed });
+    assert.deepEqual([told, p.visible.length, p.failures()], [2, 0, 0]);
+    assert.equal(p.video.isConnected, true);
+});
+
+test('a start on top of another one is told not to have been made, and leaves that one alone', async () => {
+    const p = page();
+    let answer;
+    const r = p.create({ fetchRender: () => new Promise((resolve) => { answer = resolve; }) });
+    const first = r.start();
+    await Promise.resolve();
+    let told = 0;
+    await r.start({ position: { play: true }, onFailed: () => told++ });
+    assert.deepEqual([told, r.engaged], [1, true]);
+    answer(null);
+    await first;
+    assert.deepEqual([told, p.failures()], [1, 1]);
+});
+
 test('a fixed seek/decoder position survives detach and a failed retry; play intent comes from the retry', async (t) => {
     const p = page(); t.after(() => p.w.dispatchEvent(new p.w.CustomEvent('player_ready')));
     let attempts = 0;

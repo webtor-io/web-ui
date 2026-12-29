@@ -27,6 +27,24 @@ function navigate(href) {
     window.location.assign(u.href);
 }
 
+// A toast, or a line under the form inside a modal dialog (Discover's load
+// cards): the dialog and its backdrop are painted over every toast.
+function sayRefused(form, text) {
+    if (!form?.closest?.('dialog[open]')) {
+        window.toast?.error(text, 6000);
+        return;
+    }
+    let line = form.nextElementSibling;
+    if (!line?.matches('[data-refused]')) {
+        line = document.createElement('p');
+        line.className = 'text-sm text-error mt-3';
+        line.setAttribute('role', 'alert');
+        line.setAttribute('data-refused', '');
+        form.after(line);
+    }
+    line.textContent = text;
+}
+
 async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     let target;
     if (typeof targetSelector === 'string' || targetSelector instanceof String) {
@@ -55,6 +73,11 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     }
     if (!fetchParams) fetchParams = {};
     if (!fetchParams.headers) fetchParams.headers = {};
+    // What comes back is put into the page and its scripts run, so it comes
+    // from this site only: the browser refuses another one's address, and a
+    // redirect to one, before anything is sent there. As with no network,
+    // the page stays as it is.
+    fetchParams.mode = 'same-origin';
     fetchParams.headers = Object.assign(fetchParams.headers, {
         'X-Requested-With': 'XMLHttpRequest',
         'X-Layout': layout,
@@ -112,6 +135,21 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
         }
         return res;
     }
+    // 429 in JSON: a limiter turned this visitor away (web.RefuseTooMany). A
+    // form keeps the page, a playing video and what was typed in it, and says
+    // why; its file pickers are emptied, or the same file picked again would
+    // fire no change. A GET (/magnet:) is loaded as a document, which the
+    // server answers with the home page and the reason.
+    if (res.status === 429 && (res.headers.get('Content-Type') || '').includes('application/json')) {
+        if (options?.background) return res;
+        if ((fetchParams.method || 'GET').toUpperCase() === 'GET') {
+            navigate(url);
+        } else {
+            this?.querySelectorAll?.('input[type=file]').forEach((i) => { i.value = ''; });
+            sayRefused(this, JSON.parse(text).error);
+        }
+        return res;
+    }
     // 406: the page at this URL has no fragment by the name this block asked
     // for (services/template HTML) -- the block is another page's: a status
     // renewal that fired while a click was already taking the tab elsewhere,
@@ -126,8 +164,11 @@ async function asyncFetch(url, targetSelector, fetchParams, params, options) {
     }
     const fragments = parseFragments(text);
     loadAsyncView(target, fragments.main ?? text, options);
+    // A rendered page carries every fragment asked for, an empty one too
+    // (services/template HTML). One that is missing means a bare error: what
+    // it would replace, the navbar first of all, stays.
     for (const f of updateFields) {
-        params.update(f, f in fragments ? fragments[f] : null);
+        if (f in fragments) params.update(f, fragments[f]);
     }
     return res;
 }
@@ -182,8 +223,9 @@ async function async(selector, params = {}, scope = null) {
         el.addEventListener(params.event, async function(e) {
             // A link opened in a new tab, downloaded, or already cancelled is
             // the browser's: not held, not stopped (lib/leftToBrowser.js).
-            // A form's submit is taken whatever the keys.
-            if (e.type === 'click' && leftToBrowser(e, this)) return;
+            // A form's submit is taken whatever the keys, unless cancelled:
+            // onsubmit="return confirm(...)" answered with "no".
+            if (e.type === 'click' ? leftToBrowser(e, this) : e.defaultPrevented) return;
             e.preventDefault();
             e.stopPropagation();
             // A job-start button that is already working swallows the second
@@ -214,7 +256,7 @@ async function async(selector, params = {}, scope = null) {
             const options = { noScroll: inPlace, keepJobs: inPlace };
             const targetSelector = this.getAttribute('data-async-target');
             const target = document.querySelector(targetSelector);
-            const layout = target.getAttribute('data-async-layout');
+            const layout = target?.getAttribute('data-async-layout'); // none: asyncFetch falls back to main
             let {url, fetchParams} = params.fetchParams.call(this);
             const push = function(url, fetchParams) {
                 if (!history) return;

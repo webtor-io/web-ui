@@ -3,6 +3,7 @@ package data_export
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -107,5 +108,116 @@ func TestExportCollections(t *testing.T) {
 	}
 	if len(items) != 2 || items[0].ResourceID != r2 || items[1].ResourceID != r1 || !items[0].AddedAt.Before(items[1].AddedAt) {
 		t.Errorf("Kids' items: %+v, want r2, then r1", items)
+	}
+}
+
+// The onboarding marks are in the export when the account has them, and are
+// left out when it does not.
+func TestExportCarriesTheOnboardingMarks(t *testing.T) {
+	ctx := context.Background()
+	db := pgtest.Start(t)
+	for _, marked := range []bool{true, false} {
+		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The settings row is there either way.
+		if err := models.SetUserSettingsOnboardingHidden(ctx, db, u.UserID, marked); err != nil {
+			t.Fatal(err)
+		}
+		if marked {
+			if err := models.MarkOnboardingDone(ctx, db, u.UserID, u.Tier); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if u, err = models.GetUserByID(ctx, db, u.UserID); err != nil {
+			t.Fatal(err)
+		}
+		exp, err := Build(ctx, db, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(exp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var top struct {
+			User         map[string]json.RawMessage `json:"user"`
+			UserSettings map[string]json.RawMessage `json:"user_settings"`
+		}
+		if err := json.Unmarshal(b, &top); err != nil {
+			t.Fatal(err)
+		}
+		if top.UserSettings == nil {
+			t.Fatalf("marked %v: no user_settings in the export", marked)
+		}
+		if _, ok := top.User["onboarding_done_at"]; ok != marked {
+			t.Errorf("marked %v: user.onboarding_done_at present = %v", marked, ok)
+		}
+		if _, ok := top.UserSettings["onboarding_hidden_at"]; ok != marked {
+			t.Errorf("marked %v: user_settings.onboarding_hidden_at present = %v", marked, ok)
+		}
+	}
+}
+
+// The export carries the account's own rewards. Bucket 0 is a bucket, not a
+// missing one; an account without rewards has an empty list, not null.
+func TestExportRewards(t *testing.T) {
+	ctx := context.Background()
+	db := pgtest.Start(t)
+	ends := time.Date(2027, 1, 5, 12, 0, 0, 0, time.UTC)
+	id, file, zero, rate := "4000000000000000000000000000000000000001", "c1", 0, uint64(40)
+	for _, c := range []struct {
+		name string
+		r    *models.Reward
+		want map[string]any
+	}{
+		{"finished, on a file, at a rate", &models.Reward{ResourceID: &id, ContentID: &file, EndsAt: &ends, NxBucket: &zero, Days: 3, Rate: &rate}, map[string]any{
+			"kind": "vault", "resource_id": id, "content_id": file, "ends_at": "2027-01-05T12:00:00Z", "nx_bucket": 0.0, "days": 3.0, "rate": 40.0}},
+		{"not ready, no bucket", &models.Reward{ResourceID: &id, Days: 3}, map[string]any{"kind": "vault", "resource_id": id, "days": 3.0}},
+		{"none", nil, nil},
+	} {
+		u, _, err := models.GetOrCreateUser(ctx, db, uuid.NewV4().String()+"@example.com", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.r != nil {
+			c.r.UserID, c.r.Kind = u.UserID, models.RewardVault
+			if err := models.CreateReward(ctx, db, c.r); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exp, err := Build(ctx, db, u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(exp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var top struct {
+			Rewards []map[string]any `json:"rewards"`
+		}
+		if err := json.Unmarshal(b, &top); err != nil {
+			t.Fatal(err)
+		}
+		if c.r == nil {
+			if top.Rewards == nil || len(top.Rewards) != 0 {
+				t.Errorf("%s: rewards %v, want []", c.name, top.Rewards)
+			}
+			continue
+		}
+		if len(top.Rewards) != 1 {
+			t.Errorf("%s: rewards %v, want the account's one", c.name, top.Rewards)
+			continue
+		}
+		got := top.Rewards[0]
+		if at, err := time.Parse(time.RFC3339, fmt.Sprint(got["started_at"])); err != nil || !at.Equal(c.r.StartedAt) {
+			t.Errorf("%s: started_at %v, want %v", c.name, got["started_at"], c.r.StartedAt)
+		}
+		delete(got, "started_at")
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }

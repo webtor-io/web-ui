@@ -1,0 +1,32 @@
+{{/* What the popup at the end of the free window says (#grace-cta in
+     views/action/stream_video.html) in the offer's frame (docs/uikit.html §29),
+     to all but the control group: this video at full speed to its end while
+     there is a try to have (StreamContent.FilmOffer), or else that full speed
+     takes a subscription. No close button: "Watch at N Mbps" is that answer.
+     The buttons: lib/player/Player.jsx; docs/grace_token.md, "The popup". */}}
+{{ define "grace/offer" -}}
+{{- $l := .Lang }}{{ $d := .Data }}{{ $film := $d.FilmOffer -}}
+<div class="offer-card modal-box bg-w-surface border border-w-line rounded-2xl p-4 max-w-[34rem] outline-none" tabindex="-1" autofocus>
+    <div class="offer-card-in">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>
+        <h4 id="grace-cta-title">{{ if $film }}{{ t $l "reward.film.title" }}{{ else }}{{ tn $l "grace.plan.title" $d.GraceMinutes }}{{ end }}</h4>
+        {{- if not $film }}
+        <p class="offer-card-text">{{ t $l "grace.plan.need" }}</p>
+        <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>{{ t $l "grace.plan.watch" }}</button></div>
+        {{- else if .User | hasAuth }}
+        <p class="offer-card-text">{{ tn $l "reward.film.windowOver" $d.GraceMinutes }} {{ tp $l "reward.film.member" "Rate" $film.Rate }}</p>
+        <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan film-start" data-umami-event="reward-offer-click" data-umami-event-kind="film" data-umami-event-surface="grace">{{ t $l "reward.film.start" }}</button></div>
+        {{- /* A live region is read out only if it was there, empty, before its words. */}}
+        <p class="offer-card-hint film-failed empty:mt-0!" role="status" data-failed="{{ t $l "reward.film.failed" }}"></p>
+        {{- else }}
+        <p class="offer-card-text">{{ tn $l "reward.film.windowOver" $d.GraceMinutes }} {{ tp $l "reward.film.guest" "Rate" $film.Rate }}</p>
+        {{- /* In this tab, and back to this video: a name may hold & and #, so it is escaped before signInURL escapes the whole. */}}
+        <div class="offer-card-act"><a class="btn btn-soft-cyan film-sign-in" href="{{ signInURL $l "film" (printf "/%s?file=%s#action=stream" $d.Resource.ID (urlquery $d.Item.PathStr)) }}" data-umami-event="reward-offer-click" data-umami-event-kind="film" data-umami-event-surface="grace">{{ t $l "reward.film.signIn" }}</a></div>
+        {{- end }}
+    </div>
+    <div class="offer-card-foot">
+        {{ template "offer/speed-cta" withContext . (speedCTA $l (hadTrial .Claims) "grace" (not (not $film))) }}
+        <button type="button" class="grace-cta-continue btn btn-ghost border border-w-line" data-umami-event="grace-continue-slow" data-umami-event-tier="{{ if .User | hasAuth }}free{{ else }}anon{{ end }}">{{ if $d.GraceFreeRateMbps }}{{ tp $l "action.grace.continueWithRate" "Rate" $d.GraceFreeRateMbps }}{{ else }}{{ t $l "action.grace.continue" }}{{ end }}</button>
+    </div>
+</div>
+{{- end }}

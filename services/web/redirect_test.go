@@ -179,3 +179,30 @@ func TestRedirectNonCanonicalDisabled(t *testing.T) {
 		t.Error("expected nil middleware when redirect domain is empty")
 	}
 }
+
+// A sign-in link names its source and, within maxReturnURL, comes back to the
+// page in its language; never to a sign-in page, whose own way back /login
+// already holds.
+func TestSignInURL(t *testing.T) {
+	at1024 := "/" + strings.Repeat("a", 1020) // "/ru" + this = 1024 bytes
+	for _, c := range []struct{ lang, from, ret, want string }{
+		{"", "nav", "/abc", "/login?from=nav&return-url=%2Fabc"},
+		{"ru", "release-sub", "/abc?release_sub=1", "/ru/login?from=release-sub&return-url=%2Fru%2Fabc%3Frelease_sub%3D1"},
+		{"ru", "vault", "/abc?pledge-form=true", "/ru/login?from=vault&return-url=%2Fru%2Fabc%3Fpledge-form%3Dtrue"},
+		{"ru", "nav", at1024, "/ru/login?from=nav&return-url=" + url.QueryEscape("/ru"+at1024)},
+		{"ru", "nav", at1024 + "a", "/ru/login?from=nav"}, // 1025: no way back beats a failed session save
+		{"en", "nav", "", "/login?from=nav"},
+		{"ru", "nav", "/login", "/ru/login?from=nav"},
+		{"en", "nav", "/login?x=1", "/login?from=nav"},
+		{"en", "nav", "/logout", "/login?from=nav"},
+		{"en", "nav", "/auth/verify", "/login?from=nav"},
+		{"en", "nav", "/lib", "/login?from=nav&return-url=%2Flib"},
+	} {
+		if got := SignInURL(c.lang, c.from, c.ret); got != c.want {
+			t.Errorf("SignInURL(%q, %q, %.40q) = %.80q, want %.80q", c.lang, c.from, c.ret, got, c.want)
+		}
+	}
+	if got := (&Helper{}).SignInURL("ru", "nav", "/abc"); got != SignInURL("ru", "nav", "/abc") {
+		t.Errorf("the template helper says %q", got)
+	}
+}

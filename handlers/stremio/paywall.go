@@ -29,7 +29,11 @@ const (
 	paywallURLPath = "/pub/stremio/"
 )
 
-var paywallFile = regexp.MustCompile(`^paywall-([a-z]{2})\.mp4$`)
+var paywallFile = regexp.MustCompile(`^paywall-([a-z]{2}(?:-plan)?)\.mp4$`)
+
+// planClip marks the clip of a viewer whose free trial is spent: it says
+// "choose a plan" and leads to /donate.
+const planClip = "-plan"
 
 // promoSource is the one question resolve asks the offers: what is on sale.
 type promoSource interface {
@@ -40,7 +44,7 @@ type promoSource interface {
 type paywallClips struct {
 	// base is the absolute URL prefix of the clips, on the site's domain.
 	base string
-	// paths maps a language to its clip's file name plus a content digest
+	// paths maps a language, with planClip or not, to its clip's file name plus a content digest
 	// (?v=), so a re-rendered clip is a new URL for every cache on the way.
 	paths map[string]string
 }
@@ -75,7 +79,7 @@ func loadPaywallClips(dir, domain string) (*paywallClips, error) {
 	return p, nil
 }
 
-// Langs lists the languages a clip exists for, sorted.
+// Langs lists the clips by language, sorted.
 func (p *paywallClips) Langs() []string {
 	out := make([]string, 0, len(p.paths))
 	for l := range p.paths {
@@ -86,8 +90,9 @@ func (p *paywallClips) Langs() []string {
 }
 
 // pick is where a free viewer's click goes instead of a 404: the clip in the
-// account's language, English when there is none in it. ok=false keeps the
-// 404, and that happens in three cases:
+// account's language, English when there is none in it; hadTrial picks the one
+// without the free trial. ok=false keeps the 404, and that happens in three
+// cases:
 //
 //   - nothing is on sale (no catalog, no promo plan) — a deployment without
 //     a storefront must not advertise someone else's;
@@ -96,18 +101,18 @@ func (p *paywallClips) Langs() []string {
 //     reports a trial someone can actually begin, and the clip follows the
 //     same rule rather than promise one;
 //   - no clip was rendered for either language.
-func (p *paywallClips) pick(o *offer.Offer, accountLang string) (url, lang string, ok bool) {
+func (p *paywallClips) pick(o *offer.Offer, accountLang string, hadTrial bool) (url, lang string, ok bool) {
 	if o == nil || o.TrialDays <= 0 || p == nil {
 		return "", "", false
 	}
-	lang = accountLang
-	path, found := p.paths[lang]
-	if !found {
-		lang = i18n.DefaultLang
-		path, found = p.paths[lang]
+	suffix := ""
+	if hadTrial {
+		suffix = planClip
 	}
-	if !found {
-		return "", "", false
+	for _, lang := range []string{accountLang, i18n.DefaultLang} {
+		if path, found := p.paths[lang+suffix]; found {
+			return p.base + path, lang, true
+		}
 	}
-	return p.base + path, lang, true
+	return "", "", false
 }

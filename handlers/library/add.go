@@ -8,6 +8,7 @@ import (
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
+	"github.com/webtor-io/web-ui/services/onboarding"
 	"github.com/webtor-io/web-ui/services/web"
 )
 
@@ -17,7 +18,9 @@ func (s *Handler) add(c *gin.Context) {
 		c.Status(http.StatusForbidden)
 		return
 	}
-	err, rID := s.addTorrentToLibrary(c, u)
+	step := web.StepPending(c, onboarding.StepLibrary)
+	rID := c.PostForm("resource_id")
+	err := s.addTorrentToLibrary(c, u, rID)
 	var pe *api.PrivateError
 	if errors.As(err, &pe) {
 		web.RedirectWithError(c, err)
@@ -30,32 +33,26 @@ func (s *Handler) add(c *gin.Context) {
 	if s.jobs != nil {
 		_, _ = s.jobs.Enrich(web.NewContext(c), rID)
 	}
-	web.RedirectWithSuccessAndMessage(c, "toast.addedToLibrary")
+	web.RedirectWithStepDone(c, "toast.addedToLibrary", step)
 }
 
-func (s *Handler) addTorrentToLibrary(c *gin.Context, u *auth.User) (err error, id string) {
-	clms := api.GetClaimsFromContext(c)
+func (s *Handler) addTorrentToLibrary(c *gin.Context, u *auth.User, rID string) error {
 	ctx := c.Request.Context()
-	rID, _ := c.GetPostForm("resource_id")
-	it, err := s.api.LibraryTorrent(ctx, clms, rID)
+	claims := api.GetClaimsFromContext(c)
+	it, err := s.api.LibraryTorrent(ctx, claims, rID)
 	if err != nil {
-		return
+		return err
 	}
 	if it == nil {
-		return errors.New("torrent not found"), id
+		return errors.New("torrent not found")
 	}
 	db := s.pg.Get()
 	if db == nil {
-		return errors.New("no db"), id
+		return errors.New("no db")
 	}
 	if it.Info == nil {
-		err = models.AddLinkToLibrary(ctx, db, u.ID, rID, it.Name, it.Size, it.LinkKind, it.LinkHost)
-	} else {
-		_, err = models.AddTorrentToLibrary(ctx, db, u.ID, rID, it.Info, "", it.TorrentSize)
+		return models.AddLinkToLibrary(ctx, db, u.ID, rID, it.Name, it.Size, it.LinkKind, it.LinkHost)
 	}
-	if err != nil {
-		return
-	}
-
-	return nil, rID
+	_, err = models.AddTorrentToLibrary(ctx, db, u.ID, rID, it.Info, "", it.TorrentSize)
+	return err
 }

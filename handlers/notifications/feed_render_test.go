@@ -79,7 +79,7 @@ func storedBodyFor(t *testing.T, resourceName string) string {
 	err = svc.SendVaulted("user@example.com", uuid.NewV4(), &vaultModels.Resource{
 		ResourceID: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		Name:       resourceName,
-	})
+	}, nil)
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}

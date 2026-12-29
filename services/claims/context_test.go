@@ -90,3 +90,45 @@ func TestPassUnknown(t *testing.T) {
 		}
 	}
 }
+
+func TestHadTrial(t *testing.T) {
+	free := &proto.Tier{Id: 0, Name: "free"}
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want bool
+	}{
+		{"no answer", nil, false},
+		{"no context", &Data{}, false},
+		{"provider older than the field", resp(0, "free", nil), false},
+		{"no provider (makeAdminClaims)", (&Claims{}).makeAdminClaims(), false},
+		{"free, had a trial", &Data{Context: &proto.Context{Tier: free, HadTrial: true}}, true},
+	} {
+		if got := HadTrial(c.d); got != c.want {
+			t.Errorf("%s: HadTrial = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Terms are those of the kind asked for, and there are none without an answer,
+// in an answer older than the field and in the made-up one.
+func TestTrialTerms(t *testing.T) {
+	film := &proto.Trial{Kind: proto.TrialKind_TRIAL_KIND_FILM, Resources: 2, Days: 5}
+	both := &Data{Claims: &proto.Claims{Trials: []*proto.Trial{{Kind: proto.TrialKind_TRIAL_KIND_VAULT, Resources: 1, Days: 3}, film}}}
+	for _, c := range []struct {
+		name string
+		d    *Data
+		want *proto.Trial
+	}{
+		{"no answer", nil, nil},
+		{"no claims", &Data{}, nil},
+		{"no terms", &Data{Claims: &proto.Claims{}}, nil},
+		{"no provider", (&Claims{}).makeAdminClaims(), nil},
+		{"another kind", &Data{Claims: &proto.Claims{Trials: both.Claims.Trials[:1]}}, nil},
+		{"two kinds", both, film},
+	} {
+		if got := TrialTerms(c.d, proto.TrialKind_TRIAL_KIND_FILM); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

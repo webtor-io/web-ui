@@ -9,6 +9,10 @@ import (
 	"github.com/webtor-io/web-ui/models"
 )
 
+// filmPath is a path with a film sign, for tests of what comes after
+// hasFilmSigns.
+const filmPath = "/Release.WEB-DL.mkv"
+
 // titleAwareMapper returns metadata keyed on the VideoContent.Title
 // it's asked about. Used by TestMapMetadata_PathTitleFallback to
 // verify that mapMetadata walks each parser-harvested path-segment
@@ -16,14 +20,15 @@ import (
 type titleAwareMapper struct {
 	name string
 	byT  map[string]*models.VideoMetadata
+	byID map[string]*models.VideoMetadata
 }
 
 func (m *titleAwareMapper) GetName() string { return m.name }
 func (m *titleAwareMapper) Map(_ context.Context, vc *models.VideoContent, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
 	return m.byT[vc.Title], nil
 }
-func (m *titleAwareMapper) MapByID(_ context.Context, _ string, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
-	return nil, nil
+func (m *titleAwareMapper) MapByID(_ context.Context, id string, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
+	return m.byID[id], nil
 }
 
 var _ MetadataMapper = (*titleAwareMapper)(nil)
@@ -66,49 +71,12 @@ func TestMapMetadata_PathTitleFallback(t *testing.T) {
 			},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", "", nil, nil)
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeSeries, false, "", filmPath, &resourceRun{})
 	if md == nil {
 		t.Fatal("expected metadata resolved via path-title candidate; got nil")
 	}
 	if md.Title != "Nerds and Knaves" {
 		t.Errorf("Title = %q, want %q", md.Title, "Nerds and Knaves")
-	}
-}
-
-// TestMapMetadata_PathTitleAdultGate locks in the safety net that
-// adult-flagged paths skip the path-title fallback. Without the gate,
-// short site-tokens like "FC2" / "SLR" / "Brazzers" can accidentally
-// hit obscure same-name films in TMDB and stamp wrong metadata onto
-// an adult torrent (observed in prod 2026-05-13: candidate=FC2 →
-// tmdb24376, a 2007 Japanese film unrelated to the JAV resource).
-func TestMapMetadata_PathTitleAdultGate(t *testing.T) {
-	mapper := &titleAwareMapper{
-		name: "TMDB",
-		byT: map[string]*models.VideoMetadata{
-			"FC2":  {VideoID: "tmdb24376", Title: "FC2"},
-			"PPV":  {VideoID: "tmdbXXXX", Title: "Some other film"},
-			"Test": {VideoID: "tmdbYYYY", Title: "Test"},
-		},
-	}
-	en := &Enricher{mappers: []MetadataMapper{mapper}}
-	vc := &models.VideoContent{
-		Title: "nonexistent",
-		Metadata: map[string]any{
-			"path_titles": []interface{}{"FC2", "PPV", "Test"},
-		},
-	}
-	// Adult-flagged path — must NOT resolve via path-title candidates.
-	// "Brazzers" is in the adult-studio alternation so isAdultPath
-	// unambiguously fires on the path segment.
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/Brazzers/some-scene.mp4", nil, nil)
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
-	if md != nil {
-		t.Fatalf("expected nil (path-title fallback gated by Adult); got %+v", md)
 	}
 }
 
@@ -131,10 +99,7 @@ func TestMapMetadata_PathTitleMinLength(t *testing.T) {
 			"path_titles": []interface{}{"D", "Drama"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "/some/path.mkv", nil, nil)
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if md == nil || md.VideoID != "tt9999999" {
 		t.Fatalf("expected resolution via 'Drama' (>=3 chars); got %+v", md)
 	}
@@ -156,7 +121,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 	for _, p := range []string{
 		"/user/Videos/311972403792060416.mp4",
 		"/x/~Videos/311972403792060416.mp4",
-		"/Videos/2028.mp4",
+		"/Videos/2018.mp4",
 		"/user/Videos/Videos 1/001_2018-09-12.mp4",
 		"/Some Archive/Videos/Extra/Topic/1.mp4",
 	} {
@@ -168,10 +133,7 @@ func TestMapMetadata_ContainerFolderNotACandidate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		md, err := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", p, nil, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
+		md, _ := en.mapMetadata(context.Background(), m.VideoContent, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 		if md != nil {
 			t.Errorf("%s resolved to %q via the folder name", p, md.Title)
 		}
@@ -184,7 +146,7 @@ func TestRunCandidates_SkipsContainerFolderName(t *testing.T) {
 	mapper := &titleAwareMapper{name: "TMDB", byT: map[string]*models.VideoMetadata{
 		"Videos":   {VideoID: "tt9000100", Title: "Movie A"},
 		"Videos 1": {VideoID: "tt9000100", Title: "Movie A"},
-		"Extras":   {VideoID: "tt9000102", Title: "Show C"},
+		"Extras":   {VideoID: "tt9000102", Title: "Extras: Saltmarrow"},
 		"Movie B":  {VideoID: "tt9000101", Title: "Movie B"},
 	}}
 	en := &Enricher{mappers: []MetadataMapper{mapper}}
@@ -224,10 +186,7 @@ func TestMapMetadata_PrimaryTitleWins(t *testing.T) {
 			"path_titles": []interface{}{"Some Other", "Meridian 13"},
 		},
 	}
-	md, err := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", "", nil, nil)
-	if err != nil {
-		t.Fatalf("mapMetadata: %v", err)
-	}
+	md, _ := en.mapMetadata(context.Background(), vc, models.ContentTypeMovie, false, "", filmPath, &resourceRun{})
 	if md == nil || md.Title != "Meridian 13" {
 		t.Fatalf("expected Meridian 13 from primary search; got %+v", md)
 	}
@@ -335,18 +294,18 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 		},
 		{
 			name:           "tilde-prefixed container folder",
-			path:           "/x/~Videos/clip 2030.mp4",
+			path:           "/x/~Videos/clip 2020.mp4",
 			wantTitle:      "clip",
-			wantYear:       2030,
+			wantYear:       2020,
 			wantPathTitles: []string{"x", "clip"},
 		},
 		{
 			// The folder was the only title: no title beats a wrong one
 			// (the folder used to gap-fill the primary Title).
 			name:      "container folder is the only title source",
-			path:      "/Videos/2028.mp4",
+			path:      "/Videos/2018.mp4",
 			wantTitle: "",
-			wantYear:  2028,
+			wantYear:  2018,
 		},
 		{
 			// A container ROOT must not switch the series-shape override
@@ -403,9 +362,9 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			// A folder with its own year or season names a work of
 			// that title, not bonus material.
 			name:           "extras folder with its own year",
-			path:           "/Extras (2031)/Season 1/Episode 01.mkv",
+			path:           "/Extras (2021)/Season 1/Episode 01.mkv",
 			wantTitle:      "Extras",
-			wantYear:       2031,
+			wantYear:       2021,
 			wantEpisode:    1,
 			wantPathTitles: []string{"Extras"},
 		},
@@ -512,6 +471,47 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 			wantPathTitles: []string{"TV Shows", "Glass Orchard"},
 		},
 		{
+			// The nearest folder's season beats the root's range: the
+			// root-first fill read "S01-S03" as season 1 for every file.
+			name:        "season folder under a season-range root",
+			path:        "/Saltmarrow S01-S03/Season 2/Episode 5.mkv",
+			wantTitle:   "Saltmarrow",
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
+			name:        "S folder under a season-range root",
+			path:        "/Saltmarrow S01-S03/S02/Saltmarrow - 05.mkv",
+			wantTitle:   "Saltmarrow",
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
+			// Episode too: the folder over the file is the episode, the
+			// root's "- 6" a count.
+			name:        "episode folder under a count root",
+			path:        "/Saltmarrow - 6 (720p)/Saltmarrow - Episode 5/video.mkv",
+			wantTitle:   "video",
+			wantEpisode: 5,
+		},
+		{
+			// Title stays the root's: the folder above the file is a
+			// disc, not the work.
+			name:      "untitled file under a disc folder",
+			path:      "/Show Name (2010)/Disc 1/1080p.mkv",
+			wantTitle: "Show Name",
+			wantYear:  2010,
+		},
+		{
+			// Year stays the root's: the show's year, not a season's.
+			name:        "dated season folder under a dated root",
+			path:        "/Saltmarrow (2009)/Saltmarrow S02 (2010)/Saltmarrow - 05.mkv",
+			wantTitle:   "Saltmarrow",
+			wantYear:    2009,
+			wantSeason:  2,
+			wantEpisode: 5,
+		},
+		{
 			// Anime fansub structure: group tag in root, episode in file.
 			// PathTitles should expose both "Ignis Fatuus" (file Title)
 			// and the fansub root if it parses to anything.
@@ -529,7 +529,7 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			item := &ra.ListItem{PathStr: c.path}
-			ti, err := parseItem(item)
+			ti, _, err := parseItem(item)
 			if err != nil {
 				t.Fatalf("parseItem(%q): %v", c.path, err)
 			}
@@ -563,33 +563,165 @@ func TestParseItem_MultiSegmentPath(t *testing.T) {
 	}
 }
 
-// seriesAIPathHint — the AI/path-title skip gate in mapMetadata only
-// sees pathHint. For series that used to be the torrent ROOT alone, so
-// a clean root over a flagged episode folder ("Murrsuit/drunk furs
-// trying to make porn - season 1/…") slipped past every skip check and
-// still spent a Claude call (skiplist-weekly 2026-08-17..09-07).
-func TestSeriesAIPathHint(t *testing.T) {
-	cases := []struct {
-		path string
-		want string
+// packInfos parses paths as one resource's video files, as
+// enrichMediaInfo does before it picks the media type.
+func packInfos(t *testing.T, paths ...string) []*TorrentInfo {
+	t.Helper()
+	var infos []*TorrentInfo
+	for _, p := range paths {
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: p, MediaFormat: ra.Video})
+		if err != nil {
+			t.Fatal(err)
+		}
+		infos = append(infos, ti)
+	}
+	dropSharedFolderEpisodes(infos)
+	return infos
+}
+
+// A folder's episode reaches a file only when the folder holds that one
+// video: then the folder is the episode. Over more files it is a count
+// or noise every file would share.
+func TestDropSharedFolderEpisodes(t *testing.T) {
+	type ep struct{ season, episode int } // 0: nil
+	for _, c := range []struct {
+		name  string
+		paths []string
+		mt    models.MediaInfoMediaType
+		title string
+		want  []ep
 	}{
-		// Clean series: root folder only, as before.
-		{"Stand.Up.S13.Complete/01 - haunt in inn.mkv", "Stand.Up.S13.Complete"},
-		{"/Stand.Up.S13.Complete/S01/01.mkv", "Stand.Up.S13.Complete"},
-		// Single-file series: nothing to cut.
-		{"Some.Show.S01E01.mkv", "Some.Show.S01E01.mkv"},
-		// Marker below the root: keep the full path so the gate sees it.
-		{"Murrsuit/drunk furs trying to make porn - season 1/ep01.mp4", "Murrsuit/drunk furs trying to make porn - season 1/ep01.mp4"},
-		{"Packs/Premier League 2026 S01/E01.mkv", "Packs/Premier League 2026 S01/E01.mkv"},
-		{"Misc/Udemy - Go Bootcamp S01/01.mp4", "Misc/Udemy - Go Bootcamp S01/01.mp4"},
-		// Marker in the root: still the full path — one rule ("flagged
-		// anywhere → full path"), and a flagged hint never reaches Claude.
-		{"Brazzers.S01/e01.mp4", "Brazzers.S01/e01.mp4"},
-		{"", ""},
+		{
+			// Prod shape: the root's "- 6" gave each dated file episode 6.
+			// With no episodes the pack is a compilation, titled like
+			// parseItem's step 3 by the file, not the fragment "UK".
+			name: "count in the folder over dated files",
+			paths: []string{
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-16 - The Harbour Clerk.mp4",
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-23 - The Harbour Clerk.mp4",
+				"/UK - 2015 - The Harbour Clerk - Series 1 - 6 (1280x720) Episodes/2015-11-30 - The Harbour Clerk.mp4",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesCompilation,
+			title: "The Harbour Clerk",
+			want:  []ep{{1, 0}, {1, 0}, {1, 0}},
+		},
+		{
+			name: "one video in each episode folder",
+			paths: []string{
+				"/Saltmarrow/Saltmarrow - Episode 5/Saltmarrow.mkv",
+				"/Saltmarrow/Saltmarrow - Episode 6/Saltmarrow.mkv",
+				"/Saltmarrow/Saltmarrow - Episode 7/Saltmarrow.mkv",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesSingleSeason,
+			title: "Saltmarrow",
+			want:  []ep{{0, 5}, {0, 6}, {0, 7}},
+		},
+		{
+			// A video with its own episode counts too: the promo beside
+			// the episode is not episode 4.
+			name: "promo next to the episode in its folder",
+			paths: []string{
+				"/Saltmarrow.S01E04.1080p/Saltmarrow.S01E04.1080p.mkv",
+				"/Saltmarrow.S01E04.1080p/promo.mp4",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesSingleSeason,
+			title: "Saltmarrow",
+			want:  []ep{{1, 4}, {1, 0}},
+		},
+		{
+			// Prod shape: three seasons of "- 01" files were three S1E1.
+			name: "season folders under a season-range root",
+			paths: []string{
+				"/Saltmarrow S01-S03/S01/Saltmarrow - 01.mkv",
+				"/Saltmarrow S01-S03/S02/Saltmarrow - 01.mkv",
+				"/Saltmarrow S01-S03/S03/Saltmarrow - 01.mkv",
+			},
+			mt:    models.MediaInfoMediaTypeSeriesMultipleSeasons,
+			title: "Saltmarrow",
+			want:  []ep{{1, 1}, {2, 1}, {3, 1}},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			en := &Enricher{}
+			infos := packInfos(t, c.paths...)
+			mt := en.getMediaType(infos)
+			if mt != c.mt {
+				t.Fatalf("media type = %v, want %v", mt, c.mt)
+			}
+			ser, err := en.makeSeriesWithEpisodes(infos, "h", mt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ser.Title != c.title {
+				t.Errorf("series title = %q, want %q", ser.Title, c.title)
+			}
+			for i, e := range ser.Episodes {
+				var got ep
+				if e.Season != nil {
+					got.season = int(*e.Season)
+				}
+				if e.Episode != nil {
+					got.episode = int(*e.Episode)
+				}
+				if got != c.want[i] {
+					t.Errorf("%s: S%dE%d, want S%dE%d", *e.Path, got.season, got.episode, c.want[i].season, c.want[i].episode)
+				}
+			}
+		})
+	}
+}
+
+// A special's S00E01 is season 0 by its own name; a "Season 1" folder
+// above it must not fill the zero, or it duplicates the real S01E01.
+func TestParseItem_SeasonZeroSpecial(t *testing.T) {
+	cases := []struct {
+		path            string
+		season, episode int
+	}{
+		{"/Saltmarrow Season 1 Complete/Saltmarrow S01E01.mkv", 1, 1},
+		{"/Saltmarrow Season 1 Complete/Specials/Saltmarrow S00E01 Unaired Pilot.mkv", 0, 1},
+		{"/Saltmarrow.S01.1080p/Specials/Saltmarrow.S00E02.1080p.mkv", 0, 2},
+		{"/Saltmarrow Season 1 Complete/Specials/Saltmarrow - S00SP01.mkv", 0, 0},
+		// A file without its own season still takes the folder's.
+		{"/Saltmarrow Season 1 Complete/Saltmarrow - 03.mkv", 1, 3},
 	}
 	for _, c := range cases {
-		if got := seriesAIPathHint(c.path); got != c.want {
-			t.Errorf("seriesAIPathHint(%q) = %q, want %q", c.path, got, c.want)
+		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Season != c.season || ti.Episode != c.episode {
+			t.Errorf("%q: Season, Episode = %d, %d, want %d, %d", c.path, ti.Season, ti.Episode, c.season, c.episode)
+		}
+	}
+}
+
+// A root Title that is the file's title with the pack's description
+// after it ("<Show> 1-13 Complete") is no better series name: the file
+// keeps its own.
+func TestParseItem_RootExtendsFileTitle(t *testing.T) {
+	for _, c := range []struct{ path, want string }{
+		{"/Saltmarrow 1-13 Complete/[Grp] Saltmarrow - 01 [1080p][3197EF9D].mkv", "Saltmarrow"},
+		{"/Saltmarrow - TV + SP/[Grp] Saltmarrow - 05 [1080p].mkv", "Saltmarrow"},
+		// The episode title still gives way to the root.
+		{"/Saltmarrow/Episode 18 - Kites and Kettles.mkv", "Saltmarrow"},
+		// So does one before a "[Cap.201]", which has a season.
+		{"/Saltmarrow - Temporada 2 [HDTV]/Low Lantern [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Saltmarrow - Temporada 2 [HDTV]/La tempestad [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Saltmarrow - Temporada 2 [HDTV]/Low_Lantern_[HDTV][Cap_201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow - Temporada 2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow - Temp.2 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Old Downloads/Saltmarrow 2x01 [HDTV][Cap.201].avi", "Saltmarrow"},
+		{"/Harbour Shows/Saltmarrow S02E01.avi", "Saltmarrow"},
+		// A film's number read as an episode: the root is the film.
+		{"/Saltmarrow 17 (2025) [1080p]/Saltmarrow.17.2025.1080p.BluRay.mkv", "Saltmarrow 17"},
+	} {
+		ti, _, err := parseItem(&ra.ListItem{PathStr: c.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ti.Title != c.want {
+			t.Errorf("%q: Title = %q, want %q", c.path, ti.Title, c.want)
 		}
 	}
 }

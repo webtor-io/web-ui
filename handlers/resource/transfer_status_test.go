@@ -450,7 +450,7 @@ func TestTransferStatusVaultLink(t *testing.T) {
 	}
 	anon := txPage()
 	html := txBlock(txRender(t, tpl, "resource/status", (&w.Helper{}).WithContext(anon, missing)))
-	if !strings.Contains(html, `href="/ru/login?from=vault&return-url=%2fru%2f`+intentHash+`" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status">`) {
+	if !strings.Contains(html, `href="/ru/login?from=vault&amp;return-url=%2Fru%2F`+intentHash+`%3Fpledge-form%3Dtrue" data-async-target="main" data-umami-event="vault-clicked-anonymous" data-umami-event-location="status">`) {
 		t.Errorf("anonymous: the login first:\n%s", html)
 	}
 	if !strings.Contains(html, "Сохранить в Vault — догрузит сам") {

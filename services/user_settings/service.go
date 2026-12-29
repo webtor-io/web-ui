@@ -115,3 +115,20 @@ func (s *Service) SetLang(ctx context.Context, userID uuid.UUID, lang string) er
 	s.LazyMap.Drop(userID.String())
 	return nil
 }
+
+// SetOnboardingHidden hides the onboarding checklist of the account or shows
+// it again. One column and a cache drop, as SetLang.
+func (s *Service) SetOnboardingHidden(ctx context.Context, userID uuid.UUID, hidden bool) error {
+	if userID == uuid.Nil {
+		return errors.New("user_settings: empty user_id")
+	}
+	db := s.pg.Get()
+	if db == nil {
+		return errors.New("user_settings: no db")
+	}
+	if err := models.SetUserSettingsOnboardingHidden(ctx, db, userID, hidden); err != nil {
+		return errors.Wrap(err, "failed to store onboarding visibility")
+	}
+	s.LazyMap.Drop(userID.String())
+	return nil
+}

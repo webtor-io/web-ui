@@ -50,6 +50,9 @@ type PostArgs struct {
 // errLinkRate is the form's link limiter turning a visitor away (link.rate).
 var errLinkRate = errors.New("too many links from this visitor")
 
+// errLoadRate is loadLimiter turning a visitor away (error.load_rate).
+var errLoadRate = errors.New("too many torrents from this visitor")
+
 // claimsUID is the signed-in visitor's uid, "" for a guest.
 func claimsUID(c *gin.Context) string {
 	if cl := api.GetClaimsFromContext(c); cl != nil {
@@ -88,6 +91,9 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	var fd []byte
 
 	if file != nil {
+		if file.Size > api.MaxTorrentSize {
+			return nil, errors.Errorf("wrong resource provided: %d bytes is too large for a torrent", file.Size)
+		}
 		f, err := file.Open()
 		if err != nil {
 			return nil, err
@@ -177,13 +183,17 @@ func (s *Handler) post(c *gin.Context) {
 		web.RedirectWithError(c, errors.Wrap(err, "wrong args provided"))
 		return
 	}
-	// A link costs a probe of someone else's site (rest-api): ten, then six
-	// a minute per visitor (api.VisitorKey: the account when signed in, else
-	// the address the nearest proxy saw). A magnet
-	// costs nothing of the kind and is not counted.
-	if args.Link && s.linkLimiter != nil {
-		if _, ok := s.linkLimiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
-			web.RedirectWithError(c, web.NewUserError("link.rate", errLinkRate))
+	// Per visitor (api.VisitorKey: the account when signed in, else the
+	// address the nearest proxy saw). A link costs a probe of someone else's
+	// site (rest-api): ten, then six a minute. Everything else has a bucket
+	// of its own, a wide one (loadBurst).
+	limiter, refusal := s.loadLimiter, web.NewUserError("error.load_rate", errLoadRate)
+	if args.Link {
+		limiter, refusal = s.linkLimiter, web.NewUserError("link.rate", errLinkRate)
+	}
+	if limiter != nil {
+		if retryAfter, ok := limiter.Take(api.VisitorKey(c.Request, claimsUID(c))); !ok {
+			web.RefuseTooMany(c, retryAfter, refusal)
 			return
 		}
 	}

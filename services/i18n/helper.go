@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/nicksnyder/go-i18n/v2/i18n"
@@ -137,6 +138,17 @@ func (h *Helper) Tn(lang string, key string, count int, args ...any) string {
 		data[fmt.Sprintf("%v", args[i])] = args[i+1]
 	}
 	return TranslateWithLocalizerPlural(h.svc.Localizer(lang), key, count, data)
+}
+
+// Tnw is Tn with the count in words. {{.N}} is the word this phrase takes, from
+// the comma-separated list under key+".words", or digits past the end of it.
+// Template usage: {{ tnw $.Lang "stremio.try.offer" .Left }}
+func (h *Helper) Tnw(lang string, key string, count int) string {
+	n := strconv.Itoa(count)
+	if words := strings.Split(h.T(lang, key+".words"), ","); count > 0 && count <= len(words) {
+		n = strings.TrimSpace(words[count-1])
+	}
+	return h.Tn(lang, key, count, "N", n)
 }
 
 // TnHTML is Tn returning template.HTML (unescaped): for a plural message whose

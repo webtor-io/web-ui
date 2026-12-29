@@ -307,7 +307,8 @@
       <strong>Rules:</strong><br>
       &bull; <code>btn-pink</code> = homepage &amp; tools page CTAs, and the one main button of a <code>/gift</code> screen (<code>btn-lg w-full</code>), only<br>
       &bull; <code>btn-soft</code> = profile &amp; support form actions (pink tint)<br>
-      &bull; <code>btn-soft-cyan</code> = secondary actions in cyan (info, tools, content)<br>
+      &bull; <code>btn-soft-cyan</code> = secondary actions in cyan (info, tools, content), and the button of every hint panel (&sect;28)<br>
+      &bull; <code>btn-glint</code> and <code>btn-line</code>, on top of <code>btn-soft-cyan</code> = the plan button only (&sect;29)<br>
       &bull; <code>btn-ghost border border-w-line</code> = outlined ghost &mdash; nav, downloads, secondary actions (hover: pink border + white text)<br>
       &bull; <code>btn-ghost</code> (no border) = tertiary actions (the single demo button, delete, logout); the demo split button is outlined
     </div>
@@ -619,7 +620,7 @@
         <li><code>.w-card-title</code> — card title. Auto-applies <code>w-purpleL</code> hover color when parent <code>.group:hover</code>.</li>
         <li><code>.w-card-badge</code> — overlay badge with text label. Add positioning (<code>top-2 right-2</code>) and color (<code>text-green-400</code>, <code>text-yellow-400</code>) inline.</li>
         <li><code>.w-card-badge-label</code> — wrap badge text in this class. Auto-hidden when card &lt; 210px via container query to prevent badge overlap.</li>
-        <li><code>.w-card-badge-ghost</code> — icon-only overlay, hover-revealed on desktop, <code>opacity: 0.5</code> + enlarged to <code>2.5rem</code> on touch devices. Add positioning + hover color (<code>hover:text-green-400</code>) inline.</li>
+        <li><code>.w-card-badge-ghost</code> — icon-only overlay, hover-revealed on desktop, <code>opacity: 0.5</code> + enlarged to <code>2.5rem</code> on touch devices. Shown on keyboard focus too. Add positioning + hover color (<code>hover:text-green-400</code>) inline. Also the cross on a Continue Watching card (<code>top-2 right-2 hover:text-w-pinkL</code>, <code>partials/continue_watching.html</code>), whose form sits beside the card's link.</li>
         <li><code>.w-card-stars-compact</code> — compact rating display (single star icon + number). Auto-hidden when card &ge; 210px.</li>
         <li><code>.w-card-stars-full</code> — full 5-star rating row. Auto-hidden when card &lt; 210px.</li>
         <li>Genre line — <code>&lt;p class="mt-1 text-xs text-w-muted line-clamp-1"&gt;</code>, the last line of the card body, after the year/rating row (above it, cards with and without genres would misalign their year/rating rows within a grid row). At most three labels joined by <code>", "</code>, clamped to one line; no element at all when the title has no genres (the second example). Labels are the <code>genre.&lt;slug&gt;</code> keys (docs/genres.md): the library takes the slugs from <code>getCardGenres</code>.</li>
@@ -1223,13 +1224,65 @@ log
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">No Peers (tier-aware Vault pitch)</h3>
     <p class="desc">
       Shown when stream/download warm-up times out (no active seeders). Two-card structure:
-      free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell).
+      free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell), in the next-steps treatment with the button that does it.
       Uses the clock icon to convey "wait for peers" rather than a paywall framing.
-      Source: <code>templates/views/action/errors/no_peers.html</code>.
+      Source: <code>templates/views/action/errors/no_peers.html</code> (the control group and an embed), <code>templates/partials/no_peers/card.html</code> (the next-steps treatment).
     </p>
 
-    <!-- State A: Free + no peers -->
-    <div class="uikit-label mb-2"><strong>A.</strong> Free user &mdash; Vault is the value prop, the button its outcome ("Save to Vault"), the trial under it</div>
+    <!-- State A: Free + no peers, next-steps treatment -->
+    <div class="uikit-label mb-2"><strong>A.</strong> Free user, next-steps treatment, a trial copy can be started &mdash; an offer card (&sect;29): the action is filled, the plan button outlined</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
+      <pre class="done"><span class="line">resource data fetched</span></pre>
+      <pre class="done"><span class="line">stream link ready</span></pre>
+      <pre class="error"><span class="line">warming up</span></pre>
+
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>No seeders right now. We'll grab it when one shows up</h3>
+          <p class="offer-card-text">We'll keep trying to fetch this torrent to Vault (our cloud storage) for 7&nbsp;days and email you once it's there. The copy is kept for 3&nbsp;days.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
+        </div>
+        <div class="offer-card-foot">
+          <a class="btn btn-soft-cyan btn-glint btn-line offer-card-plan" href="#offer-card">250&nbsp;GB in Vault&nbsp;&mdash; 7&nbsp;days&nbsp;free</a>
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label mb-6">
+      The days are Vault's own waiting period and the trial's terms, never a literal &middot; one press starts the copy; a guest signs in on the way
+    </div>
+
+    <!-- State A1: Free + no peers, treatment, no trial copy for this torrent -->
+    <div class="uikit-label mb-2"><strong>A1.</strong> The same viewer, a torrent over the trial's size &mdash; the same button, disabled, the text says why, and the plan button is the filled one</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
+      <pre class="done"><span class="line">resource data fetched</span></pre>
+      <pre class="done"><span class="line">stream link ready</span></pre>
+      <pre class="error"><span class="line">warming up</span></pre>
+
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>This torrent has no active seeders right now</h3>
+          <p class="offer-card-text">Trial downloads are limited to 20&nbsp;GB, and this torrent is 24&nbsp;GB. You need a subscription to fetch torrents to Vault (our cloud storage).</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
+        </div>
+        <div class="offer-card-foot">
+          <a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">250&nbsp;GB in Vault&nbsp;&mdash; 7&nbsp;days&nbsp;free</a>
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label mb-6">
+      No tries left: <code>vault.plan.needMore</code> alone; no trial at all, or not read: <code>vault.plan.need</code> alone &middot; the copy already on its way or in: <code>wait.kept</code>, <code>wait.ready</code>, and "Try again" is the main button &middot; nothing on sale: no disabled button, "Try again" is the main one
+    </div>
+
+    <!-- State A2: Free + no peers, control group -->
+    <div class="uikit-label mb-2"><strong>A2.</strong> Free user, control group (and a deployment with no waiting period) &mdash; Vault is the value prop, the button its outcome ("Save to Vault"), the trial under it</div>
     <div class="progress-alert mb-2" style="max-width:680px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
@@ -1263,8 +1316,33 @@ log
       Free + no peers &mdash; Vault narrative leads ("saves the torrent, grabs it when a seeder appears") &middot; CTA inside card top-right sells the promo plan's Vault (archive icon, not the bolt: speed is irrelevant to a dead swarm)
     </div>
 
-    <!-- State B: Paid + no peers -->
-    <div class="uikit-label mb-2"><strong>B.</strong> Paid user &mdash; instructional message, no upsell, just "Got it"</div>
+    <!-- State B: Paid + no peers, next-steps treatment -->
+    <div class="uikit-label mb-2"><strong>B.</strong> Paid user, next-steps treatment, the torrent not saved by them yet &mdash; the card of A without the plan button</div>
+    <div class="progress-alert mb-2" style="max-width:900px">
+      <pre class="done"><span class="line">resource data fetched</span></pre>
+      <pre class="done"><span class="line">stream link ready</span></pre>
+      <pre class="error"><span class="line">warming up</span></pre>
+
+      <div class="offer-card mx-5 mt-1">
+        <div class="offer-card-in">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <h3>This torrent has no active seeders right now</h3>
+          <p class="offer-card-text">Save it to Vault and don't wait here: it keeps trying for 7&nbsp;days, and we'll let you know once it has the torrent.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
+          <p class="offer-card-hint">Or try another torrent with more seeders</p>
+        </div>
+        <div class="offer-card-foot">
+          <button type="button" class="btn btn-ghost text-w-sub">Got it</button>
+          <button type="button" class="btn btn-ghost border border-w-line">Try again</button>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label mb-6">
+      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its title is the plain one &middot; once the viewer has asked for this torrent, the words of <code>wait.kept</code> or <code>wait.ready</code> and "Try again" as the main button &middot; their copy not read: this text and "Try again"
+    </div>
+
+    <!-- State B1: Paid + no peers, control group -->
+    <div class="uikit-label mb-2"><strong>B1.</strong> Paid user, control group (and a deployment with no waiting period) &mdash; instructional message, no upsell, just "Got it"</div>
     <div class="progress-alert mb-2" style="max-width:680px">
       <pre class="done"><span class="line">resource data fetched</span></pre>
       <pre class="done"><span class="line">stream link ready</span></pre>
@@ -1292,14 +1370,19 @@ log
     </div>
 
     <div class="uikit-rule mb-8">
-      <strong>Decision matrix</strong> (dead swarm only &mdash; slow and timeout never sell):<br>
+      <strong>Decision matrix, control group and embed</strong> (dead swarm only &mdash; slow and timeout never sell):<br>
       <code>free && promoOffer.HasVault</code> &rarr; <code>vaultPitch</code> copy + CTA <code>offer.saveToVault</code> + <code>offer.trialNote</code><br>
       <code>free && no body sentence</code> &rarr; the alternative stands alone: <code>action.noPeers.altSearchAlone</code> ("Try another torrent&hellip;"), not a dangling "or&hellip;"<br>
       <code>free && no promo plan (or one without Vault)</code> &rarr; no pitch and no CTA, just the retry and "try another torrent"<br>
       <code>TierName!="free"</code> &rarr; <code>vaultUse</code> copy + dismiss-only<br>
-      <strong>Icon</strong>: clock from feather icons (24x24, 1.8 stroke, in <code>text-w-pinkL</code>) &mdash; "wait for peers" framing rather than warning/paywall<br>
-      <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary in <code>text-xs text-w-muted</code><br>
-      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>
+      <strong>Decision matrix, treatment</strong> (<code>partials/no_peers/card.html</code>, in the frame of &sect;29, by <code>FreeCopy.Reason</code>; the whole table: docs/warmup.md, "Four no-peers reasons"):<br>
+      <code>free: try</code> &rarr; <code>wait.title</code>, <code>wait.free</code> + <code>vault.reward.kept</code>, the action, the plan button outlined<br>
+      <code>free: too-big, used, plan or not read</code> &rarr; the plain title, what stands in the way, the action disabled, the plan button filled<br>
+      <code>own</code> &rarr; <code>wait.kept</code> under <code>wait.title</code>, or <code>wait.ready</code> under the plain title; "Try again" is the action, the plan button outlined for a free viewer<br>
+      <code>on a plan: try</code> &rarr; the plain title, <code>wait.use</code>, the action opens the Save to Vault window; no plan button<br>
+      <strong>Icon</strong>: a clock (feather, 24x24, 1.8 stroke; <code>text-w-pinkL</code> in control, cyan by the frame) &mdash; "wait for peers" framing rather than warning/paywall<br>
+      <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary: <code>text-xs text-w-muted</code>, in the treatment <code>offer-card-hint</code><br>
+      <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the trial copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>
     </div>
 
   </div>
@@ -1616,7 +1699,7 @@ log
         </div>
         <p class="relative z-10 text-sm text-w-sub">hero-wave</p>
       </div>
-      <div class="uikit-label">hero-wave &middot; ambient drifting wave lines behind the homepage slogan &middot; 3 layers (wave-a gradient / wave-b purple / wave-c cyan), seamless translateX(-50%) loop, edge fade via mask, respects prefers-reduced-motion &middot; parent needs relative + overflow-hidden<br>hero-particles &middot; dust in three parallax depths riding the same current, all slower than the waves &middot; particles-far / -mid / -near set --speed (240s / 165s / 110s vs 38/61/89s) and get smaller, dimmer and denser with distance &middot; each hero-particles-track is 200% wide and holds its hero-particle-field twice so the loop tiles; each &lt;i&gt; sets --x/--y/--s/--o/--c (+ --b/--d/--t on the two front layers) and only bobs vertically &mdash; horizontal travel and edge fading are the track's and the masks' job &middot; far is intentionally motionless, and far/mid are halved below 640px &middot; a few particles add class=&quot;spark&quot; with --k/--kt: they twinkle once per --k seconds (a bloom on ::after, plus a lens-cross on ::before in the near layer) &mdash; the flare occupies the last ~13% of the cycle, and it lives on pseudo-elements because the bob already owns transform/opacity on the &lt;i&gt;; every spark sits on an odd index so the mobile thinning never removes one<br>hero pointer parallax &middot; assets/src/js/lib/heroPointer.js publishes --hx/--hy (pointer offset from the hero centre, -1..1, rAF-eased and parked when settled) on the hero &lt;section&gt; &middot; hero-glow drifts with the pointer via transform, the wave layers (-14/-9/-5px) and particle tracks (-26/-15/-7px) drift against it via the independent translate property &mdash; the drift animations own transform, so the two never collide &middot; no-op on coarse pointers and prefers-reduced-motion</div>
+      <div class="uikit-label">hero-wave &middot; ambient drifting wave lines behind the homepage slogan &middot; 3 layers (wave-a gradient / wave-b purple / wave-c cyan), seamless translateX(-50%) loop, edge fade via mask, respects prefers-reduced-motion &middot; parent needs relative + overflow-hidden<br>hero-particles &middot; dust in three parallax depths riding the same current, all slower than the waves &middot; particles-far / -mid / -near set --speed (240s / 165s / 110s vs 38/61/89s) and get smaller, dimmer and denser with distance &middot; each hero-particles-track is 200% wide and holds its hero-particle-field twice so the loop tiles; each &lt;i&gt; sets --x/--y/--s/--o/--c (+ --b/--d/--t on the two front layers) and only bobs vertically &mdash; horizontal travel and edge fading are the track's and the masks' job &middot; far is intentionally motionless, and far/mid are halved below 640px &middot; a few particles add class=&quot;spark&quot; with --k/--kt: they twinkle once per --k seconds (a bloom on ::after, plus a lens-cross on ::before in the near layer) &mdash; the flare occupies the last ~13% of the cycle, and it lives on pseudo-elements because the bob already owns transform/opacity on the &lt;i&gt;; every spark sits on an odd index so the mobile thinning never removes one<br>hero pointer parallax &middot; assets/src/js/lib/heroPointer.js publishes --hx/--hy (pointer offset from the hero centre, -1..1, rAF-eased and parked when settled) on the hero &lt;section&gt; &middot; hero-glow drifts with the pointer via transform, the wave layers (-14/-9/-5px) and particle tracks (-26/-15/-7px) drift against it via the independent translate property &mdash; the drift animations own transform, so the two never collide &middot; no-op on coarse pointers and prefers-reduced-motion<br>hero-ny (on the hero section) + hero-snow &middot; home and tool pages from 18 December to 14 January: snow over the backdrop, near dust and every second mid particle become pixel toys that turn 30&deg; a tick, no twinkle</div>
     </div>
   </div>
 
@@ -1752,7 +1835,8 @@ log
     <pre class="bg-base-300 rounded-lg p-4 text-sm mb-4"><code>// Available globally via window.toast
 toast.success('Copied!')
 toast.error('Something went wrong')
-toast.info('Download starting...')</code></pre>
+toast.info('Download starting...')
+toast.stepDone('Added to library') // 🎉 and confetti, only for a finished checklist step</code></pre>
 
     <div class="uikit-label mb-2">Server-side triggers (automatic):</div>
     <pre class="bg-base-300 rounded-lg p-4 text-sm mb-4"><code>// In Go handlers, use web.RedirectWithSuccessAndMessage(c, "message")
@@ -1760,7 +1844,8 @@ toast.info('Download starting...')</code></pre>
 // This appends ?status=success&amp;message=... to the redirect URL.
 // The async fetch wrapper detects these params and shows a toast.
 web.RedirectWithSuccessAndMessage(c, "Domain added")
-web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
+web.RedirectWithSuccessAndMessage(c, "Settings saved")
+// An action that may finish a step of the checklist: docs/onboarding.md</code></pre>
 
     <h3 class="text-lg font-semibold mt-6 mb-3">CSS Classes</h3>
     <div class="uikit-label mb-6">
@@ -2242,7 +2327,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
   <div class="uikit-section" id="onboarding-checklist">
     <h2>18. Onboarding Checklist Card</h2>
     <p class="desc">
-      Activation checklist on the home page, shown to accounts younger than two weeks
+      Activation checklist on the home page
       (<code>templates/partials/onboarding_checklist.html</code>). A collapsible card whose rows all
       share one shape &mdash; <strong>status icon &rarr; title &rarr; description &rarr; link</strong>.
       No row is visually privileged: there is no "current step" highlight, because every step leads
@@ -2252,15 +2337,15 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Row states</h3>
     <div class="uikit-note mb-4">
       <table class="w-full text-sm">
-        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-pink</code>; title <code>text-w-sub</code>; link keeps the pink accent</td></tr>
-        <tr><td class="pr-4 py-1"><strong>to&nbsp;do</strong></td><td>empty circle in <code>text-w-muted</code>; title <code>text-w-text</code>; link <code>text-w-pinkL</code></td></tr>
-        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-sub</code> + <code>PRO</code> badge; link is <code>text-w-sub</code> underlined, pointing at <code>/donate</code></td></tr>
+        <tr><td class="pr-4 py-1"><strong>done</strong></td><td>check-circle in <code>text-w-cyan</code> (control arm: pink, as before, here and in the links, the dots and the locked row, a <code>btn btn-xs btn-soft</code> there); title <code>text-w-sub</code>; link keeps the cyan accent</td></tr>
+        <tr><td class="pr-4 py-1"><strong>to&nbsp;do</strong></td><td>empty circle in <code>text-w-muted</code>; title <code>text-w-text</code>; link <code>text-w-cyan</code></td></tr>
+        <tr><td class="pr-4 py-1"><strong>locked</strong></td><td>padlock in <code>text-w-muted</code>; title <code>text-w-text</code> + <code>PRO</code> badge; the same cyan link, to the offer (owner, 2026-12-26: every row ends in a link)</td></tr>
       </table>
     </div>
     <p class="desc">
       <strong>Locked rows must stay legible.</strong> The temptation is to fade them out
       (<code>text-w-muted/60</code> and friends) &mdash; that lands around 2.6:1 contrast, well under
-      AA, on the one element the upsell wants clicked. Quiet means "no pink accent", not "barely
+      AA, on the one element the upsell wants clicked. Quiet means "no accent", not "barely
       visible": use the sanctioned <code>text-w-sub</code> / <code>text-w-muted</code> tokens and let
       the missing accent colour carry the hierarchy. Opacity-suffixed text tokens
       (<code>/40</code>&hellip;<code>/70</code>) are for decorative glyphs only, never body copy.
@@ -2310,6 +2395,16 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <code>getElementById</code> returns the first match in document order — the container, a
       <code>&lt;div&gt;</code> with no <code>close()</code>. Sharing the id makes every
       <code>close()</code> call throw and leaves the dialog stranded over the page.
+    </p>
+
+    <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Hide</h3>
+    <p class="desc">
+      <code>btn btn-sm btn-ghost text-w-sub hover:text-base-content</code>, quieter than any step:
+      under the steps of the card at the right edge, in the modal in one row with "Close", "Hide" at
+      the left edge and "Close" at the right one. Not drawn in the control arm. The way back is a
+      panel of its own in the profile's preferences
+      (<code>templates/partials/profile/whats_next.html</code>), a <code>toggle-soft</code> like the
+      adult content one.
     </p>
 
     <h3 class="text-sm font-semibold text-w-muted uppercase tracking-widest mb-4">Collapse &amp; a11y</h3>
@@ -2664,8 +2759,11 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
         <tr><td class="pr-4 py-1">Cap modal (&sect;9.10)</td><td class="pr-4 py-1">free capped / paid capped</td><td class="pr-4 py-1">"Watch without the speed cap" / compare plans</td><td class="py-1"><code>donate-slow-download</code></td></tr>
         <tr><td class="pr-4 py-1">Transfer status plan box (resource page and its sticky bar, &sect;21)</td><td class="pr-4 py-1">free / paid, only while the plan's cap binds (thp's limiter held the session), only toward a faster plan; a smooth stream gets the fact without a button; never for the swarm, a pause, a stall or Vault; none comes up while the grace popup, the cap modal or the download nudge is on screen (an up one keeps its place, its button down); after the viewer answers the grace popup, a stream over the cap only from its first real stall; once up it stays until its &times; (then none for 24&nbsp;h in this browser) or no seeders / a Vault failure</td><td class="pr-4 py-1">download: "Download speed is capped at 5&nbsp;Mbps" + this file's wait + "Download up to 10&times; faster"; buffering stream: "The video loads slower than it plays" + "Watch without the speed cap"; the trial note under the button. "Without a subscription &mdash; up to 5&nbsp;Mbps", never "your plan"</td><td class="py-1"><code>donate-status-bar</code> (click), <code>donate-status-bar-shown</code> (&ge;50% on screen for 1&nbsp;s), <code>donate-status-bar-dismiss</code> (its &times;) &mdash; props <code>ctx</code>, <code>location</code>, <code>auth</code>, <code>state</code>, <code>tier</code>, <code>target</code></td></tr>
         <tr><td class="pr-4 py-1">Player's buffering label (the lock, and the card it opens in a modal dialog; docs/player.md &ldquo;Buffering label&rdquo;)</td><td class="pr-4 py-1">free / paid, whenever the server says the viewer is held at the plan's cap with the stream box due (&sect;21: the pink fact, something faster on sale), on every wait the player shows its pill for &mdash; a stall, a seek, the next file starting; not inside the grace window by movie time, not while the grace popup is up or on its way; from the viewer's answer to the grace popup on, at every wait at once (the stream job's card, <code>data-cap-card-*</code>, until the status's word comes &mdash; its label, or another cause it names for the wait: the swarm, no seeders, missing pieces, nothing flowing; not for a file that fits the cap); never in an embed</td><td class="pr-4 py-1">the pill &ldquo;Buffering | [lock] 5&nbsp;Mbps &rsaquo;&rdquo;, dark in every state (hover and open only a touch lighter, no pink fill; &ge;4.5:1 on a white frame); the card is the stream box itself (<code>.tx-pbox</code>, its own words) with the player's own link <code>/trial?from=player-label</code>, in a native <code>&lt;dialog class="modal"&gt;</code> opened with <code>showModal()</code> (centred, never clipped by the player, over fullscreen), closed only by the viewer (&times;, Esc, a click beside it, its button) &mdash; the page's, not the player's: it stays over the next file's player</td><td class="py-1"><code>player-label-lock-shown</code>, <code>donate-player-label-shown</code>, <code>donate-player-label</code> (<code>source</code>: <code>status</code> | <code>grace-answer</code>)</td></tr>
-        <tr><td class="pr-4 py-1">Grace popup (player)</td><td class="pr-4 py-1">free, after the grace window</td><td class="pr-4 py-1">"Keep watching at full speed"</td><td class="py-1"><code>donate-grace</code>, <code>grace-continue-slow</code></td></tr>
-        <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps</td><td class="py-1"><code>donate-no-peers</code></td></tr>
+        <tr><td class="pr-4 py-1">Grace popup (player), an offer card (&sect;29)</td><td class="pr-4 py-1">free, after the grace window</td><td class="pr-4 py-1">"All videos at up to 50&nbsp;Mbps&nbsp;&mdash; 7&nbsp;days&nbsp;free" (<code>offer/speed-cta</code>) beside the rest of this file to try, or beside a button that is off; the next-steps control group: "Keep watching at full speed"</td><td class="py-1"><code>donate-grace</code>, <code>grace-continue-slow</code></td></tr>
+        <tr><td class="pr-4 py-1">"Watch while it downloads", the card after a download (&sect;29)</td><td class="pr-4 py-1">without a plan, next-steps treatment</td><td class="pr-4 py-1">the same button</td><td class="py-1"><code>next-step-click</code></td></tr>
+        <tr><td class="pr-4 py-1">No peers, dead swarm (&sect;9.12)</td><td class="pr-4 py-1">free, plan includes Vault</td><td class="pr-4 py-1">"Save to Vault" &mdash; never Mbps; in the next-steps treatment "250&nbsp;GB in Vault &mdash; 7&nbsp;days free" (<code>vault/plan-cta</code>)</td><td class="py-1"><code>donate-no-peers</code></td></tr>
+        <tr><td class="pr-4 py-1">"On a TV", the same card (&sect;29)</td><td class="pr-4 py-1">without a plan, next-steps treatment</td><td class="pr-4 py-1">the button of the profile's Stremio block</td><td class="py-1"><code>next-step-click</code></td></tr>
+        <tr><td class="pr-4 py-1">Stremio block of the profile, an offer card (&sect;29)</td><td class="pr-4 py-1">without a plan, a title to try in Stremio or one tried; next-steps treatment</td><td class="pr-4 py-1">"Any movie or episode&nbsp;&mdash; 7&nbsp;days&nbsp;free"; once the try is over "Continue&nbsp;&mdash; 7&nbsp;days&nbsp;free"</td><td class="py-1"><code>donate-stremio</code>, <code>donate-stremio-shown</code> + <code>state</code>, <code>target</code></td></tr>
         <tr><td class="pr-4 py-1">Onboarding locked steps (&sect;18)</td><td class="pr-4 py-1">free, PRO steps</td><td class="pr-4 py-1"><code>offer.trialCta</code> with the plan's trial length</td><td class="py-1"><code>onboarding-pro-*</code></td></tr>
         <tr><td class="pr-4 py-1">/donate tier cards</td><td class="pr-4 py-1">everyone</td><td class="pr-4 py-1">speed and Vault per tier; trial plaque and RECOMMENDED on the promo plan; "then $5/month, cancel anytime"; while the annual sale is live: the regular price per month struck out (<code>&lt;s&gt;</code>, <code>text-base text-w-muted</code>) before the first year's, under it "$27 for the first year on sale" in <code>text-w-pinkL</code> and "then $45/year" muted; the toggle keeps the cyan saving chip and adds a pink one after it (<code>bg-w-pink/10 border-w-pink/30 text-w-pinkL</code>) "extra &minus;40% until 9 January" &mdash; two chips, the sale on top of the saving, never in its place; chips outside the toggle's <code>&lt;label&gt;</code>; monthly mode: a pink <code>&lt;label for="donate-annual"&gt;</code> under the monthly price, "$2.25/mo on sale for the first year, billed yearly &rarr;"</td><td class="py-1"><code>donate-trial-plaque</code>, <code>donate-patreon-join</code>, <code>donate-annual-nudge</code></td></tr>
         <tr><td class="pr-4 py-1">Friends Pass end strips (&sect;26)</td><td class="pr-4 py-1">the gift's recipient: &le;3&nbsp;days before its end (not when paying for a lower tier), &le;14&nbsp;days after</td><td class="pr-4 py-1">the gift's tier and end / "Your friend's gift has ended" + the promo plan's trial</td><td class="py-1"><code>gift-ending-shown</code>/<code>-click</code>, <code>gift-ended-shown</code>/<code>-click</code> + <code>target</code></td></tr>
@@ -2960,12 +3058,12 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
        25. PLAYER: THE PAGE'S CARDS INSIDE THE PLAYER
        ========================================================= -->
   <div class="uikit-section" id="player-page-cards">
-    <h2>25. Player: the page's cards (slow start, demo end)</h2>
+    <h2>25. Player: the page's cards (slow start, demo end, save at a video's end)</h2>
     <p class="desc">
       Cards the resource page renders for its player: <code>&lt;template data-slow-start&gt;</code> and
       <code>&lt;template data-demo-end&gt;</code> in <code>templates/partials/file.html</code>, found by
       <code>assets/src/js/lib/player/Player.jsx</code> (<code>pageCard</code>, looked up in the player's
-      <code>#file</code> when due). The demo's end is drawn inside the player, over the picture, in fullscreen too;
+      <code>#file</code> when due). What comes at the end is drawn inside the player, over the picture, in fullscreen too;
       a video's slow start is its buffering pill's, and the card it opens is the lock's box
       (<code>BufferingLabel.jsx</code> <code>SlowCard</code>). Styles <code>assets/src/styles/player.css</code>
       <code>.wt-buffering-pill--slow/--failed</code>, <code>.wt-slow-card</code>, <code>.wt-page-card</code>. The static
@@ -3043,6 +3141,52 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       18 px under the primary. In iPhone fullscreen (the system player, nothing of the page over it) the demo's end and
       the slow start take the viewer out of it when they come. <code>docs/player.md</code>.
     </div>
+    <div class="uikit-card" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center;background:#0b0b10;padding:20px;color:#fff;margin-top:16px">
+      <div style="width:min(272px,100%);box-sizing:border-box;padding:12px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;background:rgba(0,0,0,0.72)">
+        <div style="display:flex;flex-direction:column;align-items:flex-start;gap:8px">
+          <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Save to your library?</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px">
+            <button type="button" style="display:inline-flex;align-items:center;gap:8px;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);font-weight:600;padding:7px 14px;font-size:13px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true"><path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>Add to library</button>
+            <button type="button" style="display:inline-flex;align-items:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);background:transparent;border:none;padding:7px 14px;font-size:13px">Not now</button>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:10px;max-width:300px;text-align:center">
+        <p style="font-size:14px;line-height:1.35;font-weight:600;color:rgba(255,255,255,0.85)">Save to your library?</p>
+        <p style="font-size:14px;line-height:1.35;color:rgba(255,255,255,0.85)">It stays in your library, easy to find and watch again.</p>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px">
+          <button type="button" style="display:inline-flex;align-items:center;gap:8px;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);font-weight:600;padding:12px 24px;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true"><path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>Add to library</button>
+          <button type="button" style="display:inline-flex;align-items:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);background:transparent;border:none;padding:8px 16px;font-size:13px">Watch again</button>
+        </div>
+      </div>
+      <div style="width:min(272px,100%);box-sizing:border-box;padding:12px;border:1px solid rgba(255,255,255,0.12);border-radius:14px;background:rgba(0,0,0,0.72)">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px">
+          <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.55)">Next in 7 s</div>
+          <button type="button" style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid rgba(0,206,201,0.35);border-radius:999px;background:rgba(0,206,201,0.12);color:#5fe3df;font-family:inherit;font-size:11px;font-weight:600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none" aria-hidden="true"><path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>Add to library</button>
+        </div>
+        <div style="margin-top:4px;font-size:14px;font-weight:600;line-height:1.3">S1E2</div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+          <button type="button" style="display:inline-flex;align-items:center;gap:8px;border-radius:8px;font-family:inherit;color:#fff;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.15);font-weight:600;padding:7px 14px;font-size:13px">Play now</button>
+          <button type="button" style="display:inline-flex;align-items:center;border-radius:8px;font-family:inherit;color:rgba(255,255,255,0.5);background:transparent;border:none;padding:4px 0;font-size:13px">Cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label">.wt-next-card.wt-page-card--credits[data-step=save] &gt; .wt-page-card-body &middot; .wt-player-overlay.wt-page-card.wt-page-card--end[data-step=save] &gt; .wt-page-card-body &gt; p.wt-page-card-text + p.wt-page-card-text--more + .wt-page-card-row &gt; form[data-demo-save] &gt; button.wt-resume-btn--primary (no account: a.wt-resume-btn--primary[data-demo-save][data-save-at-sign-in]) + button.wt-resume-btn--ghost[data-demo-replay] + button.wt-resume-btn--ghost[data-demo-later] &middot; .wt-next-card-head &gt; .wt-next-card-kicker + .wt-next-card-save &gt; [data-demo-save]</div>
+    <div class="uikit-rule">
+      <strong>Save at a video's end</strong> (any video but a demo's whose torrent is not in the viewer's library; not for
+      the control group): one template, three places. <strong>At the credits</strong>, or ten seconds before the end
+      where they are not known, small in the player's corner: the next card's box, corner and compact buttons (7px 14px,
+      13 px), &ldquo;Not now&rdquo;, no second paragraph. <strong>At the end</strong> the same card goes on in the
+      middle, in the demo end's place and style, with &ldquo;Watch again&rdquo;. <strong>With a next file</strong> there
+      is no card: the save is a chip in the next card's head, cyan and small, so that &ldquo;Play now&rdquo; stays the
+      first; a language whose words do not fit beside the kicker gets it on a line under it; 32 px tall on a touch
+      screen. The bookmark is the library's in all three. Without an account the save is a link to the sign-in and looks
+      the same. In a window up to 600 px wide or 520 px high the middle's second paragraph goes and its buttons are the
+      compact ones; the player box is at least 230 px tall while it is up, 242 px in a larger window. Umami
+      <code>demo-end-shown</code> with <code>kind</code> film / episode / last-episode and <code>place</code> credits /
+      end / next, <code>demo-end</code> with <code>action</code> save / replay / later.
+      <code>docs/next_steps.md</code> &ldquo;At the end of a video&rdquo;.
+    </div>
   </div>
 
   <hr class="uikit-divider">
@@ -3059,38 +3203,296 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")</code></pre>
       <code>docs/friends_pass.md</code>, &laquo;The strips&raquo;.
     </p>
     <div class="max-w-[680px]">
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
         <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your Silver gift ends <time class="whitespace-nowrap">January 10 at 6:04 PM</time></strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
-        <a class="btn btn-soft btn-sm" href="#">Keep Silver</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Keep Silver</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
         <p class="flex-[1_1_20rem] text-sm leading-relaxed"><strong class="font-semibold">Your friend's gift has ended</strong> <span class="text-w-sub">7-day free trial on Silver</span></p>
-        <a class="btn btn-soft btn-sm" href="#">Try it free</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Try it free</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
-      <div class="relative z-10 mb-4 rounded-2xl border border-w-pink/30 bg-w-pink/10 p-3 flex flex-wrap items-center gap-3 text-left">
-        <svg class="w-[18px] h-[18px] shrink-0 text-w-pinkL" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+      <div class="relative z-10 mb-4 rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-3 flex flex-wrap items-center gap-3 text-left">
+        <svg class="w-[18px] h-[18px] shrink-0 text-w-cyan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12v10H4V12"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
         <p class="flex-[1_1_20rem] text-sm font-semibold leading-relaxed">You can now give friends 2&nbsp;weeks of Silver</p>
-        <a class="btn btn-soft btn-sm" href="#">Give a gift</a>
+        <a class="btn btn-soft-cyan btn-sm" href="#">Give a gift</a>
         <button type="button" class="btn btn-ghost btn-sm" aria-label="Hide"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
     </div>
-    <div class="uikit-label">div.rounded-2xl.border.border-w-pink/30.bg-w-pink/10.p-3.flex.flex-wrap.items-center.gap-3 &gt; svg (18px, w-pinkL) + p + a.btn.btn-soft.btn-sm + button[data-promo-dismiss].btn.btn-ghost.btn-sm</div>
+    <div class="uikit-label">div.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-3.flex.flex-wrap.items-center.gap-3 &gt; svg (18px, w-cyan) + p + a.btn.btn-soft-cyan.btn-sm + button[data-promo-dismiss].btn.btn-ghost.btn-sm</div>
     <div class="uikit-rule">
       <strong>Not the promo slot.</strong> The promo banner hides for 14 days under
       <code>promo-dismissed</code> and shows only to whoever does not pay; a strip hides <em>for good</em> under its
       own key (<code>gift-announce-dismissed</code>, <code>gift-ending-dismissed</code>, <code>gift-ended-dismissed</code>;
       <code>app/gift/strip.js</code> &rarr; <code>initPromoBanner(el, key, Infinity)</code>). Icons: the clock before the
-      end, the gift after it and for the announce. The button is <code>btn-soft</code> on the home page too: the strip
-      is the account's, as on the profile.<br>
+      end, the gift after it and for the announce. Colours: &sect;28, on the home page and in the profile alike.<br>
       <strong>The offer is the promo plan's</strong>, not the gift's tier (only the promo plan has a trial): its trial
       line and "Keep Silver" / "Try it free" to <code>/trial?from=friends-pass-end</code>; without a trial
       "Plans"; nothing on sale, no button. No price: <code>offer.Offer</code> has none. The ended title never names the
       tier. Umami <code>gift-ending-shown</code>/<code>-click</code>, <code>gift-ended-shown</code>/<code>-click</code>;
       the announce has none.
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       27. NEXT-STEP CARD AFTER A DOWNLOAD
+       ========================================================= -->
+  <div class="uikit-section" id="next-step-download-card">
+    <h2>27. Next-step card after a download</h2>
+    <p class="desc">
+      <code>templates/partials/next_step/download.html</code>, on the resource page above the file card, in the frame
+      of an offer card (&sect;29). Top to bottom: watch meanwhile (a video), the question after "later", its answer
+      about a TV, save, Stremio. Without an account the save is a link to the sign-in and looks the same. The answers
+      are outlined ghosts, all alike: none of them is the right one; they wrap in the long languages and stand in a
+      column on a phone. "Close" is the plain ghost.
+    </p>
+    <div class="max-w-[680px] space-y-3">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed, up to 50&nbsp;Mbps. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>So where will you watch it?</h3>
+          <div class="mt-3 flex flex-wrap gap-2 text-w-sub @max-[26rem]:flex-col"><button type="button" class="btn btn-ghost border border-w-line">On a TV</button><button type="button" class="btn btn-ghost border border-w-line">On a phone or another computer</button><button type="button" class="btn btn-ghost border border-w-line">Here, but later</button><button type="button" class="btn btn-ghost border border-w-line">In my own player</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Close</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>On a TV you don't need to download</h3>
+          <p class="offer-card-text">Add the Webtor addon to Stremio and watch your library on the TV.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Set up Stremio</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#next-step-download-card">Any movie or episode&nbsp;&mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"/></svg>
+          <h3>Save to your library?</h3>
+          <p class="offer-card-text">Come back here in one click: finish watching, download again, open it on another device.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Add to library</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
+        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1"><a class="link link-hover text-sm" href="#">Watch on TV via Stremio</a></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <h3>Watch on TV via Stremio</h3>
+          <p class="offer-card-text">Connect webtor as a streaming backend and watch your library on a TV, phone or tablet.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Set up Stremio</button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Not now</button></div>
+      </div>
+    </div>
+    <div class="uikit-label">div#next-step-download.offer-card.rounded-2xl.border.border-w-line.bg-w-surface.p-4.shadow-lg &gt; div[data-step] &gt; (div.offer-card-in &gt; svg + h2 + p.offer-card-text + (form.offer-card-act &gt; button | div.offer-card-act &gt; a[data-save-at-sign-in]).btn.btn-soft-cyan) + (div.offer-card-foot &gt; button.btn.btn-ghost.text-w-sub)</div>
+    <div class="uikit-rule">
+      Rendered <code>hidden</code>, and the root takes no display class, which would beat the attribute. No heading
+      such as &ldquo;What's next&rdquo;: the card starts with its own sentence. No text names a torrent: the same card
+      stands on pages of links and clips. The control group gets empty hidden blocks with the same steps.
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       28. HINT PANELS
+       ========================================================= -->
+  <div class="uikit-section" id="hint-panels">
+    <h2>28. Hint panels: one style</h2>
+    <p class="desc">
+      A panel that suggests what to do next looks the same everywhere: the
+      Friends Pass strips (&sect;26), the checklist (&sect;18) and the season subscription
+      (<code>partials/resource/release_subscribe_banner.html</code>).
+    </p>
+    <div class="max-w-[680px]">
+      <div class="rounded-2xl border border-w-cyan/30 bg-w-cyan/5 p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-base mb-1">Season 2 is still airing</h3>
+            <p class="text-sm text-w-sub leading-relaxed">We can email you when a new release of this season shows up in your sources.</p>
+          </div>
+          <button type="button" class="btn btn-soft-cyan btn-sm shrink-0 self-start sm:self-auto">Notify me</button>
+        </div>
+      </div>
+    </div>
+    <div class="uikit-label">div.rounded-2xl.border.border-w-cyan/30.bg-w-cyan/5.p-4.sm:p-5 (a one-line strip: p-3) &gt; heading + p.text-w-sub + .btn.btn-soft-cyan.btn-sm + .btn.btn-ghost.btn-sm</div>
+    <div class="uikit-rule">
+      <strong>No pink in a hint panel</strong>: no <code>btn-pink</code>, <code>btn-accent</code> or
+      <code>btn-soft</code>, no pink icon or link. Solid pink buttons are for landings
+      (<code>services/template/hint_panels_test.go</code>). A new panel joins that test. The next-steps control group keeps the old checklist, pink accents included. Not hint panels: the promo
+      banner and the sale strip, which sell and look like it, and the offer cards (&sect;29).
+    </div>
+  </div>
+
+  <hr class="uikit-divider">
+
+  <!-- =========================================================
+       29. OFFER CARD
+       ========================================================= -->
+  <div class="uikit-section" id="offer-card">
+    <h2>29. Offer card</h2>
+    <p class="desc">
+      The frame of a card or a window that offers one thing to do: an icon and a title, the action, the text, a small
+      line, and a row of quieter buttons with the plan button on its left. It lays itself out by its own width, not the
+      screen's: the action stands under the text, as wide as the card, and moves up beside the title from 36rem. The
+      order in the markup is the order of reading at every width.
+    </p>
+    <div class="uikit-label mb-2">The action is there: the plan button is an outline. Content 860px, 510px, 246px wide</div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:860px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      <div class="mt-4 flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Watch while it downloads</h3>
+          <p class="offer-card-text">Start watching at full speed. Your download keeps going.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan">Stream</button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">I'll watch it later</button></div>
+      </div>
+      </div>
+    <div class="uikit-label mt-6 mb-2">The action is disabled: the plan button is filled</div>
+      <div class="flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <p class="offer-card-text">This torrent is bigger than the space you have left.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>Save</button></div>
+          <p class="offer-card-hint">Or try a smaller torrent</p>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Got it</button><form method="dialog"><button type="submit" class="btn btn-ghost border border-w-line">Try again</button></form></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <p class="offer-card-text">This torrent is bigger than the space you have left.</p>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled>Save</button></div>
+          <p class="offer-card-hint">Or try a smaller torrent</p>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Get a plan &mdash; 7&nbsp;days&nbsp;free</a><button type="button" class="btn btn-ghost text-w-sub">Got it</button><form method="dialog"><button type="submit" class="btn btn-ghost border border-w-line">Try again</button></form></div>
+      </div>
+      </div>
+    <div class="uikit-label mt-6 mb-2">With the bar of the space it takes: there is room, and there is none</div>
+      <div class="flex flex-wrap items-start gap-4">
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:510px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <div class="offer-card-text">
+            <p>We'll download the torrent and keep it with us. The files will open right away, even if the seeders disappear.</p>
+            <div class="mt-3 flex flex-wrap justify-between gap-x-3"><span class="text-base-content">Takes 34&nbsp;GB</span><span>181 of 250&nbsp;GB free</span></div>
+            <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true"><span class="bg-w-muted" style="width:27%"></span><span class="bg-w-cyan" style="width:13%"></span></div>
+            <p class="mt-3 text-xs">Kept while your subscription is active. You can remove it after 24&nbsp;h to free the space.</p>
+          </div>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
+        </div>
+        <div class="offer-card-foot"><button type="button" class="btn btn-ghost text-w-sub">Cancel</button></div>
+      </div>
+      <div class="offer-card rounded-2xl border border-w-line bg-w-surface p-4 shadow-lg" style="box-sizing:content-box;width:246px">
+        <div class="offer-card-in">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
+          <h3>Save to Vault</h3>
+          <div class="offer-card-text">
+            <p>Not enough space: the torrent takes 34&nbsp;GB, and your Vault has 12&nbsp;of&nbsp;250&nbsp;GB free.</p>
+            <div class="mt-2 flex h-2 overflow-hidden rounded-full bg-white/10" aria-hidden="true"><span class="bg-w-muted" style="width:95%"></span></div>
+            <p class="mt-3"><a class="underline" href="#offer-card">Remove something from Vault</a> or get a larger plan: it holds 1000&nbsp;GB.</p>
+          </div>
+          <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
+        </div>
+        <div class="offer-card-foot"><a class="btn btn-ghost border border-w-line offer-card-plan" href="#offer-card">Compare plans</a><button type="button" class="btn btn-ghost text-w-sub">Cancel</button></div>
+      </div>
+      </div>
+    <div class="uikit-label mt-6 mb-2">A panel inside a block that has an action of its own: no action here, the frame is there at every width</div>
+      <div class="flex flex-wrap items-start gap-4">
+      <div class="offer-card" style="width:510px">
+        <div class="offer-card-in rounded-xl border border-w-line bg-white/[.02] p-4">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Try one movie or episode without a subscription</h3>
+          <p class="offer-card-text">Your choice is set when you press play in Stremio, and you can change it within the first 30&nbsp;minutes.</p>
+          <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-line btn-glint offer-card-plan" href="#offer-card">Any movie or episode&nbsp;&mdash; 7&nbsp;days&nbsp;free</a></div>
+        </div>
+      </div>
+      <div class="offer-card" style="width:246px">
+        <div class="offer-card-in rounded-xl border border-w-line bg-white/[.02] p-4">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/></svg>
+          <h3>Your trial viewing has already been used</h3>
+          <p class="offer-card-text">To keep watching in Stremio, you need a subscription.</p>
+          <div class="offer-card-foot"><a class="btn btn-soft-cyan btn-glint offer-card-plan" href="#offer-card">Continue&nbsp;&mdash; 7&nbsp;days&nbsp;free</a></div>
+        </div>
+      </div>
+      </div>
+    <div class="uikit-label">The window: div.offer-card.modal-box.bg-w-surface.border.border-w-line.rounded-2xl.p-4.max-w-[34rem]. The bar: div.mt-2.flex.h-2.overflow-hidden.rounded-full.bg-white/10[aria-hidden] &gt; span.bg-w-muted (taken) + span.bg-w-cyan (this one), widths in percent; the words above it say the same</div>
+    <div class="uikit-label">div.offer-card &gt; (div.offer-card-in &gt; svg + h3 + p.offer-card-text + (div.offer-card-act &gt; button.btn.btn-soft-cyan) + p.offer-card-hint) + (div.offer-card-foot &gt; a.btn.btn-soft-cyan.btn-line.btn-glint.offer-card-plan + button.btn.btn-ghost.text-w-sub + (form &gt; button.btn.btn-ghost.border.border-w-line))</div>
+    <div class="uikit-note">
+      <table class="w-full text-sm">
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card</code></td><td>the outer element. No box of its own: the place gives the border, the ground and the padding, and the width too (a block, a <code>.modal-box</code>; in <code>w-fit</code> or <code>inline-flex</code> it collapses to nothing)</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-in</code></td><td>the inner frame, from 26rem. Its children in order: <code>svg</code>, a title <code>h2</code>&ndash;<code>h4</code>, <code>-text</code>, <code>-act</code>, <code>-hint</code></td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-text</code></td><td>the text: 14px, <code>w-sub</code>. A <code>&lt;div&gt;</code> when it is more than a paragraph</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-act</code></td><td>around the action button, or the <code>&lt;form&gt;</code> it is in: under the text and 44px high, from 36rem beside the title and 36px; on a touch screen 44px at every width</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-hint</code></td><td>the small line: 12px</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-foot</code></td><td>the lower row of buttons, links and forms: on the right, 36px; under 26rem they share the row, 44px; on a touch screen 44px at every width</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>offer-card-plan</code></td><td>first in the row, on its left: the plan button, or "Compare plans"; under 26rem a row of its own</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>btn-glint</code></td><td>the plan button's glint</td></tr>
+        <tr><td class="pr-4 py-1 whitespace-nowrap"><code>btn-line</code></td><td>the plan button beside an action that can be pressed: no fill until hover</td></tr>
+      </table>
+    </div>
+    <div class="uikit-rule">
+      <strong>One glint in a card, on the plan button.</strong> Not on the action, not on "Compare plans". One colour,
+      1px on the border, about 2&nbsp;s of every 7; none for those who asked for less motion, on a disabled button or
+      on a busy one.<br>
+      <strong>No sizes on the buttons</strong>: the card sets them (a <code>btn-sm</code> does nothing but let
+      <code>.modal-box</code> hide a plain ghost with <code>closeable-close</code>). It holds for every <code>.btn</code> inside, so no
+      <code>btn-circle</code>. An icon beside a button's words is <code>size-4 shrink-0</code>.<br>
+      <strong>About Vault</strong> the two buttons are shared (<code>partials/vault/cta.html</code>): <code>vault/start-label</code>, "Fetch in the
+      background and notify me" with the bell in the text, so that on two lines it still follows the last word, and
+      <code>vault/plan-cta</code>, how much Vault the plan gives and its trial or price. The action that cannot be taken here stays in its place, disabled; the text says why, and the plan button beside it is filled. Used by the no-seeders
+      card (&sect;9.12), the Save to Vault window (<code>partials/vault/pledge-modal/card.html</code>) and an empty My Vault. A member's Vault is a
+      bar, in gigabytes, not a table of points.<br>
+      <strong>About speed</strong> the plan button is <code>offer/speed-cta</code> (<code>partials/offer/speed-cta.html</code>): the plan's
+      speed on every video and its trial or price. Used by the popup at the end of the free window
+      (<code>partials/action/grace_popup.html</code>, a <code>.modal-box</code> of 34rem, so always the action under the text) and by
+      "Watch while it downloads" of the card after a download.<br>
+      <strong>Inside a block</strong> that has its own action, as the Stremio block of the profile
+      (<code>partials/profile/stremio_trial.html</code>), the panel has none: only the plan button, its row inside
+      <code>-in</code>. The frame of <code>-in</code> starts at 26rem, so there it is written out in utilities
+      (<code>rounded-xl border border-w-line bg-white/[.02] p-4</code>) and stays on a phone.<br>
+      Icons from
+      <code>partials/icons.html</code>: <code>clock</code> for waiting, <code>vault</code> for a copy.<br>
+      <strong>No pink</strong>, and not the cyan ground of a hint panel (&sect;28): a new card joins
+      <code>TestOfferCardsOneStyle</code> (<code>services/template/hint_panels_test.go</code>). The site's own
+      <code>style.css</code> only: the embed does not load it.
     </div>
   </div>
 

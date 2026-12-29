@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/pkg/errors"
 
 	log "github.com/sirupsen/logrus"
@@ -18,66 +17,27 @@ import (
 	"github.com/webtor-io/web-ui/services/metrics"
 )
 
-type Observer struct {
-	C      chan LogItem
-	ID     string
-	mux    sync.Mutex
-	closed bool
-}
-
-func (s *Observer) Push(ctx context.Context, v LogItem) {
-	s.mux.Lock()
-	defer s.mux.Unlock()
-	if s.closed {
-		return
-	}
-	select {
-	case <-ctx.Done():
-		return
-	case s.C <- v:
-		return
-	}
-}
-
-func (s *Observer) Close() {
-	s.mux.Lock()
-	defer s.mux.Unlock()
-	if s.closed {
-		return
-	}
-	s.closed = true
-	close(s.C)
-}
-
-func NewObserver() *Observer {
-	return &Observer{
-		C:  make(chan LogItem),
-		ID: uuid.New().String(),
-	}
-}
-
 // ErrorFormatter translates an error into a user-facing message.
 // When set, makeErrorMessage uses it instead of the default split-on-colon logic.
 type ErrorFormatter func(error) string
 
 type Job struct {
-	ID             string
-	Queue          string
-	l              []LogItem
-	lmux           sync.Mutex
+	ID    string
+	Queue string
+	l     []LogItem     // only grows, and an item in it is never changed
+	more  chan struct{} // closed, and replaced, once l has grown
+	lmux  sync.Mutex
 	// lastStatus is the previous StatusUpdate line (tag + text) while no other
 	// item has been logged since; an identical redraw is dropped so a static
 	// line does not publish, log or push once per watchdog tick.
-	lastStatus     *LogItem
-	runnable       Runnable
-	observers      map[string]*Observer
-	closed         bool
-	mux            sync.Mutex
-	cur            string
-	Context        context.Context
-	storage        Storage
-	main           bool
-	purge          bool
+	lastStatus *LogItem
+	runnable   Runnable
+	closed     bool
+	cur        string
+	Context    context.Context
+	storage    Storage
+	main       bool
+	purge      bool
 	// noCache marks a run whose result must not outlive it. The job queue
 	// is also a cache -- a finished run's log is kept in storage and
 	// replayed to every later request with the same id, which for the
@@ -132,14 +92,14 @@ const (
 )
 
 var levelMap = map[LogItemLevel]log.Level{
-	Info:           log.InfoLevel,
-	Open:           log.InfoLevel,
-	Error:          log.ErrorLevel,
-	Warn:           log.WarnLevel,
-	Done:           log.InfoLevel,
-	InProgress:     log.InfoLevel,
-	Download:       log.InfoLevel,
-	Redirect:       log.InfoLevel,
+	Info:       log.InfoLevel,
+	Open:       log.InfoLevel,
+	Error:      log.ErrorLevel,
+	Warn:       log.WarnLevel,
+	Done:       log.InfoLevel,
+	InProgress: log.InfoLevel,
+	Download:   log.InfoLevel,
+	Redirect:   log.InfoLevel,
 	// StatusUpdate redraws a live line (the warm-up watchdog rewrites it every
 	// second); it goes to the UI, not to Loki — Debug keeps it out of prod logs.
 	StatusUpdate:   log.DebugLevel,
@@ -167,7 +127,7 @@ func New(ctx context.Context, id string, queue string, runnable Runnable, storag
 		runnable:       runnable,
 		Context:        ctx,
 		l:              []LogItem{},
-		observers:      map[string]*Observer{},
+		more:           make(chan struct{}),
 		storage:        storage,
 		main:           true,
 		purge:          purge,
@@ -274,32 +234,20 @@ func outcomeOf(err error) string {
 	}
 }
 
-func (s *Job) ObserveLog() *Observer {
-	s.mux.Lock()
-	defer s.mux.Unlock()
-	o := NewObserver()
-	s.observers[o.ID] = o
-	return o
+// since is the log from its n-th item on, and a channel closed once there is
+// more. Every reader goes through the one list at its own pace: it gets each
+// item once whenever it came, and the script waits for no reader, neither a slow
+// one nor one that left.
+func (s *Job) since(n int) ([]LogItem, <-chan struct{}) {
+	s.lmux.Lock()
+	defer s.lmux.Unlock()
+	return s.l[n:len(s.l):len(s.l)], s.more
 }
 
-func (s *Job) pushToObservers(ctx context.Context, l LogItem) {
-	s.mux.Lock()
-	// Create a snapshot of observers to avoid race conditions
-	observers := make([]*Observer, 0, len(s.observers))
-	for _, o := range s.observers {
-		observers = append(observers, o)
-	}
-	s.mux.Unlock()
-
-	wg := sync.WaitGroup{}
-	wg.Add(len(observers))
-	for _, o := range observers {
-		go func(o *Observer) {
-			o.Push(ctx, l)
-			wg.Done()
-		}(o)
-	}
-	wg.Wait()
+// Items is the log so far.
+func (s *Job) Items() []LogItem {
+	items, _ := s.since(0)
+	return items
 }
 
 func (s *Job) pubToStorage(l LogItem) (err error) {
@@ -354,6 +302,8 @@ func (s *Job) log(l LogItem) error {
 		s.lastStatus = nil
 	}
 	s.l = append(s.l, l)
+	close(s.more)
+	s.more = make(chan struct{})
 	s.lmux.Unlock()
 
 	if s.main {
@@ -364,11 +314,6 @@ func (s *Job) log(l LogItem) error {
 	}
 
 	s.logToLogger(l)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	s.pushToObservers(ctx, l)
-
 	return nil
 }
 
@@ -538,26 +483,12 @@ func (s *Job) RenderTemplate(tag string, name string, body string) *Job {
 }
 
 func (s *Job) close() {
-	if s.closed {
-		return
-	}
+	s.lmux.Lock()
+	closed := s.closed
 	s.closed = true
-	_ = s.log(LogItem{
-		Level: Close,
-	})
-	// Snapshot under the lock, then close outside it — the same shape
-	// pushToObservers uses, and for the same reason: ObserveLog writes this
-	// map under s.mux from every SSE reader, so iterating it unlocked is a
-	// concurrent map iteration/write, which the runtime turns into an
-	// unrecoverable throw rather than a catchable panic.
-	s.mux.Lock()
-	observers := make([]*Observer, 0, len(s.observers))
-	for _, o := range s.observers {
-		observers = append(observers, o)
-	}
-	s.mux.Unlock()
-	for _, o := range observers {
-		o.Close()
+	s.lmux.Unlock()
+	if !closed {
+		_ = s.log(LogItem{Level: Close})
 	}
 }
 
@@ -687,42 +618,32 @@ func (s *Jobs) Log(ctx context.Context, id string) (c chan LogItem, ok bool, err
 			close(c)
 			return
 		}
-		jCtx, cancel := context.WithTimeout(ctx, state.TTL)
+		// Not on the request's own context: the replay is for every reader of
+		// this pod, and the first one leaving would end it for the rest.
+		jCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), state.TTL)
 		j = s.Enqueue(jCtx, cancel, id, nil, false)
 	} else {
 		log.Infof("found local job with id=%+v", id)
 	}
 	go func() {
-		// Create a copy of the log items while holding the lock
-		j.lmux.Lock()
-		logItems := make([]LogItem, len(j.l))
-		copy(logItems, j.l)
-		closed := j.closed
-		j.lmux.Unlock()
-
-		for _, i := range logItems {
-			c <- i
-		}
-		if closed {
-			close(c)
-		} else {
-			o := j.ObserveLog()
-			for {
+		defer close(c)
+		for n := 0; ; {
+			items, more := j.since(n)
+			for _, i := range items {
 				select {
+				case c <- i:
 				case <-ctx.Done():
-					close(c)
 					return
-				case i, okk := <-o.C:
-					if !okk {
-						close(c)
-						return
-					}
-					c <- i
-					if i.Level == Close {
-						close(c)
-						return
-					}
 				}
+				if i.Level == Close {
+					return
+				}
+			}
+			n += len(items)
+			select {
+			case <-more:
+			case <-ctx.Done():
+				return
 			}
 		}
 	}()

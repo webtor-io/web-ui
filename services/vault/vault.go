@@ -13,6 +13,7 @@ import (
 	"github.com/urfave/cli"
 	cs "github.com/webtor-io/common-services"
 	"github.com/webtor-io/torrent-store/links"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
 	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/auth"
@@ -234,7 +235,7 @@ func (s *Vault) UpdateUserVP(ctx context.Context, user *auth.User) (*vaultModels
 		}
 
 		// Recalculate pledge funding based on new total
-		changed, err = s.recalculatePledgeFunding(ctx, tx, user, claimsPoints)
+		changed, err = s.recalculatePledgeFunding(ctx, tx, user, existingVP.Total, claimsPoints)
 		if err != nil {
 			return errors.Wrap(err, "failed to recalculate pledge funding")
 		}
@@ -298,13 +299,17 @@ func (s *Vault) UpdateUserVPIfExists(ctx context.Context, user *auth.User) (*vau
 // IsPledgeFrozen is mildly expensive and used both for stats counting and
 // per-row badge rendering, so we compute it once and pass it on. FrozenFor
 // is the time left, from the same computation (the dashboard row says it).
+// Reward is the user's Vault reward this is the pledge of, running or over; nil
+// without one.
 type EnrichedPledge struct {
 	Pledge    vaultModels.Pledge
 	IsFrozen  bool
 	FrozenFor time.Duration
+	Reward    *models.Reward
 }
 
-// UserStats represents user vault points statistics
+// UserStats represents user vault points statistics. The points leave out the
+// pledges running Vault rewards pay for; the counts of resources do not.
 type UserStats struct {
 	Total         *float64 // Total vault points (nil if unlimited)
 	Frozen        float64  // Points in frozen and funded pledges
@@ -342,6 +347,10 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "failed to get user pledges")
 	}
+	rewards, err := vaultRewards(ctx, db, user.ID)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	// Calculate statistics in application
 	stats := &UserStats{
@@ -358,15 +367,31 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 		frozenFor := s.FrozenFor(&pledge)
 		isFrozen := frozenFor > 0
 
-		enriched = append(enriched, EnrichedPledge{Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor})
+		var trial *models.Reward
+		if r := rewardOf(rewards, &pledge); r != nil && pledge.Funded {
+			stays, err := RewardStays(ctx, db, r)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !stays {
+				trial = r
+			}
+		}
 
-		// Frozen: sum of pledges that are frozen AND funded
-		if isFrozen && pledge.Funded {
+		enriched = append(enriched, EnrichedPledge{
+			Pledge: pledge, IsFrozen: isFrozen, FrozenFor: frozenFor, Reward: trial})
+
+		// The balance pays for this one: not for a trial copy, nor for one past
+		// its days that is about to go.
+		paid := pledge.Funded && !onTrial(rewards, &pledge) && trial == nil
+
+		// Frozen: sum of paid pledges that are frozen
+		if isFrozen && paid {
 			stats.Frozen += pledge.Amount
 		}
 
-		// Funded: sum of all pledges with funded=true
-		if pledge.Funded {
+		// Funded: sum of all paid pledges
+		if paid {
 			stats.Funded += pledge.Amount
 			if uploads.HomeHosted(pledge.ResourceID) {
 				stats.FundedOwnFiles += pledge.Amount
@@ -375,8 +400,8 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 			}
 		}
 
-		// Claimable: funded but not frozen
-		if pledge.Funded && !isFrozen {
+		// Claimable: paid but not frozen
+		if paid && !isFrozen {
 			stats.Claimable += pledge.Amount
 		}
 
@@ -415,8 +440,27 @@ func (s *Vault) GetUserStats(ctx context.Context, user *auth.User) (*UserStats, 
 	return stats, enriched, nil
 }
 
-// CreatePledge creates a new pledge for a resource
+// CreatePledge creates a new pledge for a resource, in place of the user's own
+// that lost its points: a user has one per resource.
 func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource) (*vaultModels.Pledge, error) {
+	return s.pledge(ctx, user, resource, false, func(tx *pg.Tx) error {
+		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
+			return err
+		}
+		// The resource before the pledge, as RemovePledge locks them: the other
+		// way round the two would block each other.
+		if _, err := vaultModels.LockResource(ctx, tx, resource.ResourceID); err != nil {
+			return err
+		}
+		return vaultModels.DeleteUnfundedPledge(ctx, tx, user.ID, resource.ResourceID)
+	})
+}
+
+// pledge writes the user's funded pledge and sees that the Vault has the
+// resource or is fetching it, at low priority for a pledge nobody pays for.
+// check runs first in the transaction, holds the user's points row until the
+// commit and refuses the pledge with its error.
+func (s *Vault) pledge(ctx context.Context, user *auth.User, resource *vaultModels.Resource, low bool, check func(tx *pg.Tx) error) (*vaultModels.Pledge, error) {
 	db := s.pg.Get()
 	if db == nil {
 		return nil, errors.New("database connection is not available")
@@ -424,10 +468,9 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 
 	// Execute in transaction
 	var result *vaultModels.Pledge
-	var vaultPutDone bool // tracks whether PUT was sent to vault API inside the tx
+	var started bool // this pledge started the transfer: see takeBackTransfer
 	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
-		// Holds the user's points row until the commit.
-		if err := requireVP(ctx, tx, user.ID, resource.RequiredVP); err != nil {
+		if err := check(tx); err != nil {
 			return err
 		}
 
@@ -461,30 +504,40 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 			return errors.Wrap(err, "failed to create fund log")
 		}
 
-		// Update resource: increase funded_vp by pledge amount
-		newFundedVP := resource.FundedVP + resource.RequiredVP
-		err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+		_, covered, err := vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 		if err != nil {
-			return errors.Wrap(err, "failed to update resource funded VP")
+			return err
 		}
 
 		// If funded_vp >= required_vp, mark resource as funded and unexpired
-		if newFundedVP >= resource.RequiredVP {
-			err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
-			if err != nil {
-				return errors.Wrap(err, "failed to mark resource as unexpired and funded")
+		if covered {
+			// This starts the transfer timeout anew. A free pledge that joins a
+			// transfer does not: one after another they would keep a dead one
+			// from ever timing out.
+			if !low || !resource.Loading() {
+				err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
+				if err != nil {
+					return errors.Wrap(err, "failed to mark resource as unexpired and funded")
+				}
 			}
 
 			// Put to Vault API when resource transitions to Funded state
-			vaulted, err := s.putResourceToVaultAPI(ctx, tx, resource)
+			var vaulted bool
+			vaulted, started, err = s.putResourceToVaultAPI(ctx, tx, resource, low)
 			if err != nil {
 				return errors.Wrap(err, "failed to sync resource with vault api")
 			}
-			vaultPutDone = true
 			if vaulted {
 				err := vaultModels.UpdateResourceVaulted(ctx, tx, resource.ResourceID)
 				if err != nil {
 					return errors.Wrap(err, "failed to set resource vaulted")
+				}
+			}
+			if started {
+				// The row may remember a copy that is gone: it would say "saved",
+				// and the transfer timeout would never give the points back.
+				if err := vaultModels.MarkResourceNotVaulted(ctx, tx, resource.ResourceID); err != nil {
+					return err
 				}
 			}
 		}
@@ -494,15 +547,8 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	})
 
 	if err != nil {
-		// Transaction rolled back — if we already sent PUT to vault, clean up
-		if vaultPutDone && s.vaultApi != nil {
-			if _, delErr := s.vaultApi.DeleteResource(ctx, resource.ResourceID); delErr != nil {
-				log.WithError(delErr).WithField("resource_id", resource.ResourceID).
-					Error("failed to delete orphaned resource from vault after tx rollback")
-			} else {
-				log.WithField("resource_id", resource.ResourceID).
-					Warn("deleted orphaned resource from vault after tx rollback")
-			}
+		if started {
+			s.takeBackTransfer(ctx, db, resource.ResourceID)
 		}
 		return nil, err
 	}
@@ -511,38 +557,62 @@ func (s *Vault) CreatePledge(ctx context.Context, user *auth.User, resource *vau
 	return result, nil
 }
 
+// takeBackTransfer deletes from the Vault the transfer a rolled back pledge
+// started. Not one somebody has pledged for since: they found it queued and
+// started none of their own. The resource's row is held until the DELETE is
+// answered: a pledge on its way is either counted here, or asks the Vault after
+// it and queues the transfer again. The request may be over, that is one way to
+// roll back, so its context's end does not count here.
+func (s *Vault) takeBackTransfer(ctx context.Context, db *pg.DB, resourceID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	l := log.WithField("resource_id", resourceID)
+	deleted := false
+	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if _, err := vaultModels.LockResource(ctx, tx, resourceID); err != nil {
+			return err
+		}
+		pledgers, err := vaultModels.GetFundedPledgerIDs(ctx, tx, resourceID)
+		if err != nil || len(pledgers) > 0 {
+			return err
+		}
+		deleted = true
+		_, err = s.vaultApi.DeleteResource(ctx, resourceID)
+		return err
+	})
+	if err != nil {
+		l.WithError(err).Error("failed to delete orphaned resource from vault after tx rollback")
+	} else if deleted {
+		l.Warn("deleted orphaned resource from vault after tx rollback")
+	}
+}
+
 // ErrInsufficientVP refuses a pledge the user's available points do not
 // cover.
 var ErrInsufficientVP = errors.New("insufficient vault points")
 
 // requireVP refuses with ErrInsufficientVP when the user's available points
-// -- the total less the funded pledges -- are under required; unlimited
-// points (total NULL) cover anything. The one place they are counted for a
-// pledge: createUpload asks before the seal, CreatePledge in its transaction,
-// where FOR UPDATE holds the user's row until the commit (on a plain
-// connection the lock ends with the query).
+// -- the total less the funded pledges, without those a running reward pays
+// for and the finished trial copies the total does not hold -- are under required; unlimited points (total NULL) cover anything. The
+// one place they are counted for a pledge: createUpload asks before the seal,
+// CreatePledge in its transaction, where FOR UPDATE holds the user's row until
+// the commit (on a plain connection the lock ends with the query).
 func requireVP(ctx context.Context, db pg.DBI, userID uuid.UUID, required float64) error {
-	userVP := &vaultModels.UserVP{}
-	err := db.ModelContext(ctx, userVP).
-		Where("user_id = ?", userID).
-		For("UPDATE").
-		Select()
-	if errors.Is(err, pg.ErrNoRows) {
-		return errors.New("user vault points not found")
-	}
+	userVP, err := vaultModels.LockUserVP(ctx, db, userID)
 	if err != nil {
-		return errors.Wrap(err, "failed to lock user vault points")
+		return err
 	}
 	if userVP.Total == nil {
 		return nil
 	}
-	var pledges []vaultModels.Pledge
-	if err := db.ModelContext(ctx, &pledges).Where("user_id = ?", userID).Select(); err != nil {
-		return errors.Wrap(err, "failed to get user pledges")
+	pledges, rewards, err := spendingOrder(ctx, db, userID)
+	if err != nil {
+		return err
 	}
 	funded := float64(0)
-	for _, p := range pledges {
-		if p.Funded {
+	for i, held := range heldBy(pledges, userVP.Total, rewards) {
+		p := &pledges[i]
+		if p.Funded && !onTrial(rewards, p) && (held || rewardOf(rewards, p) == nil) {
 			funded += p.Amount
 		}
 	}
@@ -741,7 +811,7 @@ func (s *Vault) createUpload(ctx context.Context, db *pg.DB, user *auth.User, cl
 
 // ErrResourceNotFound is rest-api's 404 for the resource: a hash it does not
 // know. GetResourceCached reports that as a nil response with no error, so
-// both readers below check for it rather than dereference nil.
+// the readers below check for it rather than dereference nil.
 var ErrResourceNotFound = errors.New("resource not found")
 
 // getTorrentName extracts torrent name from API response
@@ -774,6 +844,18 @@ func (s *Vault) GetRequiredVP(ctx context.Context, claims *api.Claims, resourceI
 	requiredVP := float64(r.Size) / (1024 * 1024 * 1024)
 
 	return requiredVP, nil
+}
+
+// IsPrivate says a torrent is a private tracker's.
+func (s *Vault) IsPrivate(ctx context.Context, claims *api.Claims, resourceID string) (bool, error) {
+	r, err := s.api.GetResourceCached(ctx, claims, resourceID)
+	if err != nil {
+		return false, errors.Wrap(err, "failed to get resource")
+	}
+	if r == nil {
+		return false, ErrResourceNotFound
+	}
+	return r.Private, nil
 }
 
 // GetVaultAPIResource retrieves the vault API transfer status for a resource (non-cached, for real-time polling)
@@ -833,19 +915,24 @@ func (s *Vault) FrozenFor(pledge *vaultModels.Pledge) time.Duration {
 	return 0
 }
 
-// RemovePledge removes a pledge and updates the resource accordingly
-func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) error {
+// RemovePledge removes a pledge and updates the resource accordingly. returned:
+// the pledge was a Vault reward's and the copy never came, so the account has
+// its reward back, in the same transaction. A pledge that is gone already
+// changes nothing: it was read earlier, and by now the account may have another
+// pledge and reward on the same resource.
+func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) (returned bool, err error) {
 	if pledge == nil {
-		return errors.New("pledge is nil")
+		return false, errors.New("pledge is nil")
 	}
 
 	db := s.pg.Get()
 	if db == nil {
-		return errors.New("database connection is not available")
+		return false, errors.New("database connection is not available")
 	}
 
 	// Execute in transaction
-	err := db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+	var removed bool
+	err = db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		// Lock the resource for update
 		resource := &vaultModels.Resource{}
 		err := tx.Model(resource).
@@ -859,10 +946,22 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) er
 			return errors.Wrap(err, "failed to lock resource")
 		}
 
-		// Delete the pledge
-		err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
+		// Read while the pledge is there.
+		endsAt, err := overdue(ctx, tx, pledge)
 		if err != nil {
-			return errors.Wrap(err, "failed to delete pledge")
+			return err
+		}
+
+		// Delete the pledge
+		removed, err = vaultModels.DeletePledge(ctx, tx, pledge.PledgeID)
+		if err != nil || !removed {
+			return err
+		}
+		if !resource.Vaulted {
+			returned, err = models.DeletePendingVaultReward(ctx, tx, pledge.UserID, resource.ResourceID)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Create tx_log entry with OpTypeClaim (positive balance - returning points)
@@ -877,34 +976,35 @@ func (s *Vault) RemovePledge(ctx context.Context, pledge *vaultModels.Pledge) er
 			return errors.Wrap(err, "failed to create claim log")
 		}
 
-		// Update resource: decrease funded_vp by pledge amount
-		newFundedVP := resource.FundedVP - pledge.Amount
-		if newFundedVP < 0 {
-			newFundedVP = 0
-		}
-		err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+		_, covered, err := vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 		if err != nil {
-			return errors.Wrap(err, "failed to update resource funded VP")
+			return err
 		}
 
 		// If funded_vp < required_vp, mark resource as expired and unfunded
-		if newFundedVP < resource.RequiredVP {
+		if !covered {
 			// Mark as expired
 			err = vaultModels.MarkResourceExpiredAndUnfunded(ctx, tx, resource.ResourceID)
 			if err != nil {
 				return errors.Wrap(err, "failed to mark resource as expired and unfunded")
+			}
+			if endsAt != nil {
+				return vaultModels.EndFreeCopy(ctx, tx, pledge.UserID, resource.ResourceID, *endsAt)
 			}
 		}
 
 		return nil
 	})
 
-	if err != nil {
-		return err
+	if err != nil || !removed {
+		return false, err
+	}
+	if returned {
+		log.WithFields(log.Fields{"user_id": pledge.UserID, "resource_id": pledge.ResourceID}).Info("vault reward returned")
 	}
 	s.syncPrivateUIDs(ctx, pledge.ResourceID)
 
-	return nil
+	return returned, nil
 }
 
 // defundPledge removes funding from a pledge and updates the resource accordingly
@@ -915,18 +1015,15 @@ func (s *Vault) defundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels
 		return errors.Wrap(err, "failed to update pledge funded status")
 	}
 
-	// 2. Decrease resource funded_vp by pledge amount
-	newFundedVP := resource.FundedVP - pledge.Amount
-	err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+	// 2. Recount the resource's funded_vp without it
+	var covered bool
+	resource.FundedVP, covered, err = vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 	if err != nil {
-		return errors.Wrap(err, "failed to adjust resource funded VP")
+		return err
 	}
 
-	// Update local resource state
-	resource.FundedVP -= pledge.Amount
-
 	// 3. If funded_vp < required_vp and expired = false, mark as expired
-	if resource.FundedVP < resource.RequiredVP && !resource.Expired {
+	if !covered && !resource.Expired {
 		err = vaultModels.MarkResourceExpiredAndUnfunded(ctx, tx, resource.ResourceID)
 		if err != nil {
 			return errors.Wrap(err, "failed to mark resource as expired and unfunded")
@@ -938,44 +1035,49 @@ func (s *Vault) defundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels
 	return nil
 }
 
-// putResourceToVaultAPI checks and syncs resource status with Vault API
-func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource) (bool, error) {
+// putResourceToVaultAPI checks and syncs resource status with Vault API:
+// vaulted says the Vault holds the whole copy, started that this call queued
+// the transfer. A copy on its way out is no copy: a PUT queues it again. A
+// transfer under way at low priority gets a PUT too when this pledge is not
+// low: it raises the priority and starts nothing.
+func (s *Vault) putResourceToVaultAPI(ctx context.Context, tx *pg.Tx, resource *vaultModels.Resource, low bool) (vaulted, started bool, err error) {
 	// Skip if Vault API is not configured
 	if s.vaultApi == nil {
-		return false, nil
+		return false, false, nil
 	}
 
 	// Get resource status from Vault API
 	vaultResource, err := s.vaultApi.GetResource(ctx, resource.ResourceID)
 	if err != nil {
-		return false, errors.Wrap(err, "failed to get resource from vault api")
+		return false, false, errors.Wrap(err, "failed to get resource from vault api")
 	}
 
 	// If resource exists in Vault and has StatusCompleted, mark as vaulted
 	if vaultResource != nil && vaultResource.Status == StatusCompleted {
-		return true, nil
+		return true, false, nil
 	}
 
-	// If resource doesn't exist in Vault, add it via PUT
-	if vaultResource == nil {
+	// If resource doesn't exist in Vault, or is being deleted, add it via PUT
+	queue := vaultResource == nil || vaultResource.Status >= StatusQueuedForDeletion
+	if queue || vaultResource.LowPriority && !low {
 		var uids []string
 		r, err := s.api.LookupResource(ctx, api.InternalClaims(), resource.ResourceID)
 		if err != nil {
-			return false, errors.Wrap(err, "failed to look up resource")
+			return false, false, errors.Wrap(err, "failed to look up resource")
 		}
 		if r != nil && r.Private {
 			// The tx sees the new pledge: the worker's first run has a uid.
 			if uids, err = s.pledgerUIDs(ctx, tx, resource.ResourceID, uuid.Nil); err != nil {
-				return false, err
+				return false, false, err
 			}
 		}
-		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids)
-		if err != nil {
-			return false, errors.Wrap(err, "failed to put resource to vault api")
-		}
+		_, err = s.vaultApi.PutResource(ctx, resource.ResourceID, uids, low)
+		// started with an error too: a request that failed here may have
+		// reached the Vault.
+		return false, queue, errors.Wrap(err, "failed to put resource to vault api")
 	}
 
-	return false, nil
+	return false, false, nil
 }
 
 // fundPledge adds funding to a pledge and updates the resource accordingly
@@ -986,18 +1088,15 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 		return errors.Wrap(err, "failed to update pledge funded status")
 	}
 
-	// 2. Increase resource funded_vp by pledge amount
-	newFundedVP := resource.FundedVP + pledge.Amount
-	err = vaultModels.UpdateResourceFundedVP(ctx, tx, resource.ResourceID, newFundedVP)
+	// 2. Recount the resource's funded_vp with it
+	var covered bool
+	resource.FundedVP, covered, err = vaultModels.RecountResourceFundedVP(ctx, tx, resource.ResourceID)
 	if err != nil {
-		return errors.Wrap(err, "failed to adjust resource funded VP")
+		return err
 	}
 
-	// Update local resource state
-	resource.FundedVP += pledge.Amount
-
 	// 3. If funded_vp >= required_vp and expired = true, mark as unexpired and funded
-	if resource.FundedVP >= resource.RequiredVP && resource.Expired {
+	if covered && resource.Expired {
 		err = vaultModels.MarkResourceUnexpiredAndFunded(ctx, tx, resource.ResourceID)
 		if err != nil {
 			return errors.Wrap(err, "failed to mark resource as unexpired")
@@ -1010,17 +1109,17 @@ func (s *Vault) fundPledge(ctx context.Context, tx *pg.Tx, pledge *vaultModels.P
 }
 
 // recalculatePledgeFunding recalculates which pledges should be funded based
-// on user's total points and returns the resources whose funding it changed.
-func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, total *float64) ([]string, error) {
-	// Get all user pledges ordered by creation time (ascending)
-	pledges, err := vaultModels.GetUserPledgesOrderedByCreation(ctx, tx, user.ID)
+// on user's total points and rewards (planFunding) and returns the resources
+// whose funding it changed. A trial copy past its days that the balance before
+// did not hold either keeps its funding: what a plan never paid for is not kept
+// after it, SettleRewards ends it. nil, unlimited, held all that were funded.
+func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *auth.User, before, total *float64) ([]string, error) {
+	pledges, rewards, err := spendingOrder(ctx, tx, user.ID)
 	if err != nil {
-		return nil, errors.Wrap(err, "failed to get user pledges")
+		return nil, err
 	}
+	plan, held := planFunding(pledges, total, rewards), heldBy(pledges, before, rewards)
 	var changed []string
-
-	// Track accumulated amount
-	accumulatedAmount := float64(0)
 
 	// Process each pledge in order
 	for i := range pledges {
@@ -1040,8 +1139,7 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 			return nil, errors.Wrap(err, "failed to lock resource")
 		}
 
-		// Check if this pledge should be funded
-		if total == nil || accumulatedAmount+pledge.Amount <= *total {
+		if plan[i] {
 			// This pledge should be funded
 			if !pledge.Funded {
 				// Fund the pledge
@@ -1051,11 +1149,9 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 				}
 				changed = append(changed, pledge.ResourceID)
 			}
-			// Add to accumulated amount (whether it was already funded or just funded)
-			accumulatedAmount += pledge.Amount
 		} else {
-			// This pledge should NOT be funded (accumulated would exceed total)
-			if pledge.Funded {
+			// This pledge should NOT be funded
+			if pledge.Funded && (held[i] || rewardOf(rewards, pledge) == nil) {
 				// Defund the pledge
 				err = s.defundPledge(ctx, tx, pledge, resource)
 				if err != nil {
@@ -1063,7 +1159,6 @@ func (s *Vault) recalculatePledgeFunding(ctx context.Context, tx *pg.Tx, user *a
 				}
 				changed = append(changed, pledge.ResourceID)
 			}
-			// Don't add to accumulated amount
 		}
 	}
 
@@ -1154,19 +1249,15 @@ func (s *Vault) RemoveResource(ctx context.Context, resourceID string) error {
 		return errors.New("database connection is not available")
 	}
 
-	// Delete resource from vault API
-	_, err := s.vaultApi.DeleteResource(ctx, resourceID)
-	if err != nil {
+	// The row first: a pledge made meanwhile refuses it (pledge_resource_fk),
+	// and then the copy stays too.
+	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
+		if err := vaultModels.DeleteResource(ctx, tx, resourceID); err != nil {
+			return errors.Wrap(err, "failed to delete resource from database")
+		}
+		_, err := s.vaultApi.DeleteResource(ctx, resourceID)
 		return errors.Wrap(err, "failed to delete resource from vault api")
-	}
-
-	// Delete resource from database
-	err = vaultModels.DeleteResource(ctx, db, resourceID)
-	if err != nil {
-		return errors.Wrap(err, "failed to delete resource from database")
-	}
-
-	return nil
+	})
 }
 
 // pointsEqual compares two *float64 values, treating nil as distinct from any number

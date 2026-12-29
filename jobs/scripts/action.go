@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,10 +24,13 @@ import (
 	"github.com/webtor-io/web-ui/services/enrich"
 	"github.com/webtor-io/web-ui/services/i18n"
 	"github.com/webtor-io/web-ui/services/metrics"
+	"github.com/webtor-io/web-ui/services/nextstep"
+	"github.com/webtor-io/web-ui/services/reward"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/streamprefs"
 	thumb "github.com/webtor-io/web-ui/services/thumbnail"
 	us "github.com/webtor-io/web-ui/services/user_subtitle"
+	"github.com/webtor-io/web-ui/services/vault"
 	"github.com/webtor-io/web-ui/services/web"
 
 	uuid "github.com/satori/go.uuid"
@@ -77,6 +81,8 @@ type StreamContent struct {
 	// ApiClaims.Rate (statusview.RateMbps). Shown on the "Continue at X Mbps" secondary CTA. Zero
 	// when the claim is missing/unparseable — template hides the line.
 	GraceFreeRateMbps int
+	// Film is GraceSettings.Film. The page asks FilmOffer.
+	Film *reward.Status
 	// SubtitleOpts carries the viewer-specific inputs of the subtitle
 	// ladder (preferred language, translate/paid gating, display names).
 	// Computed in a later task; the zero value keeps template calls to
@@ -147,6 +153,25 @@ type StreamContent struct {
 	// (data-audio-class). "" for a start that declared no audio token, and
 	// for audio the transcoder did not change.
 	AudioClass string
+}
+
+// FilmOffer is the try the popup at the end of the window offers; nil: it says
+// that full speed takes a subscription. Only a file known to need more than the
+// plan's speed gains by it (StatusOverCap).
+func (sc *StreamContent) FilmOffer() *reward.Status {
+	if sc.Film == nil || sc.Film.State != reward.StateAvailable || !sc.StatusOverCap {
+		return nil
+	}
+	return sc.Film
+}
+
+// GraceMinutes is the window in whole minutes, rounded up; 0 without one and for
+// the whole file, whose window has no end and so no popup.
+func (sc *StreamContent) GraceMinutes() int {
+	if sc.GraceDurationSec == WholeFilmSec {
+		return 0
+	}
+	return (sc.GraceDurationSec + 59) / 60
 }
 
 // VideoRoute is the transcoder session's route ("" without a session or
@@ -268,6 +293,14 @@ type WarmupSettings struct {
 	// where the sharer's seeder pod just served them and the new viewer
 	// arrives moments later. 0 disables the probe (kill-switch).
 	SeederProbeTimeoutSec int
+	// VaultTryDays is not a warm-up's: how many days Vault keeps trying to
+	// fetch a torrent nobody seeds, for the no-peers card's words. 0: the
+	// card says nothing about it.
+	VaultTryDays int
+	// FreeCopy is not a warm-up's either: what the no-seeders card says of the
+	// Vault to its viewer, nil when it cannot be read. A nil func where nobody
+	// is told: an embed, the control group, a deployment without Vault.
+	FreeCopy func(context.Context) *vault.Copy
 }
 
 // SlowDownloadData is the slow-download modal's. Its speeds are in the
@@ -391,6 +424,14 @@ func resourceLeafTitle(md *models.VideoMetadata, ref *models.VideoRef, r *ra.Res
 		return r.Name
 	}
 	return ""
+}
+
+// unnumberedFile reports whether the file's episode row has no episode number:
+// only the file's own name tells it from the other files of the pack.
+func unnumberedFile(eps []*models.Episode, path string) bool {
+	return slices.ContainsFunc(eps, func(e *models.Episode) bool {
+		return e.Episode == nil && e.Path != nil && *e.Path == path
+	})
 }
 
 // episodeTag is "S01E02" for an episode, "" for anything else. The compact
@@ -535,13 +576,6 @@ func exportMeta(it ra.ExportItem) ra.ExportMeta {
 	return *it.Meta
 }
 
-func contentProbeURL(downloadURL string) string {
-	if i := strings.IndexByte(downloadURL, '?'); i >= 0 {
-		return downloadURL[:i] + "~cp" + downloadURL[i:]
-	}
-	return downloadURL + "~cp"
-}
-
 func sessionBaseURL(streamURL string) (string, error) {
 	u, err := url.Parse(streamURL)
 	if err != nil {
@@ -658,7 +692,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// the export call so rest-api carries them into every signed URL token
 	// it returns. THP reads them off the segment-request token. See
 	// docs/grace_token.md.
-	graceMode := s.grace.Enabled && isFreeTier(c)
+	graceMode := s.grace.Enabled && IsFreeTier(c)
 	if graceMode {
 		s.applyGraceRules(sc, resourceID, c)
 		s.setCapCard(sc, c, dsd != nil)
@@ -695,6 +729,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	var enrichedMD *models.VideoMetadata
 	var enrichedCT models.ContentType
 	var titleRef *models.VideoRef
+	var unnumbered bool
 	if s.enricher != nil {
 		emdCtx, emdCancel := context.WithTimeout(ctx, 5*time.Second)
 		enrichedMD, enrichedCT, _ = s.enricher.GetEnrichedResourceForPath(emdCtx, resourceID, exportResponse.Source.PathStr)
@@ -706,10 +741,18 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 		// lock screen and in the share text (owner, 2026-09-20).
 		if enrichedMD != nil && enrichedCT == models.ContentTypeSeries {
 			titleRef, _ = s.enricher.ResolveVideoRef(emdCtx, resourceID, exportResponse.Source.PathStr)
+			if titleRef == nil {
+				eps, _ := s.enricher.SiblingEpisodes(emdCtx, resourceID, exportResponse.Source.PathStr)
+				unnumbered = unnumberedFile(eps, exportResponse.Source.PathStr)
+			}
 		}
 		emdCancel()
 	}
-	sc.Title = resourceLeafTitle(enrichedMD, titleRef, sc.Resource, sc.Item)
+	titleMD := enrichedMD
+	if unnumbered {
+		titleMD = nil
+	}
+	sc.Title = resourceLeafTitle(titleMD, titleRef, sc.Resource, sc.Item)
 
 	// Subtitle-ladder inputs. The feature flag and the embed widget are the
 	// master switch (subtitleOptsFor): with either in force the render must
@@ -817,8 +860,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	j.InProgress(s.t("job.probingMedia"))
 	mpCtx, mpCancel := context.WithTimeout(ctx, 1*time.Minute)
 	defer mpCancel()
-	probeURL := contentProbeURL(downloadURL)
-	mp, probeErr := s.api.GetMediaProbe(mpCtx, probeURL)
+	mp, probeErr := s.api.GetMediaProbe(mpCtx, api.ContentProbeURL(downloadURL))
 	if probeErr != nil {
 		if mpItem, ok := exportResponse.ExportItems["media_probe"]; ok {
 			// Second chance through rest-api's media_probe URL, on its own
@@ -859,6 +901,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 			}
 		}
 	}
+	var checked <-chan struct{}
 	if probeErr != nil {
 		log.WithError(probeErr).Warn("failed to get content probe")
 	} else {
@@ -866,6 +909,9 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 		sc.CreditsAt = creditsFromChapters(mp)
 		s.setStatusMarks(sc, c, mp, transcode)
 		log.Infof("got media probe %+v", mp)
+		if s.enricher != nil {
+			checked = s.enricher.CheckDuration(resourceID, exportResponse.Source.PathStr, mp.DurationSec())
+		}
 	}
 	j.Done()
 
@@ -873,7 +919,7 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 	// blocked. The service probes the picked video itself for the
 	// ffmpeg seek offset; consumed later by the OG-image endpoint when
 	// the user shares.
-	s.generateThumbnailAsync(c.ApiClaims, resourceID)
+	s.generateThumbnailAsync(c.ApiClaims, resourceID, checked)
 
 	// Step 3: Bandwidth check.
 	//
@@ -1083,14 +1129,20 @@ func (s *ActionScript) streamContent(ctx context.Context, j *job.Job, c *web.Con
 // itself probes the picked video for duration before seeking. Callers
 // don't need to feed in probe results or pre-loaded enrichment.
 //
+// checked, unless nil, closes when the film's length check is done: it may
+// take away the link the poster comes from.
+//
 // Detached from the request context with a 2-minute budget so a cold
 // torrent + ffmpeg seek can finish even after the player template has
 // already rendered and the job has closed.
-func (s *ActionScript) generateThumbnailAsync(claims *api.Claims, resourceID string) {
+func (s *ActionScript) generateThumbnailAsync(claims *api.Claims, resourceID string, checked <-chan struct{}) {
 	if !s.thumbnail.Enabled() {
 		return
 	}
 	go func() {
+		if checked != nil {
+			<-checked
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		if s.enricher != nil {
@@ -1170,6 +1222,14 @@ type NoPeersData struct {
 	// Own: the tracker refused the user's own key (ownKeyRefused), and the
 	// card says so instead of "this tracker isn't letting us through".
 	Own bool
+	// VaultTryDays: how long Vault keeps trying (WarmupSettings).
+	VaultTryDays int
+	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead swarm
+	// and a viewer of the treatment; nil otherwise.
+	FreeCopy *vault.Copy
+	// Embed: the player on another site, which has none of the site's styles
+	// (embed.css), and where no copy can be taken: the control group's card.
+	Embed bool
 	// For "try again".
 	Resubmit
 }
@@ -1205,7 +1265,7 @@ func (s *ActionScript) download(ctx context.Context, j *job.Job, c *web.Context,
 	// Fire-and-forget poster generation so a shared download link has
 	// artwork on Telegram/iMessage. The service handles duration probing
 	// internally.
-	s.generateThumbnailAsync(c.ApiClaims, resourceID)
+	s.generateThumbnailAsync(c.ApiClaims, resourceID, nil)
 	tpl := s.tb.Build("action/download_file").WithLayoutBody(`{{ template "main" . }}`)
 	tierName := "free"
 	rate := 0
@@ -1749,7 +1809,7 @@ func (s *ActionScript) statusStallSub(c *web.Context, bps int64) string {
 	if c == nil || c.ApiClaims == nil || s.i18n == nil {
 		return ""
 	}
-	return statusview.StallSub(s.i18n.Localizer(c.Lang), c.Lang, !isFreeTier(c),
+	return statusview.StallSub(s.i18n.Localizer(c.Lang), c.Lang, !IsFreeTier(c),
 		statusview.RateMbps(c.ApiClaims.Rate), statusview.BitsToMbps(float64(bps)))
 }
 
@@ -1807,6 +1867,9 @@ type ErrorWrapperScript struct {
 	archiveFormat string
 	selectedPaths []string
 	purge         bool
+	embed         bool                              // NoPeersData.Embed
+	vaultTryDays  int                               // WarmupSettings.VaultTryDays
+	freeCopy      func(context.Context) *vault.Copy // WarmupSettings.FreeCopy
 }
 
 // actionEndpoint maps the internal action id to the public POST route the
@@ -1916,9 +1979,11 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			tierName = s.c.Claims.Context.Tier.Name
 		}
 		data := &NoPeersData{
-			TierName: tierName,
-			Reason:   "timeout",
-			Resubmit: s.resubmit(),
+			TierName:     tierName,
+			Reason:       "timeout",
+			VaultTryDays: s.vaultTryDays,
+			Embed:        s.embed,
+			Resubmit:     s.resubmit(),
 		}
 		if isNoPeers {
 			data.Reason = npe.Reason
@@ -1929,6 +1994,11 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			data.BytesRaw = npe.Bytes
 			data.Bytes = helpers.Bytes(uint64(npe.Bytes))
 			data.ElapsedSec = int(npe.Elapsed.Round(time.Second).Seconds())
+		}
+		if s.freeCopy != nil && data.Reason == "dead" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
+			copyCtx, cancel := context.WithTimeout(ctx, freeCopyTimeout)
+			data.FreeCopy = s.freeCopy(copyCtx)
+			cancel()
 		}
 		str, terr := tpl.ToString(s.c.WithData(data))
 		if terr != nil {
@@ -1947,6 +2017,10 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 	}
 	return err
 }
+
+// freeCopyTimeout bounds the reads behind the no-seeders card's Vault copy: the
+// card waits for them.
+const freeCopyTimeout = 3 * time.Second
 
 // ownKeyRefused says the refusal answered the user's own key (Р14): the
 // tracker refused, and the user has a uid, so the seeder announced with the
@@ -2067,7 +2141,7 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 	// NUL join: no path may alias another selection (or the other key parts)
 	// through plain concatenation.
 	selectedPathsKey := strings.Join(selectedPaths, "\x00")
-	id = fmt.Sprintf("%x", sha1.Sum([]byte(vaultKey+resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
+	id = fmt.Sprintf("%x", sha1.Sum([]byte(vaultKey+grace.Key+resourceID+"/"+itemID+"/"+action+"/"+c.ApiClaims.Role+"/"+settingsID+"/"+vsudID+"/"+cacheKey+"/"+c.Lang+"/"+userKey+"/"+userSubsKey+"/"+prefKey+"/"+forceSlowKey+"/"+debugKey+"/"+archiveFormat+"/"+selectedPathsKey)))
 	return &ErrorWrapperScript{
 		tb:            tb,
 		c:             c,
@@ -2077,6 +2151,9 @@ func Action(tb template.Builder[*web.Context], api *api.Api, i18nSvc *i18n.Servi
 		archiveFormat: archiveFormat,
 		selectedPaths: selectedPaths,
 		purge:         purge,
+		embed:         dsd != nil,
+		vaultTryDays:  warmup.VaultTryDays,
+		freeCopy:      warmup.FreeCopy,
 		Script: &ActionScript{
 			tb:            tb,
 			api:           api,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -47,6 +48,21 @@ func TestRequiredVPOfUnknownResource(t *testing.T) {
 	}
 	if _, err := s.getTorrentName(context.Background(), &api.Claims{}, hash); !errors.Is(err, ErrResourceNotFound) {
 		t.Fatalf("getTorrentName err=%v, want ErrResourceNotFound", err)
+	}
+	if _, err := s.IsPrivate(context.Background(), &api.Claims{}, hash); !errors.Is(err, ErrResourceNotFound) {
+		t.Fatalf("IsPrivate err=%v, want ErrResourceNotFound", err)
+	}
+}
+
+func TestIsPrivate(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	for _, want := range []bool{true, false} {
+		s := newTestVault(t, func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = fmt.Fprintf(w, `{"id":%q,"private":%v}`, hash, want)
+		})
+		if got, err := s.IsPrivate(context.Background(), &api.Claims{}, hash); err != nil || got != want {
+			t.Errorf("IsPrivate = %v, %v; want %v, nil", got, err, want)
+		}
 	}
 }
 

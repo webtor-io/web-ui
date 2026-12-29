@@ -1,5 +1,6 @@
 import av from '../../lib/av';
 import { langPath } from '../../lib/i18n';
+import { localizeDates } from '../../lib/localDate';
 import { applyBadge, bindBadge } from '../../lib/statusBadge';
 import { debugQuery } from '../../lib/statusDebug';
 import { watchStatusStream } from '../../lib/statusStream';
@@ -161,6 +162,7 @@ av(async function () {
     const root = this;
     // A renewal that lands after the page has gone: nothing to come back to.
     if (!root.isConnected) return;
+    localizeDates(root); // a free copy's
     const rows = root.querySelectorAll('[data-vault-progress]');
     if (!rows.length) return;
 

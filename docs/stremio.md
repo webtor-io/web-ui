@@ -13,14 +13,21 @@ All under `/stremio` (`handlers/stremio/handler.go`):
 | `GET /manifest.json` | Addon manifest (`resources: stream, catalog, meta`; `types: movie, series`) — see [Manifest text](#manifest-text) |
 | `GET /catalog/:type/*id` | The user's library as a Stremio catalog |
 | `GET /meta/:type/*id` | Series/movie meta. For series, `videos[]` is built from the library torrent's episodes (`Library.makeVideos`). The manifest declares no `idPrefixes`, so Stremio asks us about other addons' IDs too (`tmdb:series:12345`, `mx:…`): an ID we do not hold answers `null`, never an error — `parseLibraryID` takes season/episode only from a numeric tail, the rest is the series ID |
-| `GET\|HEAD /resolve/*data` | Playback redirect. The JWT in the path carries `{hash, idx, exp}` (72h TTL — Stremio persists stream URLs across sessions and probes them on next-day resume/binge; 12h made those probes 401); resolves to a backend URL via `LinkResolver` and `302`s to it. A free account on a stream only Webtor could serve gets the [paywall clip](#the-paywall-clip) instead. A private torrent Webtor has not stored is a `404` with the warning `private torrent without a tracker, nothing to resolve`: the stream's magnet is the bare infohash, and rest-api refuses a private torrent's magnet without a tracker (`api.ErrPrivateMagnet`, its 422) |
-| `GET /stream/:type/*id` | Streams for a movie/episode (the pipeline below) |
+| `GET\|HEAD /resolve/*data` | Playback redirect. The JWT in the path carries `{hash, idx, cid, exp}`, without `idx` when the source named no file (then `s` and `e`, the episode, for a series); `cid` is the title it was listed for (72h TTL — Stremio persists stream URLs across sessions and probes them on next-day resume/binge; 12h made those probes 401); resolves to a backend URL via `LinkResolver` and `302`s to it. A free account on a stream only Webtor could serve gets the [paywall clip](#the-paywall-clip) instead, unless it is of a title the account [tries](#the-trial-title). A private torrent Webtor has not stored is a `404` with the warning `private torrent without a tracker, nothing to resolve`: the stream's magnet is the bare infohash, and rest-api refuses a private torrent's magnet without a tracker (`api.ErrPrivateMagnet`, its 422) |
+| `GET /stream/:type/*id` | Streams for a movie/episode (the pipeline below). `429` with `Retry-After` past the account's limit ("The limit on stream lists") |
 
 `GET /configure` (Stremio's standard config entry): anonymous → login with
 `return-url=/stremio/configure`; authenticated → `302 /profile#stremio`. The
 anchor rides in the Location header — the only way it survives a login
-round-trip — so anonymous-facing links (the tool-page CTA) point here instead
-of at `/profile#stremio`.
+round-trip — so links that a visitor without an account may follow (the tool-page
+CTA, the "On a TV" step of the card after a download, `docs/next_steps.md`) point here
+instead of at `/profile#stremio`.
+
+A full navigation lands on the block. After a sign-in the way back is an async
+one: the profile is swapped into the page, which keeps the address
+`/stremio/configure`, loses the anchor and goes to its top. So the block scrolls
+itself into view at that address (`app/profile/stremio.js`), except in the
+next-steps control group, whose profile still opens at its top.
 
 ## Manifest text
 
@@ -43,9 +50,19 @@ has. "Paid" is spelled out because Free is a plan too in Webtor's own words
 and the third benefit) and llms.txt say the same; none of them names a
 streaming backend.
 
+**With a title to try** ([below](#the-trial-title)) one more sentence follows
+that one: "Try one movie or episode without a subscription.", the English
+`stremio.try.offer` with the count as a word and the full stop added here. It
+goes by what the tier's terms give (`Resources`), not by what this account has
+left: the card describes the addon, and its version does not go back once the
+try is spent. An account on a plan, an instance that offers nothing and a read
+that failed get the text without it. A manifest asked for without a token is
+answered as to a guest, so addon catalogues list the sentence too.
+
 `manifestVersion` goes up whenever the text changes (0.0.2 → 0.1.0 with this
-one): Stremio keeps the manifest it installed, and the version is what makes
-clients and catalogues refetch it. The `stremioAddonsConfig` signature is
+one; `manifestTryVersion`, 0.2.0, is of the text with the offer, and the two go
+up together): Stremio keeps the manifest it installed, and the version is what
+makes clients and catalogues refetch it. The `stremioAddonsConfig` signature is
 issued for the addon by its catalogue and was left as it is.
 
 ## Install flow (profile block)
@@ -63,6 +80,36 @@ button there. Umami: `stremio-install-addon` with `stage=fresh|token|auto`,
 `stremio-generate-addon-url` for link-only, `stremio-download-app`.
 `/instructions/stremio` leads with this path and keeps the manual one below.
 Review the fresh state on your own account: `/profile?preview=stremio-fresh`.
+
+### The panel in the profile
+
+Between the block's text and its button, whether the addon URL is there or not, a panel
+says what there is of a title to try ([below](#the-trial-title)):
+`partials/profile/stremio_trial.html`, in the frame of an offer card
+(`docs/uikit.html` §29).
+
+| `stremioTitle` (`reward.Helper`) | The panel |
+|---|---|
+| a try is left (`Left`) | how many movies or episodes, in words, and that the choice is made by pressing play in Stremio and may be changed for `ChangeMinutes` |
+| `active`: none is left, the latest one runs | until when the chosen one is open; another release if it does not play |
+| `used` | that the try is over and a subscription is needed |
+| `nil`, a viewer without a plan: nothing is offered, or the read failed | no panel, one line: to watch in Stremio through Webtor, a plan is needed (`stremio.needsPlan`; the sign-in page says it too) |
+| `nil`: on a plan, the next-steps control group | no panel, not a byte |
+
+It never names the title: the row has only its id. Its one button sells the plan
+(`offer.StremioCTA`, `docs/offers.md`); there is none to take the try, which is done in
+the player. **Install in Stremio** stays as it is in every state: the addon works without
+a plan too, with the user's own backends. The script puts the date into the viewer's zone
+and sends the button's impression.
+
+While a try is left the same `stremio.try.offer` stands, without a button, in
+`partials/stremio_cta.html` (the end of the addon's tool pages), in place of
+`instructions.paidOnly` in both Stremio instructions, and on
+`/login?from=stremio-configure`: a guest is told as well. The tool pages' own texts and
+`llms.txt` still say that the addon needs a paid plan: search engines and both groups
+read them, and they do not go away with the terms.
+
+### The token
 
 Token management (both `POST`, auth-gated, rendered by `templates/partials/profile/stremio.html`):
 
@@ -100,8 +147,26 @@ Library + AddonComposite + TorznabComposite   // library, addons, indexers
   → DedupStream                 // dedupe by infohash (first wins)
   → PreferredStream             // keep only enabled resolutions …
   → LangFilterStream            // … and the preferred audio language
-  → EnrichStream                // attach the /resolve URL + ⚡ cache marker
+  → EnrichStream                // attach the /resolve URL + the label
 ```
+
+**The label** is the first line of a stream's name, and all a TV shows of who plays
+it, in a narrow column: short, and in English in every language
+(`EnrichStream.updateStreamName`).
+
+| Label | A press of play |
+|---|---|
+| `[RD]`, `[TB]` | plays from the account's own backend, which has the file |
+| `[WT]` | plays through Webtor, on a plan |
+| `[WT trial]` | plays through Webtor without a plan: the title is the one the account [tries](#the-trial-title), or a press makes it so |
+| `[P2P]` | nothing the account has serves it: [the clip](#the-paywall-clip) |
+
+`⚡` before the letters (`[⚡RD]`, `[⚡WT trial]`) is a file in the cache; such streams go
+first within their resolution, for a title on a trial as for a plan. The label asks what
+the press will ask: the handler reads `Title` for the id of the list, and
+`requiresPayment` of the availability check is whether that title does not play. A title
+that could not be read, or whose id is too long for the token, is labelled as without
+trials. `TestStreamListSaysWhatAPressGets` holds the two together.
 
 **Torznab indexers are a source, not a feature of their own.** They enter the
 pipeline as one more `StreamsService` and every layer below treats them like
@@ -162,6 +227,22 @@ ordinary path. The manifest fetch (`AddonValidator`, behind add, batch-add and
 refresh-snapshot) cuts its errors the same way. So does a redirect whose
 `Location` does not parse: net/http quotes that Location in its error before
 `CheckRedirect` can refuse it, and the text is replaced (`hostOnly`).
+
+**An addon that moved is followed** (`followRedirect` in
+`services/stremio/client.go`), as Stremio follows it: up to 3 hops, http(s)
+only, never from https to http, and without the `Referer`, which would tell the
+new host the old URL with the user's configuration. The dialer's check for
+private addresses (`services/egress`) runs on every hop. A hop not taken is an
+ordinary failure, `addon returned status 301`.
+
+From 2026-08-29 to 2026-12 no redirect was followed. On 2026-12-27
+`torrentio.stremio.ru`, enabled for 1,708 users, answered with a `301` to its new
+host, and 752 accounts had only addons that answer with a redirect. Discover asks the addons
+from the browser and is not helped by this: that `301` has no
+`Access-Control-Allow-Origin`.
+
+The release-subscription poller still refuses redirects (`RefuseRedirects`,
+docs/release_subscriptions.md).
 
 **Language detection falls back to the script.** `ExtractLanguages` matches
 explicit tags first (`rus`, `рус`, `ukr`, …); when a title carries none, a
@@ -286,6 +367,40 @@ The Tin Lamp Society · S05E14 [2012 BluRay 1080p]
   languages into `md` at enrich time and read from there — see
   `project_stremio_library_languages_in_md` memo.
 
+### The limit on stream lists
+
+One `/stream` is a request to every addon and indexer of the account, and they
+all see the few addresses web-ui goes out from. The public addons limit by
+address, so one account can use up what everybody has.
+
+On 2026-12-25…27 a script walked episodes with one token: up to 310 thousand
+lists a day, where everybody together asks for 5 to 12 thousand. Torrentio
+answered `429` from six to eight minutes into it, at 11–14 requests a minute;
+in the hours with about 140 it had answered none. No harm to the other viewers
+was measured (67–73% of their lists were empty during the burst, 63–85%
+before it), the samples being small.
+
+So an account has **60 lists in a row, then 3 a minute** (`streamRPS`,
+`streamBurst` in `handlers/stremio/handler.go`), counted in redis
+(`rl:stremio-stream`) for all replicas, by user and not by token. Past it the
+answer is `429` with `Retry-After`: an empty list would read as "no streams".
+The catalog, meta and playback are not limited. Without redis each replica
+counts for itself (`libapi.RateLimiter`).
+
+The numbers come from 68 ordinary hours of ingress logs (from 2026-12-22 00:00Z,
+9,323 requests, 679 tokens):
+
+| per token, within | 10 s | 60 s | 10 min | 1 h | 24 h |
+|---|---|---|---|---|---|
+| p99 | 5 | 11 | 20 | 35 | 78 |
+| max | 11 | 20 | 68 | 99 | 390 |
+| the limit allows | 60 | 63 | 90 | 240 | 4,380 |
+
+Replayed over those hours the limit refuses nobody; 1 a minute with the same
+burst would have refused one viewer 9 times. The nearest to it is ten minutes:
+68 of 90. Refusals are `webui_http_requests_total` with the route and
+`status="429"`; there is no log line per refusal.
+
 ## Binge-watching (auto-play next episode) — the non-obvious contract
 
 This is easy to break and hard to diagnose, so read this before touching the
@@ -329,6 +444,10 @@ and pressed play. The click now plays a 12-second clip instead:
    the same email or Patreon account you sign in to Webtor with, or the plan
    won't be linked to your account".
 
+Whoever has had the free trial (`claims.HadTrial`) gets a second clip,
+`paywall-<lang>-plan.mp4`: its second screen says "Choose a plan" and leads to
+**webtor.io/donate**, by the QR code too.
+
 The small print is there because of how a tier reaches an account:
 claims-provider looks the membership up by the Patreon ID when the Webtor
 account signed in or was linked through Patreon, and otherwise by email. A
@@ -336,12 +455,14 @@ trial started under another email leaves the addon account free.
 
 ### When it plays
 
+Not for a title the account may play on a trial ([below](#the-trial-title)).
+
 `LinkResolver.ResolveLink` names the paywall: it returns
 `link_resolver.ErrPlanRequired` exactly when it falls through the user's own
 backends to Webtor's and the tier does not include it. Before this it was a
 `nil` result, the same as "nothing to play". `resolve` (step 6,
 `handlers/stremio/paywall.go`) then redirects to the clip — `302` to
-`<DOMAIN>/pub/stremio/paywall-<lang>.mp4?v=<digest>` — when all of these hold,
+`<DOMAIN>/pub/stremio/paywall-<lang>[-plan].mp4?v=<digest>` — when all of these hold,
 and answers the old `404` (and logs the old `no URL generated for resolve`)
 otherwise:
 
@@ -350,13 +471,15 @@ otherwise:
   A plan without a startable trial — no clip either: the clip is static and
   says "start a free trial", so it follows the rule `offer.Offer` follows for
   every trial it quotes (docs/offers.md: a trial nobody can start is not
-  offered). Production today: Silver monthly, 7-day trial.
+  offered). Production today: Silver monthly, 7-day trial. The clip without the
+  trial plays on the same condition.
 - **A clip exists** for the account's language (`user_settings.lang`, read
   through `web.GetUserSettings`), or for English, which is the fallback for a
   missing or unrendered language. The clips are listed once at startup
   ("stremio paywall clips loaded" with the languages).
 
-`HEAD` gets the same redirect as `GET`: it is Stremio's probe before
+`HEAD` gets the same redirect as `GET` (for a title that may be tried and is not
+chosen, `HEAD` alone gets the clip): it is Stremio's probe before
 auto-playing the next episode (see the binge contract above), and a probe that
 reached the clip plays the clip rather than bouncing to source selection.
 Paid accounts, debrid hits, a result with no URL (`404`), a private torrent
@@ -369,7 +492,9 @@ expired, and whether a `pub/` file is edge-cached at all depends on the
 cookies of whoever fetched it first.
 
 Every redirect logs `stremio paywall video` (Info) with `hash`, `file_idx`,
-`lang` (of the clip), `method` and `user_hash` — `auth.LogHash`, the first 16
+`lang` (of the clip), `method`, `had_trial` (which of the two clips), `try` — where the account stands with the title
+(`used`, `none`, on a `HEAD` also `available`; empty for a token without `cid` or a
+read that failed) — and `user_hash` — `auth.LogHash`, the first 16
 hex of `md5(user_id)`, which SQL can recompute as `left(md5(user_id::text),
 16)` — and counts `webui_stremio_paywall_video_total{lang,method}`.
 
@@ -390,13 +515,14 @@ Registered before the resource catch-all (`/:resource_id`, which answers
 `/trial` today with a redirect to the home page and `error.invalid_resource`).
 Not in the sitemap, and `noindex` like every page the sitemap does not list.
 The QR code encodes `https://webtor.io/<lang>/trial?` + `trial.PaywallUTM`
-(no prefix for English).
+(no prefix for English); the `-plan` clip's `/donate` with the same parameters,
+which never passes here: its visits are page views of `/donate` in Umami.
 
 Every visit logs `trial shortlink` (Info) with `target` (`checkout`, `donate`,
 `none`), `lang`, `from` (a surface of `offer.TrialFroms`, `none`, `other` —
 with the raw value, cut to 64 bytes, as `from_raw`), the three utm values
 and, when the visitor is signed in, `user_hash`; and counts
-`webui_trial_shortlink_total{target,campaign,from}` (`campaign`: `paywall`,
+`webui_trial_shortlink_total{target,campaign,from,arm}` (`campaign`: `paywall`,
 `none`, `other`). This line is the measurement of the click: nothing from
 the clip survives the trip through Patreon. The clip's visits are
 `campaign="paywall"`, `from="none"` — the QR code carries no `from`, and
@@ -413,8 +539,8 @@ is an ASCII subset) and encodes them with ffmpeg:
 Inter has no Chinese glyphs, so the `zh` clip uses Noto Sans SC, pinned the same
 way, and breaks lines between characters instead of at spaces.
 
-The short way, from the web-ui root — it sets up the venv, renders all eleven
-clips and runs the test that checks them against the locales:
+The short way, from the web-ui root — it sets up the venv, renders both
+clips of every language and runs the test that checks them against the locales:
 
 ```sh
 make paywall-clips
@@ -422,8 +548,10 @@ make paywall-clips ARGS="--lang ru --frames /tmp/paywall-frames"   # one languag
 make paywall-clips FFMPEG="docker run --rm -v $PWD:$PWD -w $PWD jrottenberg/ffmpeg:8-alpine"
 ```
 
-A re-render with unchanged copy is byte-identical (checked 2026-09-23), so an
-unexpected diff in `pub/stremio/` means the copy or the renderer changed. By hand:
+A re-render with unchanged copy is byte-identical with the same ffmpeg build
+(checked 2026-09-23; the arm64 and amd64 variants of one image tag differ by a few
+hundred bytes and not to the eye, 2026-12-26: leave such clips out of the commit), so
+any other diff in `pub/stremio/` means the copy or the renderer changed. By hand:
 
 ```sh
 python3 -m venv /tmp/paywall-venv
@@ -439,16 +567,16 @@ The encode is the subset every Stremio player decodes in hardware — ExoPlayer
 @ level 3.1, 1280×720, yuv420p, BT.709, 25 fps, keyframe every 5 s; a silent
 48 kHz stereo AAC-LC track (some TV players will not start a video without
 audio); `moov` first (`+faststart`); 12 s (4.5 s screen 1, 0.5 s cross-fade,
-7 s screen 2). About 290–340 KB per language, 3.5 MB for all 11; the script
+7 s screen 2). About 290–340 KB a clip, 7.5 MB for all 24; the script
 refuses a file over 600 KB. With the same ffmpeg image the output is
 byte-for-byte reproducible.
 
 Each clip records a SHA-256 of the five texts and the QR link it was drawn
 from (`comment` tag, `webtor-paywall-src:<hex>`).
 `handlers/stremio/paywall_clips_test.go` recomputes it from the locale files
-and `trial.PaywallUTM`, so **a copy edit or a utm change without a re-render
-fails the build**; the same file checks that every locale has a clip and the
-five keys, the container layout (ftyp, moov before mdat), codec, profile,
+and `trial.PaywallUTM`, both variants, so **a copy edit or a utm change without a re-render
+fails the build**; the same file checks that every locale has both clips and their
+keys, the container layout (ftyp, moov before mdat), codec, profile,
 level, size, the audio track and the 10–14 s duration, and the copy rules
 below. The served file (`video/mp4`, byte ranges, `noindex`) is checked in
 `handlers/static/paywall_clip_test.go`.
@@ -532,6 +660,61 @@ Loki (`{namespace="webtor",app="web-ui"}`) has the first two steps, the
 Blind spot, by construction: a viewer who starts the trial under another
 email and never links Patreon shows up as a Patreon trial with no account to
 join, which is exactly the case the small print is there to prevent.
+
+## The trial title
+
+An account without a plan may choose one title, a movie or one episode, and play it
+through Webtor in any release for a few days. How many titles, for how long and at what
+speed are the terms of its tier; what the states mean and what the days are:
+`docs/rewards.md`, "A title in Stremio". Here is how a press of play is one.
+
+There is no button to choose it, only the label `[WT trial]` in the list of streams: the title is
+chosen by the player's `GET` of a `/resolve` link. The
+link's token names the title in `cid`, the id the stream list was asked for (`tt…`, or
+`tt…:season:episode`; up to 128 bytes, a longer one is left out). A token minted before
+that has none and gets the clip: a new one comes with the next opening of the list.
+
+| The title is | `GET` | `HEAD` |
+|---|---|---|
+| the account's (`active`) | the link | the link |
+| to be had: a try is left, or the latest one may still move | the link, then the choice is written, then the redirect | the clip, and nothing is written |
+| neither, no `cid`, an account on a plan, a read that failed (Warn) | as without trials | the same |
+
+- **`HEAD` chooses nothing**: Stremio sends it by itself, before the next episode. It gets
+  no link either: one given without the choice written down would be a link for any title.
+- **One `ResolveLink`**, with `requiresPayment=false`. The user's own backends still go
+  first, and a link of theirs spends nothing.
+- **The link comes first, the choice after.** A torrent rest-api does not know or
+  refuses, its failure, an empty URL spend no try. A choice that cannot be written is a
+  `500` without the link, or it would play uncounted; one that is no longer to be had is
+  the clip. A link says nothing of the seeds, so a try may go on a release that does not
+  play: another release of the same title does not cost anything, and the choice may
+  still be changed.
+- **The link's claims are a copy** of the request's (`titleClaims`): `rate` of the trial,
+  the tier's when it has none; `hash`, so that torrent-http-proxy refuses the token on
+  another torrent. It compares the two as written, hence the lower case.
+- **What a request cannot tell.** The next episode started by autoplay is a `GET` like a
+  press: inside the first half an hour it moves the choice to that episode. So does a
+  player still open on a title given up for another one. Nor is it known whether a
+  torrent is of the title: `cid` is the id the list was asked for, and what stands under
+  it is each addon's word. How many torrents an account got links to on its try is in
+  the log line below: `hash` by `user_hash`.
+- **A library title without metadata** is known by its row, `wt-<movie_id>` or
+  `wt-<series_id>`, and a re-enrichment, once a day at most, keeps that id for the same
+  file and for a torrent's only series (`models.ReplaceMoviesForResource`,
+  `ReplaceSeriesForResource`). Once metadata is found the catalogue lists it as `tt…`,
+  which is another title for the try. The old id still answers with its streams, and so
+  the title plays on from wherever Stremio itself kept it, but not from the catalogue.
+- **A link lives on** for the lifetime of its own token whatever becomes of the
+  title: a film started on the last day is watched to its end.
+- **Whoever has the addon URL chooses**, as with everything else it opens. A new URL
+  (`POST /stremio/url/regenerate`) returns no try.
+
+Every link given out logs `stremio trial title` (Info) with `hash`, `file_idx`,
+`outcome` (`started`, `changed`, `open`: the account's already), `rate`, `method` and
+`user_hash`. A player asks for its link more than once, so `open` is not a count of
+plays; the titles started are the rows of `reward`. A link of the user's own backend
+has no such line.
 
 ## Where the bolt comes from
 

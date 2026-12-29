@@ -1,5 +1,8 @@
 {{ define "main" }}
 {{ $isFree := eq .Data.TierName "free" }}
+{{/* The next-steps treatment has a card of its own (partials/no_peers/card.html),
+     the control group and an embed (Embed) the one below. */}}
+{{ if or (eq $.Arm "control") .Data.Embed }}
 {{/* Four different situations used to share one screen. Reason (see
      NoPeersError) picks the words: a dead swarm asks for Vault/another
      torrent; a slow swarm says the pace is the swarm's, not the plan's; a
@@ -78,18 +81,12 @@
          retry is a fresh warm-up, and the seeder pod is usually still warm. */}}
     <form action="{{ langPath $.Lang .Data.Endpoint }}" method="post" enctype="multipart/form-data"
           data-async-target="#log-{{ .Data.LogTargetID }}" data-async-push-state="false">
-        <input type="hidden" name="resource-id" value="{{ .Data.ResourceID }}" />
-        <input type="hidden" name="item-id" value="{{ .Data.ItemID }}" />
-        {{- if .Data.ArchiveFormat }}
-        <input type="hidden" name="archive-format" value="{{ .Data.ArchiveFormat }}" />
-        {{- end }}
-        {{- range .Data.SelectedPaths }}
-        <input type="hidden" name="paths" value="{{ . }}" />
-        {{- end }}
+        {{ template "no-peers/retry-fields" .Data }}
         <button type="submit" class="btn btn-sm btn-soft-cyan" data-umami-event="no-peers-retry" data-umami-event-reason="{{ .Data.Reason }}" data-umami-event-tier="{{ .Data.TierName }}">{{ t $.Lang "action.noPeers.retry" }}</button>
     </form>
     {{- end }}
 </div>
+{{- else }}{{ template "no-peers/card" . }}{{ end }}
 <script>
 (function () {
     if (!window.umami) return;
@@ -102,6 +99,9 @@
         bytes: {{ .Data.BytesRaw }},
         elapsed_s: {{ .Data.ElapsedSec }}
     });
+    {{- if and $isFree .Data.FreeCopy }}{{ if eq .Data.FreeCopy.Reason "try" }}
+    window.umami.track('reward-offered', {kind: 'vault', surface: 'no-peers'});
+    {{- end }}{{ end }}
 })();
 </script>
 {{ end }}

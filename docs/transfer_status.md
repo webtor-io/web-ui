@@ -85,7 +85,7 @@ the first render reads it once, and the stream reads it at its open and
 again only when the row was written since: it appeared, or its
 `updated_at` moved. Every pledge added or removed writes the row
 (`CreatePledge` and `RemovePledge` set `funded_vp`, the table's trigger
-sets `updated_at`); `funded_vp` alone missed two, a removal clamped at 0
+sets `updated_at`); `funded_vp` alone missed two, an unfunded pledge removed
 and a pledge plus someone else's removal between two reads, which left an
 open tab on its old answer until the stream reopened. Never on every Vault
 read: the 2 s reads were most of the status's load on the database's pool
@@ -1050,7 +1050,7 @@ under the piece bar.
   only in another file goes without the box too), a stall,
   a Vault failure, or while another offer is on screen
   (`data-upsell-surface`: the grace popup, the cap modal, the download
-  nudge) or on its way — the grace popup from the moment the player's
+  nudge, the watch and TV steps of the card after a download) or on its way — the grace popup from the moment the player's
   element leaves the window by movie time until the player puts it up and
   marks the element `data-grace-cta-shown` (a render effect, a frame or
   more later, none while the tab is hidden; `playerActivity.graceOfferDue`):

@@ -18,7 +18,10 @@
 //      Written only for a place the viewer is at (Player.jsx decides): past
 //      the resume question and past 0. A session found dead at mounting (a
 //      replayed job) has no such place, and a note there would stand in for
-//      the saved position the next player must still offer;
+//      the saved position the next player must still offer. The grace popup
+//      writes one too for a viewer it sends to the sign-in (film-try.js): in
+//      localStorage and for an hour -- the sign-in link of a letter opens in
+//      another tab -- with the file it is to give full speed, `film`;
 //   2. the restart, `purge=true` on every path: a finished job is replayed
 //      to whoever asks for its id, and the id changes only every 10 min on
 //      the site, every hour in the embed (jobs/scripts Action / Embed) -- a
@@ -55,6 +58,8 @@ export const NOTE_KEY = 'wt-stream-restart';
 // The note waits this long for the next player: a stream job takes a
 // median 58 s from the click to the first frame, its slow third minutes.
 export const NOTE_TTL_MS = 10 * 60 * 1000;
+// Over a sign-in: a letter to open, the time saveAtSignIn.js gives it.
+export const SIGN_IN_TTL_MS = 60 * 60 * 1000;
 // Marks the purge field this restart put on the page's start form; the next
 // player takes it off (Player.jsx), so the viewer's own next press of the
 // button is an ordinary start again.
@@ -67,6 +72,14 @@ export function fileKey(resourceID, path) {
 export function safeSessionStorage(win = typeof window !== 'undefined' ? window : null) {
     try {
         return win ? win.sessionStorage : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+export function safeLocalStorage(win = typeof window !== 'undefined' ? window : null) {
+    try {
+        return win ? win.localStorage : null;
     } catch (e) {
         return null;
     }
@@ -112,13 +125,14 @@ export function recordRestart(storage, key, now = Date.now()) {
 const GRACE_ANSWERS = new Set(['continue', 'dismiss']);
 
 // writeNote: grace is the viewer's answer to this player's grace popup
-// ('continue' | 'dismiss'), '' where there was none.
-export function writeNote(storage, { resourceID, path, at, play, grace = '' }, now = Date.now()) {
+// ('continue' | 'dismiss'), '' where there was none. film: the item id of the
+// file to ask full speed for on the way back (film-try.js startFilmAtReturn).
+export function writeNote(storage, { resourceID, path, at, play, grace = '', film }, now = Date.now(), ttl = NOTE_TTL_MS) {
     if (!storage || !resourceID) return false;
     try {
         storage.setItem(NOTE_KEY, JSON.stringify({
             resourceID, path: path || '', at: Math.max(0, Number(at) || 0), play: !!play,
-            grace: GRACE_ANSWERS.has(grace) ? grace : '', until: now + NOTE_TTL_MS,
+            grace: GRACE_ANSWERS.has(grace) ? grace : '', until: now + ttl, film,
         }));
         return true;
     } catch (e) {
@@ -323,9 +337,10 @@ export function clearPurgeMarks(doc = document) {
 // One owner of what the viewer sees: while blocked() -- a guard of
 // passthrough.js has begun its own restart, or player-dead (dead-player.js)
 // has declared the player dead -- this does nothing at all: no restart, no
-// card. And `engaged` says this has taken the player over (a restart gone
-// out, a card up or waiting, a restart waiting for the grace popup), which
-// the others read the same way.
+// card. What was reported meanwhile waits for released(): the grace popup's
+// restart gives a living player back when it fails. And `engaged` says this
+// has taken the player over (a restart gone out, a card up or waiting, a
+// restart waiting for the grace popup), which the others read the same way.
 // The restart itself is `restart({ at, play })` (the player: the note, then
 // restartStream). One restart per player: once it goes, the rest is the
 // next page's.
@@ -351,8 +366,12 @@ export function createRecoveryPolicy({
     let asked = null;
     const place = () => asked || position();
 
-    const isBlocked = () => {
-        try { return !!blocked(); } catch (e) { return false; }
+    // What was reported while blocked, for released().
+    let missed = null;
+    const isBlocked = (report) => {
+        try { if (!blocked()) return false; } catch (e) { return false; }
+        if (report) missed = report;
+        return true;
     };
     const stopWaiting = () => {
         waiting = null;
@@ -371,7 +390,7 @@ export function createRecoveryPolicy({
     };
     const show = ({ reason, status, cause, via }) => {
         stopWaiting();
-        if (disposed || card || restarting || isBlocked()) return;
+        if (disposed || card || restarting || isBlocked(() => openCard(reason, status, cause, via))) return;
         // A link's card carries its class: the text is the class's.
         card = reason === 'link' ? { reason, status, cause } : { reason, status };
         try { stopLoad(); } catch (e) { /* already stopped */ }
@@ -419,7 +438,8 @@ export function createRecoveryPolicy({
         // card that is up already, which swallows the report itself.
         if (pos) asked = pos;
         if (card) return;
-        if (isBlocked() || leaving()) return;
+        // The place is not kept in the report: `asked` has it (as `pending`, below).
+        if (isBlocked(() => sessionGone(reason, status, null, via, loader)) || leaving()) return;
         const at = place();
         if (graceBlocks(at.at)) {
             // The place is not kept here: `asked` has it, and a seek of the
@@ -437,6 +457,16 @@ export function createRecoveryPolicy({
         }
         openCard('limit', status, reason, via);
     }
+    function giveUp(status, link = '') {
+        if (disposed || restarting) return;
+        if (isBlocked(() => giveUp(status, link)) || leaving()) return;
+        openCard(link ? 'link' : 'network', status, link || undefined);
+    }
+    function mediaGiveUp() {
+        if (disposed || restarting) return;
+        if (isBlocked(mediaGiveUp) || leaving()) return;
+        openCard('media', 0);
+    }
 
     return {
         sessionGone,
@@ -448,18 +478,16 @@ export function createRecoveryPolicy({
             card = null;
             openCard('network', 0);
         },
-        giveUp(status, link = '') {
-            if (disposed || restarting) return;
-            if (isBlocked() || leaving()) return;
-            openCard(link ? 'link' : 'network', status, link || undefined);
-        },
+        giveUp,
         // The old route gave a fatal media error up (media-recovery.js):
         // the same card, reason 'media' -- its button restarts the stream at
         // the viewer's place.
-        mediaGiveUp() {
-            if (disposed || restarting) return;
-            if (isBlocked() || leaving()) return;
-            openCard('media', 0);
+        mediaGiveUp,
+        // Whoever had the player has given it back alive (background-restart.js
+        // onFailed): the last report of that time is judged now -- hls.js has
+        // stopped and will not repeat it.
+        released() {
+            if (!disposed && missed) missed();
         },
         graceAnswered() {
             if (disposed || !pending) return;
@@ -481,6 +509,7 @@ export function createRecoveryPolicy({
         resumed() {
             if (disposed || restarting) return;
             asked = null;
+            missed = null;
             stopWaiting();
             if (!card) return;
             card = null;

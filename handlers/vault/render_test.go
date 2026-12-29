@@ -12,8 +12,11 @@ import (
 	"time"
 
 	wr "github.com/webtor-io/web-ui/handlers/resource"
+	"github.com/webtor-io/web-ui/models"
 	vaultModels "github.com/webtor-io/web-ui/models/vault"
+	"github.com/webtor-io/web-ui/services/claims"
 	"github.com/webtor-io/web-ui/services/i18n"
+	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/statusview"
 	"github.com/webtor-io/web-ui/services/uploads"
 	"github.com/webtor-io/web-ui/services/vault"
@@ -45,11 +48,14 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 	ih := i18n.NewHelper(i18n.New(locales.FS()))
 	wh := &web.Helper{}
 	tpl, err := template.New("index.html").Funcs(template.FuncMap{
-		"t":            ih.T,
-		"tp":           ih.Tp,
-		"langPath":     i18n.LangPath,
-		"duration":     wh.Duration,
-		"derefFloat64": wh.DerefFloat64,
+		"t":             ih.T,
+		"tn":            ih.Tn,
+		"tp":            ih.Tp,
+		"tpHTML":        ih.TpHTML,
+		"langPath":      i18n.LangPath,
+		"duration":      wh.Duration,
+		"localTimeHTML": wh.LocalTimeHTML,
+		"derefFloat64":  wh.DerefFloat64,
 		"asset": func(name string) template.HTML {
 			return template.HTML(`<script src="/assets/` + name + `"></script>`)
 		},
@@ -57,7 +63,9 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 		"statusBadge": wr.NewHelper(testSecret).StatusBadge,
 		"withContext": func(ctx, data any) any { return map[string]any{"Ctx": ctx, "Data": data} },
 		"uploadOwned": uploads.Owned,
-	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html")
+		"hadTrial":    wh.HadTrial,
+		"vaultCTA":    offer.NewHelper(nil, nil).VaultCTA,
+	}).ParseFiles("../../templates/views/vault/index.html", "../../templates/partials/status/badge.html", "../../templates/partials/bulk_select.html", "../../templates/partials/vault/reward-state.html", "../../templates/partials/vault/cta.html", "../../templates/partials/icons.html")
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
@@ -66,6 +74,8 @@ func parseVaultWith(t *testing.T, statusToken func(string) string) *template.Tem
 
 type vaultView struct {
 	Lang, CSRF, ErrKey string
+	User               any
+	Claims             *claims.Data
 	Data               *PledgeListData
 }
 
@@ -537,5 +547,72 @@ func TestVaultUploadRowIsNotRemovable(t *testing.T) {
 	}
 	if vp := rowCells(out)["upload"][2]; !strings.Contains(vp, "1.00") || strings.Contains(vp, "data-vault-frozen-left") {
 		t.Errorf("the upload's VP cell: %s", vp)
+	}
+}
+
+// The trial copy's row says what its days are, under the badge, and the page
+// offers no plan in place of a table. Over, it says the same date: the copy goes
+// with the next run. No other row says it.
+func TestVaultRowSaysTheReward(t *testing.T) {
+	tpl := parseVault(t)
+	const mark = "data-vault-reward"
+	ahead, behind := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
+	for name, c := range map[string]struct {
+		r    *models.Reward
+		want string
+	}{
+		"pending": {r: &models.Reward{}, want: "Пробная копия · срок пойдёт, когда скачаем"},
+		"active":  {r: &models.Reward{EndsAt: &ahead}, want: "Пробная копия · до <time datetime=\"" + ahead.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"ended":   {r: &models.Reward{EndsAt: &behind}, want: "Пробная копия · до <time datetime=\"" + behind.UTC().Format(time.RFC3339) + `" data-localize-date="date"`},
+		"none":    {},
+	} {
+		d := pledgeData()
+		d.IsFree, d.Pledges = true, buildPledgeDisplay([]vault.EnrichedPledge{
+			{Pledge: vaultModels.Pledge{ResourceID: loadingHash, Resource: &vaultModels.Resource{Name: "free copy", Funded: true}, Funded: true}, Reward: c.r},
+			{Pledge: vaultModels.Pledge{ResourceID: vaultedHash, Resource: &vaultModels.Resource{Name: "other"}}},
+		}, time.Hour)
+		var page bytes.Buffer
+		if err := tpl.ExecuteTemplate(&page, "main", vaultView{Lang: "ru", CSRF: "csrf", Data: d}); err != nil {
+			t.Fatal(err)
+		}
+		out := page.String()
+		// "Remove selected" promises points back only where all took some.
+		if back := strings.Contains(out, "Очки вернутся"); back != (c.r == nil) {
+			t.Errorf("%s: the question about the selected ones promises points: %v", name, back)
+		}
+		if c.want == "" {
+			if strings.Contains(out, mark) {
+				t.Errorf("%s: the page says a free copy", name)
+			}
+			continue
+		}
+		if cell := rowCells(out)["free copy"][3]; !strings.Contains(cell, mark) || !strings.Contains(cell, c.want) {
+			t.Errorf("%s: no %q in %s", name, c.want, cell)
+		}
+		if strings.Count(out, mark) != 1 || strings.Contains(out, "donate-vault") {
+			t.Errorf("%s: want one row's line and no upsell:\n%s", name, out)
+		}
+	}
+}
+
+// The empty page of the control group, of a free account and of one on a plan,
+// byte for byte as it was before there was a trial copy. The golden is not
+// recorded again.
+func TestEmptyVaultIsUnchanged(t *testing.T) {
+	tpl := parseVault(t)
+	var b strings.Builder
+	for _, free := range []bool{true, false} {
+		b.WriteString(map[bool]string{true: "=== free\n", false: "=== on a plan\n"}[free])
+		if err := tpl.ExecuteTemplate(&b, "main", vaultView{Lang: "en", CSRF: "csrf", Data: &PledgeListData{Stats: &vault.UserStats{}, IsFree: free}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const golden = "testdata/empty_vault.golden.html"
+	want, err := os.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the empty page changed from %s:\n%s", golden, b.String())
 	}
 }

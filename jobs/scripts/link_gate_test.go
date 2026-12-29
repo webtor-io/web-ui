@@ -231,22 +231,14 @@ func TestLinkErrorsDrawTheLinkCard(t *testing.T) {
 				itemId:     "i1",
 			}
 			j := job.New(context.Background(), "t", "test", nil, &job.NilStorage{}, false, nil)
-			o := j.ObserveLog()
-			var cards []string
-			done := make(chan struct{})
-			go func() {
-				defer close(done)
-				for l := range o.C {
-					if l.Level == job.Custom {
-						cards = append(cards, l.Template+" "+l.Body)
-					}
-				}
-			}()
-			err := s.Run(context.Background(), j)
-			o.Close()
-			<-done
-			if err != nil {
+			if err := s.Run(context.Background(), j); err != nil {
 				t.Fatalf("Run: %v", err)
+			}
+			var cards []string
+			for _, l := range j.Items() {
+				if l.Level == job.Custom {
+					cards = append(cards, l.Template+" "+l.Body)
+				}
 			}
 			if want := c.tpl + " " + c.body; len(cards) != 1 || cards[0] != want {
 				t.Errorf("cards %q, want %q", cards, want)

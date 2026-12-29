@@ -11,6 +11,7 @@ import (
 	"github.com/webtor-io/web-ui/services/offer"
 	"github.com/webtor-io/web-ui/services/payments"
 	"github.com/webtor-io/web-ui/services/uploads"
+	"github.com/webtor-io/web-ui/services/web"
 )
 
 type catalogSource struct{ c *payments.Catalog }
@@ -66,6 +67,11 @@ func offerFuncsWith(t *testing.T, c *payments.Catalog, checkout offer.Checkout) 
 		"speedUp":       oh.SpeedUp,
 		"trialURL":      oh.TrialURL,
 		"uploadOwned":   uploads.Owned,
+		"hasAuth":       (*web.Helper)(nil).HasAuth,
+		"signInURL":     web.SignInURL,
+		"withContext":   (*web.Helper)(nil).WithContext,
+		"hadTrial":      (*web.Helper)(nil).HadTrial,
+		"vaultCTA":      oh.VaultCTA,
 	}
 }
 

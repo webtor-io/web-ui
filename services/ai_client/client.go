@@ -118,8 +118,10 @@ type Request struct {
 type Tool struct {
 	Name        string
 	Description string
-	Properties  map[string]any
-	Required    []string
+	// Properties is a map[string]any, or a json.RawMessage to keep their
+	// order: a model answers in the order of the schema, and a map is sorted.
+	Properties any
+	Required   []string
 }
 
 type Usage struct {

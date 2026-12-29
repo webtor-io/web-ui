@@ -1,0 +1,21 @@
+{{/* The two buttons of a card or a window about Vault (docs/uikit.html §29).
+
+     The plan's: what the promo plan's Vault holds, and its trial or its price
+     (offer.VaultCTA, nothing for nil). First in .offer-card-foot; an outline
+     while the card's own button works. Not drawn for a viewer on a plan. The
+     no-seeders card keeps its event, which is of a free viewer and a dead
+     swarm alone. Call: withContext $ (vaultCTA ...). */}}
+{{ define "vault/plan-cta" }}
+{{- with .Data -}}
+<a class="btn btn-soft-cyan btn-glint{{ if .Line }} btn-line{{ end }} offer-card-plan" href="{{ langPath $.Ctx.Lang .URL }}" target="_blank" rel="noopener" {{ if eq .From "no-peers" }}data-umami-event="donate-no-peers" data-umami-event-tier="free" data-umami-event-reason="dead"{{ else }}data-umami-event="donate-vault" data-umami-event-surface="{{ .From }}"{{ end }} data-umami-event-target="{{ .Target }}">
+    {{- if .TrialDays }}{{ tn $.Ctx.Lang "vault.plan.trial" .TrialDays "GB" .GB }}
+    {{- else if .GB }}{{ tp $.Ctx.Lang "vault.plan.price" "GB" .GB "Amount" .Amount }}
+    {{- else }}{{ t $.Ctx.Lang "vault.dashboard.upsellCTA" }}{{ end -}}
+</a>
+{{- end -}}
+{{ end }}
+
+{{/* What the button that sends a torrent to Vault says, called with the language.
+     The bell stands in the text, tied to its last word: beside it, it would keep
+     to the button's edge once the words take two lines. */}}
+{{ define "vault/start-label" }}<span>{{ t . "vault.startInBackground" }}&nbsp;<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" /></svg></span>{{ end }}

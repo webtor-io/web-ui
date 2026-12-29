@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	cs "github.com/webtor-io/common-services"
 
 	j "github.com/webtor-io/web-ui/jobs"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -223,5 +225,112 @@ func TestBindArgs_LinkVersion(t *testing.T) {
 	}
 	if a := bind(false); a.Link {
 		t.Error("LINKS off: Link is true")
+	}
+}
+
+// loadBurst torrents in a row, then the form refuses: one bucket per visitor
+// for magnets, infohashes, .torrent files and magnet links in the address,
+// another for web links, another for the next visitor.
+func TestLoadFormLimiter(t *testing.T) {
+	r := linksRouterPG(t, false, nil, &cs.PG{}, "--"+common.LinksFlag)
+	// The ingress is a private peer that names the visitor on the right.
+	send := func(method, target, form, visitor string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, target, strings.NewReader(form))
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", "203.0.113.99, "+visitor)
+		if form != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	post := func(q, visitor string) *httptest.ResponseRecorder {
+		return send(http.MethodPost, "/", "resource="+url.QueryEscape(q), visitor)
+	}
+	const script, viewer = "198.51.100.1", "198.51.100.2"
+	refused := func(what string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		if w.Code != http.StatusFound || !strings.Contains(w.Header().Get("Location"), "err=error.load_rate") {
+			t.Errorf("%s past the burst: status %d Location %q, want err=error.load_rate", what, w.Code, w.Header().Get("Location"))
+		}
+	}
+	magnet := "magnet:?xt=urn:btih:" + linkHash
+	for i := range loadBurst {
+		q := magnet
+		if i%2 == 1 {
+			q = linkHash
+		}
+		if w := post(q, script); w.Code != http.StatusAccepted {
+			t.Fatalf("torrent %d of the burst: status %d (Location %q)", i+1, w.Code, w.Header().Get("Location"))
+		}
+	}
+	refused("a magnet", post(magnet, script))
+	refused("a magnet link", send(http.MethodGet, "/"+magnet, "", script))
+
+	// The page's own scripts get the text and keep the page: lib/async.js
+	// (a .torrent file here), and Discover, which asks for JSON.
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("resource", "a.torrent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fw.Write([]byte("d4:infoe"))
+	_ = mw.Close()
+	for name, req := range map[string]*http.Request{
+		"a .torrent file": httptest.NewRequest(http.MethodPost, "/", &body),
+		"Discover":        httptest.NewRequest(http.MethodPost, "/", strings.NewReader("resource="+linkHash)),
+	} {
+		req.RemoteAddr = "10.0.0.1:1"
+		req.Header.Set("X-Forwarded-For", script)
+		if name == "Discover" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			req.Header.Set("Accept", "application/json")
+		} else {
+			req.Header.Set("Content-Type", mw.FormDataContentType())
+			req.Header.Set("X-Requested-With", "XMLHttpRequest")
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		// Less than the full wait on a slow machine: a part of a token is back.
+		retry, _ := strconv.Atoi(w.Header().Get("Retry-After"))
+		if w.Code != http.StatusTooManyRequests || retry < 1 || retry > 10 || !strings.Contains(w.Body.String(), `"error"`) {
+			t.Errorf("%s past the burst: %d, Retry-After %q, body %s; want 429, up to 10 and an error", name, w.Code, w.Header().Get("Retry-After"), w.Body)
+		}
+	}
+	if w := post("https://example.org/t/1", script); w.Code != http.StatusAccepted {
+		t.Errorf("a web link of the same visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
+	}
+	if w := post(magnet, viewer); w.Code != http.StatusAccepted {
+		t.Errorf("another visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
+	}
+}
+
+// The form takes a file of the largest size, and refuses a larger one as an
+// invalid torrent.
+func TestBindArgs_TorrentSize(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	bind := func(size int) (*PostArgs, error) {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		f, err := mw.CreateFormFile("resource", "x.torrent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.Write(make([]byte, size))
+		_ = mw.Close()
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/", &b)
+		c.Request.Header.Set("Content-Type", mw.FormDataContentType())
+		return (&Handler{}).bindArgs(c)
+	}
+	if args, err := bind(api.MaxTorrentSize); err != nil || len(args.File) != api.MaxTorrentSize {
+		t.Errorf("a file at the limit was refused: %v", err)
+	}
+	if _, err := bind(api.MaxTorrentSize + 1); err == nil {
+		t.Error("a file over the limit was accepted")
+	} else if key := web.ClassifyError(fmt.Errorf("wrong args provided: %w", err)); key != "error.invalid_resource" {
+		t.Errorf("shown as %q", key)
 	}
 }

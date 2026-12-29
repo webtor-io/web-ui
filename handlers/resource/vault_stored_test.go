@@ -54,8 +54,8 @@ func TestPledgeModalSaysNothingOfOthers(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO vault.user_vp (user_id, total) VALUES (?, NULL)`, o); err != nil {
 		t.Fatal(err)
 	}
-	_, v := pledgeVault(t, pgCS)
-	h := &Handler{vault: v}
+	_, v := pledgeVault(t, pgCS, claims.New(nil, nil, nil))
+	h := &Handler{vault: v, rewards: openRewards(t, pgCS)}
 	tr := intentFuncs(t)["t"].(func(string, string) string)
 	stored, saved := tr("en", "vault.alreadyStored"), tr("en", "vault.pledgeSuccess")
 	const form, success = "?pledge-form=true", "?from=/vault/add&status=success"
@@ -184,6 +184,36 @@ func vaultButtonTpl(t *testing.T) *template.Template {
 	return tpl
 }
 
+// Signing in from the Vault button, or the status hint's Vault link, comes back
+// with the pledge form open; the control group keeps the link to the page alone.
+func TestVaultSignInOpensTheForm(t *testing.T) {
+	const form = `href="/ru/login?from=vault&amp;return-url=%2Fru%2F` + intentHash + `%3Fpledge-form%3Dtrue"`
+	const page = `href="/ru/login?from=vault&return-url=%2fru%2f` + intentHash + `"`
+	button, status := vaultButtonTpl(t), txTemplates(t)
+	var missing *statusview.View
+	for _, st := range txStates(t) {
+		if st.Design == "missing_idle" {
+			missing = st.Status.View
+		}
+	}
+	for arm, want := range map[string]string{"": form, "treatment": form, "control": page} {
+		ctx := &w.Context{Lang: "ru", Path: "/" + intentHash, User: &auth.User{}, Vault: true, Arm: arm, Data: &GetData{}}
+		var b bytes.Buffer
+		if err := button.ExecuteTemplate(&b, "vault/button", &w.CtxData{Ctx: ctx, Data: &VaultButton{}}); err != nil {
+			t.Fatal(err)
+		}
+		if tag := eventTag(t, b.String(), "vault-clicked-anonymous"); !strings.Contains(tag, want) {
+			t.Errorf("button, arm %q: %s", arm, tag)
+		}
+		hint := txPage()
+		hint.Arm = arm
+		html := txBlock(txRender(t, status, "resource/status", (&w.Helper{}).WithContext(hint, missing)))
+		if tag := eventTag(t, html, "vault-clicked-anonymous"); !strings.Contains(tag, want) {
+			t.Errorf("status link, arm %q: %s", arm, tag)
+		}
+	}
+}
+
 // eventTag is the opening tag of the element that sends event.
 func eventTag(t *testing.T, html, event string) string {
 	t.Helper()
@@ -284,7 +314,7 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			rest, v := pledgeVault(t, pgCS)
+			rest, v := pledgeVault(t, pgCS, claims.New(nil, nil, nil))
 			r := newResourceRouterPG(t, rest, v, &models.User{UserID: o}, pgCS)
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/"+id+"?from=/vault/add&status=success", nil))
@@ -300,7 +330,7 @@ func TestPledgeFormPageSaysStored(t *testing.T) {
 
 // pledgeVault is a Vault on pg whose rest-api (rest) has every resource at
 // 2 GiB, one file: a pledge's 2 VP, frozen for Vault's default period.
-func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
+func pledgeVault(t *testing.T, pg *cs.PG, cl *claims.Claims) (*httptest.Server, *vault.Vault) {
 	t.Helper()
 	rest := viewAPI(t, map[string]any{"size": 2 << 30, "files_count": 1, "private": false, "reserved": nil})
 	ru, _ := url.Parse(rest.URL)
@@ -313,5 +343,5 @@ func pledgeVault(t *testing.T, pg *cs.PG) (*httptest.Server, *vault.Vault) {
 		t.Fatal(err)
 	}
 	cc := cli.NewContext(cli.NewApp(), fs, nil)
-	return rest, vault.New(cc, &vault.Api{}, claims.New(nil, nil, nil), http.DefaultClient, pg, api.New(cc, http.DefaultClient))
+	return rest, vault.New(cc, &vault.Api{}, cl, http.DefaultClient, pg, api.New(cc, http.DefaultClient))
 }

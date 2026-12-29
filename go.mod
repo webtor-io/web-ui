@@ -37,8 +37,8 @@ require (
 	github.com/urfave/cli v1.22.17
 	github.com/utrack/gin-csrf v0.0.0-20190424104817-40fb8d2c8fca
 	github.com/webtor-io/abuse-store v0.0.0-20261122192600-360d790c5d08
-	github.com/webtor-io/claims-provider v0.0.0-20261218075419-f23aaba75bb5
-	github.com/webtor-io/common-services v0.0.0-20260927094256-ddfbf24ea805
+	github.com/webtor-io/claims-provider v0.0.0-20261226102255-7bec92f6ff39
+	github.com/webtor-io/common-services v0.0.0-20261227201927-49a156b1e492
 	github.com/webtor-io/go-jackett v0.0.0-20260814082136-736779aad158
 	github.com/webtor-io/lazymap v0.0.0-20261021184726-55fd9cba3e7a
 	github.com/webtor-io/rest-api v1.0.1-0.20261205075020-a549ccf8cef2
@@ -182,3 +182,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.3.0 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
+
+replace github.com/anacrolix/torrent => github.com/webtor-io/torrent v0.0.0-20261229075653-73830326dcdc

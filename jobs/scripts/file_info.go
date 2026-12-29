@@ -58,7 +58,7 @@ func (s *ActionScript) fileInfo(ctx context.Context, j *job.Job, c *web.Context,
 	j.InProgress(s.t("job.probingMedia"))
 	probeCtx, probeCancel := context.WithTimeout(ctx, fileInfoProbeTimeout)
 	defer probeCancel()
-	mp, raw, err := s.api.GetMediaProbeRaw(probeCtx, contentProbeURL(resp.ExportItems["download"].URL))
+	mp, raw, err := s.api.GetMediaProbeRaw(probeCtx, api.ContentProbeURL(resp.ExportItems["download"].URL))
 	if err != nil {
 		return probeError(err)
 	}

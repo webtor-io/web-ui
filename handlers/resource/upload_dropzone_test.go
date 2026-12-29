@@ -38,7 +38,7 @@ func dropzoneCtx(t *testing.T, ctx *w.Context, enabled bool) string {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	stubTemplates(t, tpl, "hero_backdrop", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "gift/strips")
+	stubTemplates(t, tpl, "hero_backdrop", "hero_snow", "hero_wave", "onboarding_checklist", "continue_watching", "discover", "promo", "about", "gift/strips")
 	return execute(t, tpl, "main", ctx)
 }
 
@@ -88,7 +88,7 @@ func TestDropzoneUploads(t *testing.T) {
 		for _, want := range []string{
 			`data-umami-impression-code="upload"`,
 			`data-umami-impression-reason="sign_in"`,
-			`/login?return-url=%2f"`,
+			`/login?from=upload&return-url=%2f"`,
 			`>Sign in to upload your own files — only you will see them.</p>`,
 			`>Sign in</a>`,
 		} {
@@ -98,7 +98,7 @@ func TestDropzoneUploads(t *testing.T) {
 		}
 		// An async navigation of main (drop.js rebinds the clone), not a
 		// page load.
-		if tag := openTag(t, card, "/login?return-url="); !strings.Contains(tag, `data-async-target="main"`) {
+		if tag := openTag(t, card, "/login?from=upload&return-url="); !strings.Contains(tag, `data-async-target="main"`) {
 			t.Errorf("the sign-in link is a page load: %s", tag)
 		}
 		// No lock, no "Private files" heading: those are the refusal's. No
@@ -325,6 +325,17 @@ func TestNavOnUploadsPagePointsHome(t *testing.T) {
 		`window._tierSource = "";`:     silver(nil),
 	} {
 		if out := execute(t, tpl, "nav", &w.Context{Lang: "en", Path: "/", User: &auth.User{}, Claims: cl,
+			Data: &index.Data{}}); !strings.Contains(out, want) {
+			t.Errorf("no %s", want)
+		}
+	}
+	// ... and viewer on window._viewer, from the same render: the navbar
+	// swapped in after a sign-in brings both.
+	for want, u := range map[string]*auth.User{
+		`window._viewer = "paid";`:  {ID: uuid.NewV4()},
+		`window._viewer = "guest";`: {},
+	} {
+		if out := execute(t, tpl, "nav", &w.Context{Lang: "en", Path: "/", User: u, Claims: silver(nil),
 			Data: &index.Data{}}); !strings.Contains(out, want) {
 			t.Errorf("no %s", want)
 		}

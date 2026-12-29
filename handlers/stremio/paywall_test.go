@@ -17,6 +17,7 @@ import (
 	uuid "github.com/satori/go.uuid"
 	"github.com/sirupsen/logrus"
 	"github.com/sirupsen/logrus/hooks/test"
+	proto "github.com/webtor-io/claims-provider/proto"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/api"
@@ -31,16 +32,27 @@ import (
 
 const testSecret = "test-secret"
 
-// fakeResolver answers ResolveLink with a fixed result, and the file
-// pickers are never reached: the tokens below carry idx.
+const testHash = "13579bdf02468ace13579bdf02468ace13579bdf"
+
+// fakeResolver answers ResolveLink with a fixed result and keeps what the last
+// call asked, and the file pickers are never reached: the tokens below carry idx.
 type fakeResolver struct {
 	res   *co.LinkResult
 	err   error
 	calls int
+	gated bool // as for a free account: ErrPlanRequired when a plan is asked for
+
+	claims          *api.Claims
+	hash            string
+	requiresPayment bool
 }
 
-func (f *fakeResolver) ResolveLink(context.Context, uuid.UUID, *api.Claims, *claims.Data, string, int, bool) (*co.LinkResult, error) {
+func (f *fakeResolver) ResolveLink(_ context.Context, _ uuid.UUID, c *api.Claims, _ *claims.Data, hash string, _ int, requiresPayment bool) (*co.LinkResult, error) {
 	f.calls++
+	f.claims, f.hash, f.requiresPayment = c, hash, requiresPayment
+	if f.gated && requiresPayment {
+		return nil, lr.ErrPlanRequired
+	}
 	return f.res, f.err
 }
 
@@ -79,14 +91,19 @@ func clipsIn(t *testing.T, langs ...string) *paywallClips {
 	return p
 }
 
-func playbackToken(t *testing.T) string {
+// playbackToken is a link's token as the stream list mints it: for a title,
+// or for "" as it was before titles were in it.
+func playbackToken(t *testing.T, hash, cid string) string {
 	t.Helper()
-	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"hash": "13579bdf02468ace13579bdf02468ace13579bdf",
+	c := jwt.MapClaims{
+		"hash": hash,
 		"idx":  3,
 		"exp":  time.Now().Add(time.Hour).Unix(),
-	})
-	s, err := tok.SignedString([]byte(testSecret))
+	}
+	if cid != "" {
+		c["cid"] = cid
+	}
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString([]byte(testSecret))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +116,14 @@ type resolveCase struct {
 	clips       *paywallClips
 	accountLang *string
 	method      string
+
+	hash       string // "": testHash
+	cid        string
+	token      string // "": one of hash and cid
+	titles     titles
+	user       *models.User // nil: an account of its own
+	apiClaims  *api.Claims
+	userClaims *claims.Data
 }
 
 // resolveWith mounts resolve the way RegisterHandler does, behind a
@@ -106,7 +131,7 @@ type resolveCase struct {
 func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	h := &Handler{secret: testSecret, res: rc.res, offers: fakePromo{rc.promo}, clips: rc.clips}
+	h := &Handler{secret: testSecret, res: rc.res, offers: fakePromo{rc.promo}, clips: rc.clips, titles: rc.titles}
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
 		web.SetUserSettings(c, &models.UserSettings{Lang: rc.accountLang})
@@ -117,11 +142,22 @@ func resolveWith(t *testing.T, rc resolveCase) *httptest.ResponseRecorder {
 	if method == "" {
 		method = http.MethodGet
 	}
-	req := httptest.NewRequest(method, "/stremio/resolve/"+playbackToken(t), nil)
-	req = req.WithContext(context.WithValue(req.Context(), auth.UserContext{},
-		&models.User{UserID: uuid.FromStringOrNil("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Email: "viewer@example.com"}))
+	hash, user, token := rc.hash, rc.user, rc.token
+	if hash == "" {
+		hash = testHash
+	}
+	if token == "" {
+		token = playbackToken(t, hash, rc.cid)
+	}
+	if user == nil {
+		user = &models.User{UserID: uuid.FromStringOrNil("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), Email: "viewer@example.com"}
+	}
+	req := httptest.NewRequest(method, "/stremio/resolve/"+token, nil)
+	ctx := context.WithValue(req.Context(), auth.UserContext{}, user)
+	ctx = context.WithValue(ctx, api.ClaimsContext{}, rc.apiClaims)
+	ctx = context.WithValue(ctx, claims.Context{}, rc.userClaims)
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	r.ServeHTTP(w, req.WithContext(ctx))
 	return w
 }
 
@@ -159,6 +195,27 @@ func TestPaywallFallsBackToEnglish(t *testing.T) {
 				t.Errorf("%d %q, want 302 to the English clip", w.Code, loc)
 			}
 		})
+	}
+}
+
+// A viewer whose free trial is spent is not invited to another one: their clip
+// says "choose a plan", in their language or in English.
+func TestPaywallOfAFormerTrialist(t *testing.T) {
+	former := &claims.Data{Context: &proto.Context{Tier: &proto.Tier{}, HadTrial: true}}
+	for name, c := range map[string]struct {
+		clips *paywallClips
+		want  string
+	}{
+		"in their language": {clipsIn(t, "en", "ru", "en-plan", "ru-plan"), "https://webtor.io/pub/stremio/paywall-ru-plan.mp4?v="},
+		"in English":        {clipsIn(t, "en", "ru", "en-plan"), "https://webtor.io/pub/stremio/paywall-en-plan.mp4?v="},
+	} {
+		w := resolveWith(t, resolveCase{res: paywalled(), promo: trialPlan, clips: c.clips, accountLang: lang("ru"), userClaims: former})
+		if loc := w.Header().Get("Location"); w.Code != http.StatusFound || !strings.HasPrefix(loc, c.want) {
+			t.Errorf("%s: %d %q, want 302 to %s", name, w.Code, loc, c.want)
+		}
+	}
+	if w := resolveWith(t, resolveCase{res: paywalled(), promo: trialPlan, clips: clipsIn(t, "en"), userClaims: former}); w.Code != http.StatusNotFound {
+		t.Errorf("no such clip: %d %q, want 404 rather than the free trial", w.Code, w.Header().Get("Location"))
 	}
 }
 
@@ -292,7 +349,7 @@ func TestClipURLChangesWithTheFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		u, _, ok := p.pick(trialPlan, "en")
+		u, _, ok := p.pick(trialPlan, "en", false)
 		if !ok {
 			t.Fatal("no clip picked")
 		}
@@ -318,7 +375,7 @@ func TestMissingClipsDirectoryIsNoClips(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a deployment without clips must start: %v", err)
 	}
-	if _, _, ok := p.pick(trialPlan, "en"); ok {
+	if _, _, ok := p.pick(trialPlan, "en", false); ok {
 		t.Error("picked a clip that does not exist")
 	}
 }

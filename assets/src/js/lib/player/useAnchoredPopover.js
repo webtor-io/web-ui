@@ -63,10 +63,11 @@ export function useAnchoredPopover(open, setOpen, rootRef, btnRef, menuRef) {
 //
 // Unlike a menu it stays up while the page moves, so it follows a scroll and
 // is re-placed on resize instead of closed. And it is re-SHOWN when fullscreen
-// changes: the top layer is ordered by arrival, so an element that goes
+// is entered: the top layer is ordered by arrival, so an element that goes
 // fullscreen after the card came up would cover it.
 const CONTROLS_CLEARANCE = 76; // the control bar, .wt-next-card's old `bottom`
 const EDGE = 12;
+const NAVBAR = 72; // the page's fixed navbar (style.css scroll-padding-top)
 const INSET = 8; // the card under the player's top, where the top bar was
 // ponytail: the big Play's half at its largest (player.css: min(5rem, 30cqh));
 // under a 267 px player it is smaller, so a card within 40 px of the centre
@@ -90,6 +91,10 @@ const PLAY_HALF = 40;
 // desktop window the card covered two thirds of it (review, 2026-12-14).
 // Taken from where the card is docked, not where the window's edge pushes
 // it, so a scroll does not change it.
+//
+// `out`: the player is scrolled up under the navbar, all but its controls at
+// most: the card is not drawn. Pushed down to the window's edge it stood over
+// the navbar for the whole credits.
 export function dockCard(box, card, bar, vw) {
     const tall = box.height - CONTROLS_CLEARANCE - bar < card.height;
     const need = Math.ceil(card.height + CONTROLS_CLEARANCE + INSET);
@@ -103,6 +108,7 @@ export function dockCard(box, card, bar, vw) {
         tall,
         minHeight,
         overPlay: x < PLAY_HALF && x + card.width > -PLAY_HALF && y > -PLAY_HALF && y - card.height < PLAY_HALF,
+        out: bottom - CONTROLS_CLEARANCE <= NAVBAR,
         top: Math.max(EDGE, bottom - CONTROLS_CLEARANCE - card.height),
         left,
     };
@@ -134,6 +140,7 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
         const put = (d) => {
             el.style.top = `${Math.round(d.top)}px`;
             el.style.left = `${Math.round(d.left)}px`;
+            el.style.visibility = d.out ? 'hidden' : '';
         };
         // The player as it is without the card, every time: its own growth
         // is not room.
@@ -159,16 +166,25 @@ export function useDockedPopover(visible, anchorEl, cardRef, relayoutKey = '') {
             try { el.showPopover(); } catch (e) { /* already open */ }
             place();
         };
+        // The player moved into a page rendered anew (next-item-go.js syncPage,
+        // loadAsyncView.js keepJobs): a popover taken out of the document
+        // closes. Both say 'async' with the player back in it.
+        const again = () => { if (el.isConnected && !el.matches(':popover-open')) show(); };
         show();
+        window.addEventListener('async', again);
         window.addEventListener('scroll', follow, true);
         window.addEventListener('resize', place);
-        document.addEventListener('fullscreenchange', show);
-        document.addEventListener('webkitfullscreenchange', show);
+        // On the way out the card is in the top layer already: shown again, it
+        // would lie over a dialog opened meanwhile.
+        const onFullscreen = () => (document.fullscreenElement || document.webkitFullscreenElement ? show() : place());
+        document.addEventListener('fullscreenchange', onFullscreen);
+        document.addEventListener('webkitfullscreenchange', onFullscreen);
         return () => {
+            window.removeEventListener('async', again);
             window.removeEventListener('scroll', follow, true);
             window.removeEventListener('resize', place);
-            document.removeEventListener('fullscreenchange', show);
-            document.removeEventListener('webkitfullscreenchange', show);
+            document.removeEventListener('fullscreenchange', onFullscreen);
+            document.removeEventListener('webkitfullscreenchange', onFullscreen);
             placeRef.current = null;
             undock(anchorEl);
             try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) { /* gone */ }
