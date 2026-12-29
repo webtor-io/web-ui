@@ -56,7 +56,7 @@ func (sf sectionFolders) rejects(moviePath, pt string, md *models.VideoMetadata)
 			continue
 		}
 		ti, err := ptn.Parse(&ptn.TorrentInfo{}, part)
-		if err != nil || ti.Title != pt {
+		if err != nil || ti.Title != pt && discTitle(ti.Title) != pt {
 			continue
 		}
 		folder := strings.Join(parts[:i+1], "/") + "/"

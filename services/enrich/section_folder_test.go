@@ -66,6 +66,18 @@ func TestRejectFolderMatch(t *testing.T) {
 }
 
 // An episode is part of a series, not a separate work under the folder.
+// A disc's path titles have no "DVD5" (discTitle), its folders do.
+func TestSectionFoldersDiscs(t *testing.T) {
+	var movies []*models.Movie
+	for _, title := range []string{"Quiet Ferry", "Low Water", "Slack Tide"} {
+		p := "/Harbour Trilogy 3xDVD5/" + title + " DVD5/VIDEO_TS/VTS_01_1.VOB"
+		movies = append(movies, &models.Movie{Path: &p, VideoContent: &models.VideoContent{Title: title}})
+	}
+	if !newSectionFolders(movies).rejects(*movies[0].Path, "Harbour Trilogy", &models.VideoMetadata{VideoID: "tt9000201", Title: "Harbour Trilogy"}) {
+		t.Error("a box of three films took the card of its folder")
+	}
+}
+
 func TestSectionFoldersSkipEpisodes(t *testing.T) {
 	movie := func(p, title string, md map[string]any) *models.Movie {
 		return &models.Movie{Path: &p, VideoContent: &models.VideoContent{Title: title, Metadata: md}}

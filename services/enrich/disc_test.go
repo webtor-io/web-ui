@@ -77,11 +77,13 @@ func TestDiscTitle(t *testing.T) {
 		"Quiet Ferry Blu-Ray": "Quiet Ferry", "Quiet Ferry BDRip1080p": "Quiet Ferry", "QUIET FERRY HDCLUB": "QUIET FERRY", "Quiet Ferry Criterion": "Quiet Ferry",
 		"QUIET FERRY BD SOMEONE": "QUIET FERRY", "Quiet Ferry BD-DVD": "Quiet Ferry", "Quiet Ferry UHD": "Quiet Ferry", "Quiet Ferry hd": "Quiet Ferry", "Quiet Ferry DVD": "Quiet Ferry", "Quiet Ferry NTSC": "Quiet Ferry",
 		"QUIET FERRY DISC1": "QUIET FERRY", "Quiet Ferry Disc 01": "Quiet Ferry", "Quiet Ferry CD2": "Quiet Ferry", "Quiet Ferry dvd1 10": "Quiet Ferry",
+		"Quiet Ferry - DVD9": "Quiet Ferry", "Quiet Ferry 2xDVD-9": "Quiet Ferry", "Quiet Ferry+DVD9": "Quiet Ferry", "Quiet Ferry Bluray": "Quiet Ferry", "Quiet Ferry Disk 1": "Quiet Ferry", "Quiet Ferry Disco 1": "Quiet Ferry",
+		"Quiet Ferry, The DVD5": "Quiet Ferry, The", "BD1 Quiet Ferry": "Quiet Ferry", "Disk 1 - Quiet Ferry": "Quiet Ferry",
 		"DVD 1 - Quiet Ferry": "Quiet Ferry", "Disc 2 Quiet Ferry": "Quiet Ferry", "DVD Quiet Ferry": "Quiet Ferry",
 		// Words of the title.
 		"Quiet Ferry": "", "Disco Ferry": "", "Quiet Disco 2000": "", "MY PAL FERRY": "", "Ferry and My Pal": "", "Pal Ferry": "", "BD in the Harbour": "", "Quiet BDSM": "", "Remuxed Ferry": "", "Quiet Discovery": "", "Quiet DVDs": "",
 		// Nothing else is left.
-		"DVD": "", "Disc 1": "", "Disc 2 - Bonus DVD": "", "Disc 3 - Blu-ray": "", "VIDEO DVD 1": "",
+		"DVD": "", "Disc 1": "", "Disc 2 - Bonus DVD": "", "Disc 3 - Blu-ray": "", "VIDEO DVD 1": "", "The Criterion Collection": "", "Quiet Ferry The DVD": "",
 	} {
 		if want == "" {
 			want = s
@@ -90,9 +92,11 @@ func TestDiscTitle(t *testing.T) {
 			t.Errorf("discTitle(%q) = %q, want %q", s, got, want)
 		}
 	}
-	ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: "/Harbour Films DVD9/Quiet Ferry 2001BD-DVD9/VIDEO_TS/VTS_01_1.VOB"})
-	if err != nil || ti.Title != "Quiet Ferry" || ti.Year != 2001 || !slices.Equal(ti.PathTitles, []string{"Harbour Films", "Quiet Ferry"}) {
-		t.Errorf("%q %d %q, %v", ti.Title, ti.Year, ti.PathTitles, err)
+	for _, year := range []int{1998, 2001} {
+		ti, err := MakeTorrentInfo(&ra.ListItem{PathStr: fmt.Sprintf("/Harbour Films DVD9/Quiet Ferry %dBD-DVD9/VIDEO_TS/VTS_01_1.VOB", year)})
+		if err != nil || ti.Title != "Quiet Ferry" || ti.Year != year || !slices.Equal(ti.PathTitles, []string{"Harbour Films", "Quiet Ferry"}) {
+			t.Errorf("%q %d %q, %v", ti.Title, ti.Year, ti.PathTitles, err)
+		}
 	}
 }
 
@@ -202,6 +206,8 @@ func TestDiscFiles(t *testing.T) {
 			[]string{bd + "00002.m2ts", bd + "00003.m2ts"}, []string{bd + "00003.m2ts"}},
 		"a bonus disc": {files{"/Quiet Ferry/Bonus Disc/VIDEO_TS/VTS_01_1.VOB": 1000, "/Quiet Ferry/Disc 1/VIDEO_TS/VTS_01_1.VOB": 900},
 			[]string{"/Quiet Ferry/Bonus Disc/VIDEO_TS/VTS_01_1.VOB", "/Quiet Ferry/Disc 1/VIDEO_TS/VTS_01_1.VOB"}, []string{"/Quiet Ferry/Disc 1/VIDEO_TS/VTS_01_1.VOB"}},
+		"a bonus disc named after the film, a number in the root": {files{"/Harbour Films - 6x DVD5/Quiet Ferry (Bonus Disc)/VIDEO_TS/VTS_01_1.VOB": 1000, "/Harbour Films - 6x DVD5/Quiet Ferry (Disc 1)/VIDEO_TS/VTS_01_1.VOB": 900},
+			[]string{"/Harbour Films - 6x DVD5/Quiet Ferry (Bonus Disc)/VIDEO_TS/VTS_01_1.VOB", "/Harbour Films - 6x DVD5/Quiet Ferry (Disc 1)/VIDEO_TS/VTS_01_1.VOB"}, []string{"/Harbour Films - 6x DVD5/Quiet Ferry (Disc 1)/VIDEO_TS/VTS_01_1.VOB"}},
 		"a film on two discs starts on the first": {files{"/Quiet Ferry/Disc 1/BDMV/STREAM/1.m2ts": 900, "/Quiet Ferry/Disc 2/BDMV/STREAM/1.m2ts": 1000},
 			[]string{"/Quiet Ferry/Disc 1/BDMV/STREAM/1.m2ts", "/Quiet Ferry/Disc 2/BDMV/STREAM/1.m2ts"}, []string{"/Quiet Ferry/Disc 1/BDMV/STREAM/1.m2ts"}},
 		"but not on a small one": {files{"/Quiet Ferry/Disc 0/BDMV/STREAM/1.m2ts": 90, "/Quiet Ferry/Disc 1/BDMV/STREAM/1.m2ts": 1000},
@@ -209,6 +215,9 @@ func TestDiscFiles(t *testing.T) {
 		"but two films of one name, or in two folders": {files{"/Ferries/Slack Tide 1978 DVD5/BDMV/STREAM/1.m2ts": 9, "/Ferries/Slack Tide 2018 DVD9/BDMV/STREAM/1.m2ts": 9, "/Ferries/Low Water 1978/BDMV/STREAM/1.m2ts": 9, "/Old/Slack Tide 1978/BDMV/STREAM/1.m2ts": 9},
 			[]string{"/Ferries/Low Water 1978/BDMV/STREAM/1.m2ts", "/Ferries/Slack Tide 1978 DVD5/BDMV/STREAM/1.m2ts", "/Ferries/Slack Tide 2018 DVD9/BDMV/STREAM/1.m2ts", "/Old/Slack Tide 1978/BDMV/STREAM/1.m2ts"},
 			[]string{"/Ferries/Low Water 1978/BDMV/STREAM/1.m2ts", "/Ferries/Slack Tide 1978 DVD5/BDMV/STREAM/1.m2ts", "/Ferries/Slack Tide 2018 DVD9/BDMV/STREAM/1.m2ts", "/Old/Slack Tide 1978/BDMV/STREAM/1.m2ts"}},
+		"nor numbered ones": {files{"/Porch Light/PORCH_LIGHT_EP1_DVD9/VIDEO_TS/VTS_01_1.VOB": 9, "/Porch Light/PORCH_LIGHT_EP1_DVD9/VIDEO_TS/VTS_01_2.VOB": 9, "/Porch Light/PORCH_LIGHT_EP2_DVD9/VIDEO_TS/VTS_01_1.VOB": 9, "/Porch Light/PORCH_LIGHT_EP2_DVD9/VIDEO_TS/VTS_01_2.VOB": 9},
+			[]string{"/Porch Light/PORCH_LIGHT_EP1_DVD9/VIDEO_TS/VTS_01_1.VOB", "/Porch Light/PORCH_LIGHT_EP1_DVD9/VIDEO_TS/VTS_01_2.VOB", "/Porch Light/PORCH_LIGHT_EP2_DVD9/VIDEO_TS/VTS_01_1.VOB", "/Porch Light/PORCH_LIGHT_EP2_DVD9/VIDEO_TS/VTS_01_2.VOB"},
+			[]string{"/Porch Light/PORCH_LIGHT_EP1_DVD9/VIDEO_TS/VTS_01_1.VOB", "/Porch Light/PORCH_LIGHT_EP2_DVD9/VIDEO_TS/VTS_01_1.VOB"}},
 		"nor two seasons": {files{"/Tide/Saltmarrow Tide S01/BDMV/STREAM/1.m2ts": 9, "/Tide/Saltmarrow Tide S02/BDMV/STREAM/1.m2ts": 9},
 			[]string{"/Tide/Saltmarrow Tide S01/BDMV/STREAM/1.m2ts", "/Tide/Saltmarrow Tide S02/BDMV/STREAM/1.m2ts"}, []string{"/Tide/Saltmarrow Tide S01/BDMV/STREAM/1.m2ts", "/Tide/Saltmarrow Tide S02/BDMV/STREAM/1.m2ts"}},
 		"a season's episodes": {files{box + "1/BDMV/STREAM/0.m2ts": 1, box + "1/BDMV/STREAM/1.m2ts": 90, box + "1/BDMV/STREAM/2.m2ts": 100, box + "2/BDMV/STREAM/1.m2ts": 100},
@@ -225,6 +234,7 @@ func TestDiscFiles(t *testing.T) {
 			}
 			in = append(in, ti)
 		}
+		dropSharedFolderEpisodes(in)
 		titles, works := discFiles(in)
 		paths := func(infos []*TorrentInfo) (out []string) {
 			for _, ti := range infos {
