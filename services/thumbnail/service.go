@@ -103,6 +103,20 @@ const (
 	// container's CPU, for a preview shown a few hundred pixels wide.
 	maxFramePixels = 4096 * 2160
 
+	// maxImagePixels: a torrent's own picture over it is not taken. Not
+	// maxFramePixels: 7.5% of the stored covers are over that (a 3000x3000
+	// album cover is), 0.3% over this (2026-12-29). Decoding one takes 160 MB
+	// as an 8-bit PNG and up to 800 as a progressive JPEG, whose coefficients
+	// are kept at 4 bytes a pixel for each of up to 4 components: hence
+	// decodeSlot.
+	maxImagePixels = 40_000_000
+
+	// decodeTimeout bounds checkImage's wait for decodeSlot and the decoding
+	// together: a pass of a progressive JPEG at the limit takes 10 ms and 80
+	// bytes of the file, so 10 MB could ask for twenty minutes. The rest of
+	// the caller's two minutes is for the frame that replaces the picture.
+	decodeTimeout = 15 * time.Second
+
 	// downloadHTTPTimeout bounds the image-file pull. THP export URL
 	// is on-cluster and posters are small, but a cold torrent can take
 	// a while to start serving — 15 s avoids a premature failover to
@@ -195,7 +209,7 @@ func (s *Service) Erase(ctx context.Context, resourceID string) error {
 		return errors.Wrap(err, "failed to erase thumbnail")
 	}
 	for _, c := range contents {
-		if err := s.eraseContent(ctx, db, resourceID, c.Hash, c.Format); err != nil {
+		if err := s.eraseContent(ctx, db, resourceID, c.Hash); err != nil {
 			return errors.Wrap(err, "failed to erase thumbnail")
 		}
 	}
@@ -207,7 +221,7 @@ func (s *Service) Erase(ctx context.Context, resourceID string) error {
 // the lock store() takes for the hash. The resource may have no such row left
 // (a purge took it): the content goes all the same. A storage failure rolls
 // the rows back, so a retry finds the objects by them.
-func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash, format string) error {
+func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash string) error {
 	return db.RunInTransaction(ctx, func(tx *pg.Tx) error {
 		if err := models.AdvisoryXactLock(ctx, tx, hash); err != nil {
 			return err
@@ -219,8 +233,12 @@ func (s *Service) eraseContent(ctx context.Context, db *pg.DB, resourceID, hash,
 		if err != nil || n > 0 {
 			return err
 		}
-		if err := s.deleteObject(ctx, s.bucket, s.objectKey(hash, format)); err != nil {
-			return err
+		// Under every extension: until 2026-12-29 it was the file name's, so
+		// one content can be there twice, and the last row names one of them.
+		for ext := range supportedImageExts {
+			if err := s.deleteObject(ctx, s.bucket, s.objectKey(hash, ext)); err != nil {
+				return err
+			}
 		}
 		return s.deleteRenders(ctx, hash)
 	})
@@ -311,7 +329,7 @@ func (s *Service) Generate(ctx context.Context, claims *api.Claims, resourceID s
 	// By the hash of what was written, not by the resource's rows: a purge may
 	// have taken the row already, and the blob would be left with no row to
 	// find it by.
-	if eerr := s.eraseContent(cctx, s.pg.Get(), resourceID, t.Hash, t.Format); eerr != nil {
+	if eerr := s.eraseContent(cctx, s.pg.Get(), resourceID, t.Hash); eerr != nil {
 		log.WithError(eerr).WithField("resource_id", resourceID).Warn("failed to take back the picture of a deleted upload")
 	}
 	return nil, errors.Wrap(ErrNoSource, "the upload is gone")
@@ -607,16 +625,70 @@ func (s *Service) generateFromImageFile(ctx context.Context, db *pg.DB, claims *
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch image bytes")
 	}
-	format := strings.ToLower(strings.TrimPrefix(filepath.Ext(item.Name), "."))
+	cfg, format, err := checkImage(ctx, data, maxImagePixels)
+	if err != nil {
+		return nil, errors.Wrap(err, "the image file")
+	}
+	return s.store(ctx, db, resourceID, item.PathStr, 0,
+		models.ThumbnailSourceImageFile, data, format, cfg.Width, cfg.Height)
+}
+
+// decodeSlot lets one checkImage decode at a time in the pod: a thumbnail is
+// made for every torrent that is played, and any of them can bring a picture
+// at the limit.
+var decodeSlot = make(chan struct{}, 1)
+
+// checkImage decodes a picture that came from outside, so that what cannot be
+// served is not stored: until 2026-12-29 a file was taken by its extension,
+// and one that did not decode failed every poster request of its resource. It
+// returns the format of the bytes, whatever the file's name says, and takes
+// those of supportedImageExts only: a bmp named .jpg is refused. The size is
+// checked before the pixels are read, and a decoder's panic is an error: the
+// caller is a goroutine nothing recovers.
+func checkImage(ctx context.Context, data []byte, maxPixels int) (cfg image.Config, format string, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errors.Errorf("the decoder panicked: %v", r)
+		}
+	}()
+	cfg, format, err = image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return cfg, "", errors.Wrap(err, "not an image")
+	}
 	if format == "jpeg" {
 		format = "jpg"
 	}
 	if _, ok := supportedImageExts[format]; !ok {
-		return nil, errors.Errorf("unsupported image extension %q", format)
+		return cfg, "", errors.Errorf("unsupported format %s", format)
 	}
-	w, h := decodeDimensions(data)
-	return s.store(ctx, db, resourceID, item.PathStr, 0,
-		models.ThumbnailSourceImageFile, data, format, w, h)
+	if px := cfg.Width * cfg.Height; px > maxPixels {
+		return cfg, "", errors.Errorf("%d px, over %d", px, maxPixels)
+	}
+	ctx, cancel := context.WithTimeout(ctx, decodeTimeout)
+	defer cancel()
+	select {
+	case decodeSlot <- struct{}{}:
+		defer func() { <-decodeSlot }()
+	case <-ctx.Done():
+		return cfg, "", ctx.Err()
+	}
+	if _, _, err = image.Decode(ctxReader{ctx, bytes.NewReader(data)}); err != nil {
+		return cfg, "", errors.Wrap(err, "does not decode")
+	}
+	return cfg, format, nil
+}
+
+// ctxReader stops a decoder, which takes no ctx, at its next read.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r ctxReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
 }
 
 // generateFromClipPoster stores a clip's post's picture, one try: thp answers
@@ -632,22 +704,12 @@ func (s *Service) generateFromClipPoster(ctx context.Context, db *pg.DB, resourc
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to fetch the post's picture")
 	}
-	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	cfg, format, err := checkImage(ctx, data, maxFramePixels)
 	if err != nil {
-		return nil, errors.Wrap(err, "the post's picture is not an image")
+		return nil, errors.Wrap(err, "the post's picture")
 	}
-	switch format {
-	case "jpeg":
-		format = "jpg"
-	case "png", "webp":
-	default:
-		return nil, errors.Errorf("the post's picture is %s", format)
-	}
-	if px := cfg.Width * cfg.Height; px > maxFramePixels {
-		return nil, errors.Errorf("the post's picture of %d px, over %d", px, maxFramePixels)
-	}
-	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
-		return nil, errors.Wrap(err, "the post's picture does not decode")
+	if format == "gif" {
+		return nil, errors.New("the post's picture is a gif")
 	}
 	return s.store(ctx, db, resourceID, item.PathStr, 0,
 		models.ThumbnailSourceClipPoster, data, format, cfg.Width, cfg.Height)

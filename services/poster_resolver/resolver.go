@@ -24,6 +24,7 @@ import (
 	"github.com/disintegration/imaging"
 	"github.com/go-pg/pg/v10"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 
 	"github.com/webtor-io/web-ui/models"
 	"github.com/webtor-io/web-ui/services/thumbnail"
@@ -170,7 +171,13 @@ func thumbnailSource(t *models.Thumbnail, svc *thumbnail.Service) *Source {
 			}
 			img, _, err := image.Decode(bytes.NewReader(raw))
 			if err != nil {
-				return nil, errors.Wrap(err, "failed to decode thumbnail")
+				// The object was read and is no picture: rows stored before
+				// thumbnail.checkImage. Asking again gives the same bytes, so
+				// it is "no poster", as a dead poster URL above; a read that
+				// failed stays an error.
+				log.WithError(err).WithField("resource_id", t.ResourceID).WithField("hash", t.Hash).
+					Warn("stored thumbnail does not decode")
+				return nil, errors.Wrapf(ErrNotFound, "failed to decode thumbnail: %v", err)
 			}
 			return img, nil
 		},
