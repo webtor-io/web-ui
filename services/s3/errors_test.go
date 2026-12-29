@@ -94,6 +94,7 @@ func TestErrorFromVFSStatuses(t *testing.T) {
 		{vfs.NewHTTPError(http.StatusForbidden, nil), http.StatusForbidden, ErrCodeAccessDenied, "Access Denied"},
 		{vfs.HTTPErrorf(http.StatusBadRequest, "the destination is x"), http.StatusBadRequest, ErrCodeInvalidRequest, "the destination is x"},
 		{vfs.HTTPErrorf(http.StatusConflict, "no collection"), http.StatusConflict, ErrCodeConflict, "no collection"},
+		{vfs.HTTPErrorf(http.StatusRequestEntityTooLarge, "too large for a torrent"), http.StatusBadRequest, ErrCodeEntityTooLarge, "too large for a torrent"},
 		{vfs.NewHTTPError(http.StatusNotImplemented, nil), http.StatusNotImplemented, ErrCodeNotImplemented, "Not Implemented"},
 	} {
 		e := errorFromVFS(tc.err, false)

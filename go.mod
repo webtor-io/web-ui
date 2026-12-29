@@ -182,3 +182,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.3.0 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
+
+replace github.com/anacrolix/torrent => github.com/webtor-io/torrent v0.0.0-20261229075653-73830326dcdc
