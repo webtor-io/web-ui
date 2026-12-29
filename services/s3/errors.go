@@ -17,6 +17,7 @@ const (
 	ErrCodeNoSuchBucket         = "NoSuchBucket"
 	ErrCodeNoSuchKey            = "NoSuchKey"
 	ErrCodeInvalidRequest       = "InvalidRequest"
+	ErrCodeEntityTooLarge       = "EntityTooLarge"
 	ErrCodeInvalidArgument      = "InvalidArgument"
 	ErrCodeMethodNotAllowed     = "MethodNotAllowed"
 	ErrCodePreconditionFailed   = "PreconditionFailed"
@@ -109,6 +110,8 @@ func errorFromVFS(err error, bucketOnly bool) *Error {
 		return newError(http.StatusForbidden, ErrCodeAccessDenied, reason(he, "Access Denied"), err)
 	case http.StatusBadRequest, http.StatusUnprocessableEntity: // S3 has no 422
 		return newError(http.StatusBadRequest, ErrCodeInvalidRequest, reason(he, "Invalid Request"), err)
+	case http.StatusRequestEntityTooLarge: // 400 in S3
+		return newError(http.StatusBadRequest, ErrCodeEntityTooLarge, reason(he, "Your proposed upload exceeds the maximum allowed size"), err)
 	case http.StatusMethodNotAllowed:
 		return newError(http.StatusMethodNotAllowed, ErrCodeMethodNotAllowed, "The specified method is not allowed against this resource", err)
 	case http.StatusConflict:

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	cs "github.com/webtor-io/common-services"
 
 	j "github.com/webtor-io/web-ui/jobs"
+	"github.com/webtor-io/web-ui/services/api"
 	"github.com/webtor-io/web-ui/services/common"
 	"github.com/webtor-io/web-ui/services/web"
 )
@@ -302,5 +304,33 @@ func TestLoadFormLimiter(t *testing.T) {
 	}
 	if w := post(magnet, viewer); w.Code != http.StatusAccepted {
 		t.Errorf("another visitor: status %d (Location %q)", w.Code, w.Header().Get("Location"))
+	}
+}
+
+// The form takes a file of the largest size, and refuses a larger one as an
+// invalid torrent.
+func TestBindArgs_TorrentSize(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	bind := func(size int) (*PostArgs, error) {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		f, err := mw.CreateFormFile("resource", "x.torrent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.Write(make([]byte, size))
+		_ = mw.Close()
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/", &b)
+		c.Request.Header.Set("Content-Type", mw.FormDataContentType())
+		return (&Handler{}).bindArgs(c)
+	}
+	if args, err := bind(api.MaxTorrentSize); err != nil || len(args.File) != api.MaxTorrentSize {
+		t.Errorf("a file at the limit was refused: %v", err)
+	}
+	if _, err := bind(api.MaxTorrentSize + 1); err == nil {
+		t.Error("a file over the limit was accepted")
+	} else if key := web.ClassifyError(fmt.Errorf("wrong args provided: %w", err)); key != "error.invalid_resource" {
+		t.Errorf("shown as %q", key)
 	}
 }

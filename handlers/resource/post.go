@@ -91,6 +91,9 @@ func (s *Handler) bindArgs(c *gin.Context) (*PostArgs, error) {
 	var fd []byte
 
 	if file != nil {
+		if file.Size > api.MaxTorrentSize {
+			return nil, errors.Errorf("wrong resource provided: %d bytes is too large for a torrent", file.Size)
+		}
 		f, err := file.Open()
 		if err != nil {
 			return nil, err

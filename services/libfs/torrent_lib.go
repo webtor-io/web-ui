@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -70,9 +71,12 @@ func (s *TorrentLibraryDirectory) Create(ctx context.Context, name string, body 
 		return nil, false, vfs.NewHTTPError(400, errors.New("bad request"))
 	}
 
-	t, err := io.ReadAll(body)
+	t, err := io.ReadAll(io.LimitReader(body, api.MaxTorrentSize+1))
 	if err != nil {
 		return nil, false, err
+	}
+	if len(t) > api.MaxTorrentSize {
+		return nil, false, vfs.NewHTTPError(http.StatusRequestEntityTooLarge, errors.New("too large for a torrent"))
 	}
 	resp, info, err := s.storeTorrentToAPI(ctx, t)
 	if err != nil {

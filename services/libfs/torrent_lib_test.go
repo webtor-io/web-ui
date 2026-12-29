@@ -279,3 +279,20 @@ func TestCreatePrivateRefusedIs422(t *testing.T) {
 		t.Errorf("status %d, want 422: %v", got, err)
 	}
 }
+
+// A body past the size of any torrent is refused without being read whole.
+func TestCreateTooLargeIs413(t *testing.T) {
+	dir := &TorrentLibraryDirectory{pg: &cs.PG{}, api: libfsAPI(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("the upload reached rest-api")
+	})}
+	ctx := context.WithValue(context.Background(), web.Context{}, &web.Context{ApiClaims: &api.Claims{}, User: &auth.User{ID: uuid.NewV4()}})
+
+	body := bytes.NewReader(make([]byte, api.MaxTorrentSize+100))
+	_, _, err := dir.Create(ctx, "/probe.torrent", io.NopCloser(body), nil)
+	if got := vfs.StatusCode(err); got != http.StatusRequestEntityTooLarge {
+		t.Errorf("status %d, want 413: %v", got, err)
+	}
+	if body.Len() == 0 {
+		t.Error("the whole body was read")
+	}
+}

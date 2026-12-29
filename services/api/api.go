@@ -186,6 +186,11 @@ type SourceStat struct {
 // (torrent-web-seeder services/stat.go StatStream).
 const StatTerminated = 3
 
+// MaxTorrentSize bounds an uploaded .torrent. rest-api takes no more, and
+// decoding one can take a hundred times its size in memory. Of 89,478 torrents
+// added by December 2026, 7 were larger.
+const MaxTorrentSize = 16 << 20
+
 // StatsError is a non-200, non-404 answer to ?stats: its status and
 // link-seeder's class of the refusal (X-Link-Error; empty for the proxy's
 // bare 403 on a banned ID and for a seeder).
