@@ -630,6 +630,9 @@ type TorrentInfo struct {
 	// folder the Episode came from; empty when the file has its own.
 	// dropSharedFolderEpisodes reads it.
 	episodeFolder string
+	// boxedFilm is a disc whose folder has a year and a number, its place in
+	// the box: "/<Box>/02. <Film> (1986)".
+	boxedFilm bool
 }
 
 func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
@@ -637,11 +640,33 @@ func MakeTorrentInfo(item *ra.ListItem) (*TorrentInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	boxedFilm := false
+	if dir, ok := discFolder(item.PathStr); ok {
+		file := ti
+		ti, episodeFolder, err = parseItem(&ra.ListItem{PathStr: dir})
+		if err != nil {
+			return nil, err
+		}
+		// What the torrent is may stand in the names cut off.
+		ti.Adult, ti.Sport, ti.Course, ti.Sample = file.Adult, file.Sport, file.Course, file.Sample
+		own, err := ptn.Parse(&ptn.TorrentInfo{}, path.Base(dir))
+		if err != nil {
+			return nil, err
+		}
+		if own.Episode != 0 {
+			episodeFolder = dir + "/"
+			boxedFilm = own.Year != 0 && ti.Season == 0
+		}
+		if boxedFilm {
+			ti.Title, episodeFolder = own.Title, ""
+		}
+	}
 
 	return &TorrentInfo{
 		TorrentInfo:   ti,
 		ListItem:      item,
 		episodeFolder: episodeFolder,
+		boxedFilm:     boxedFilm,
 	}, nil
 }
 
@@ -744,7 +769,8 @@ var siblingNumberRe = regexp.MustCompile(`^(.*?\S)\s+([0-9]{1,3})(?:\s|$)`)
 // docs/ai_enrichment.md.
 func dropSharedFolderEpisodes(infos []*TorrentInfo) {
 	videos := map[string]int{}
-	for _, ti := range infos {
+	titles, _ := discFiles(infos)
+	for _, ti := range titles {
 		parts := strings.Split(ti.PathStr, "/")
 		for j := 1; j < len(parts); j++ {
 			videos[strings.Join(parts[:j], "/")+"/"]++
@@ -1193,23 +1219,25 @@ func isPublic(hash string, lookup func() (*api.Resource, error)) bool {
 // codec is no sign: any clip has one. Numbers in docs/ai_enrichment.md, "What
 // is searched at all".
 func hasFilmSigns(filePath string) bool {
+	signs, dated := filmSigns(filePath)
+	return signs && !dated
+}
+
+func filmSigns(filePath string) (signs, dated bool) {
 	// The parser reads the ".ts" of any stream recording as a telesync.
 	if ext := path.Ext(filePath); strings.EqualFold(ext, ".ts") {
 		filePath = strings.TrimSuffix(filePath, ext)
 	}
-	signs := false
 	for _, part := range strings.Split(filePath, "/") {
 		ti, err := ptn.Parse(&ptn.TorrentInfo{}, part)
 		if err != nil {
 			continue
 		}
-		if ti.Date != "" {
-			return false
-		}
+		dated = dated || ti.Date != ""
 		signs = signs || ti.Year != 0 || ti.Season != 0 || ti.Episode != 0 || ti.Quality != "" ||
 			titleNumberRe.MatchString(part) && titleNumberRe.MatchString(ti.Title)
 	}
-	return signs
+	return signs, dated
 }
 
 // titleNumberRe is a year after a word. With no year parsed it is one to come,
@@ -1378,7 +1406,12 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		}
 	}
 
+	// After the classification, which reads every file.
+	discTitles, torrentInfos := discFiles(torrentInfos)
 	mt := s.getMediaType(torrentInfos)
+	if mt != models.MediaInfoMediaTypeMovieSingle && mt != models.MediaInfoMediaTypeMovieMultiple {
+		torrentInfos = discTitles
+	}
 	// After the type: an extra's number still counts towards a series.
 	dropCreditlessOnEpisodes(torrentInfos)
 
@@ -1506,7 +1539,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 			vc = searchedUntitled(vc)
 		}
 		md, trust := s.mapMetadata(ctx, vc, m.GetContentType(), force, movieHint, moviePath, run)
-		run.keepEarlier(vc, s.movieLink(db, run, m, moviePath, earlierFilms[moviePath], trustWeak), &m.MovieMetadataID)
+		for _, earlier := range earlierOf(earlierFilms, moviePath) {
+			run.keepEarlier(vc, s.movieLink(db, run, m, moviePath, earlier, trustWeak), &m.MovieMetadataID)
+		}
 		if md == nil {
 			log.Warnf("no metadata for %v", m.VideoContent)
 			continue
@@ -2029,7 +2064,10 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	if run.noSearch {
 		return nil, trustWeak
 	}
-	if !hasFilmSigns(filePath) {
+	// A disc's name goes to the mappers without a film sign, not to the AI. One
+	// with a date is a concert's.
+	signs, dated := filmSigns(filePath)
+	if _, disc := discFolder(filePath); dated || !signs && !disc {
 		run.noSigns++
 		return nil, trustWeak
 	}
@@ -2088,7 +2126,7 @@ func (s *Enricher) mapMetadata(ctx context.Context, vc *models.VideoContent, t m
 	if run.pack != nil && run.public() {
 		return nil, trustWeak
 	}
-	if s.aiResolver != nil {
+	if s.aiResolver != nil && signs {
 		pathHint := filePath
 		if t == models.ContentTypeSeries {
 			pathHint = torrentRoot(filePath)
@@ -2428,6 +2466,7 @@ func (s *Enricher) retrieveTorrentItems(ctx context.Context, hash string) ([]ra.
 
 func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType {
 	var hasSeasones, hasDifferentSeasones, hasEpisodes, sameTitle, hasScenes bool
+	var boxedFilms, episodes int
 	sameTitle = true
 	var title string
 	var season int
@@ -2441,14 +2480,22 @@ func (s *Enricher) getMediaType(infos []*TorrentInfo) models.MediaInfoMediaType 
 		}
 		if info.Episode != 0 {
 			hasEpisodes = true
+			episodes++
 		}
 		if info.Scene != 0 {
 			hasScenes = true
+		}
+		if info.boxedFilm {
+			boxedFilms++
 		}
 		if title != "" && info.Title != title {
 			sameTitle = false
 		}
 		title = info.Title
+	}
+	// A film's disc beside a series' episodes makes no films of them.
+	if 2*boxedFilms > episodes && !hasSeasones && len(infos) > 1 {
+		return models.MediaInfoMediaTypeMovieMultiple
 	}
 	// MovieSingle on small torrents without ANY structural series markers
 	// (no season, no scene). A parser-extracted "episode" alone is not

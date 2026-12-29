@@ -188,14 +188,18 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 		}
 		return 1
 	})
+	// A disc's row may have several (earlierOf), and the judge answers about all
+	// at once: the first one is put up.
+	offered := map[**uuid.UUID]bool{}
 	for _, l := range run.earlier {
-		if *l.id != nil || slices.Contains(run.asked, l.key()) {
+		if *l.id != nil || offered[l.id] || slices.Contains(run.asked, l.key()) {
 			continue
 		}
 		// The year alone is no reason to keep it where the judge is never asked.
 		if l.byYear && run.verdicts()[l.key()].Verdict != aem.VerdictRight && (s.aiResolver == nil || !run.public()) {
 			continue
 		}
+		offered[l.id] = true
 		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title}).
 			Info("enrich: nothing better found, back to the earlier link")
 		// The entry is written with the link, and another file of the torrent

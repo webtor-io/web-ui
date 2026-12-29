@@ -142,6 +142,31 @@ Result on the 1/256 sample, main → branch: 15,562 → 10,357 movie rows, 259 �
 
 Regression coverage: `services/enrich/title_match_test.go` (single word: `TestSingleWordQuery`, `TestSearchAllMappers_OriginalTitle`, `TestTMDBMap_SingleWordOriginalTitle`; a rejection cached with its id: `TestTMDBMap_RejectedMatchJudgedAgain`; a low-signal rejection stays a miss: `TestTMDBMap_LowSignalRejectionStaysMiss`); every mapper: `TestMapMetadata_GuardHoldsForEveryMapper` (`upgrade_test.go`); the cleanup listing and detach: `TestListMetadataMatchesOriginalTitle`, `TestDetachOnlyTheJudgedLink` (`models/match_audit_test.go`).
 
+### Discs
+
+An unpacked disc is one work cut into streams: `/<Film> 2001/BDMV/STREAM/00001.m2ts`, `/<Film> 2001/VIDEO_TS/VTS_01_1.VOB`, or a DVD's `VTS_…` files without their folder. Neither its files nor its own folders name anything (`services/enrich/disc.go`, 2026-12-29). A file with a year or an episode in its own name is not such a stream.
+
+- **The title** comes from the folder above the disc (`discFolder`). A folder that only numbers or describes the disc is passed over up to the root: `Disc 2`, `DVD1`, `Vol.1`, `BDROM`, `Bonus`, `1080p`. The adult, sport, course and sample flags are still read from the whole path.
+- **A film has one row** (`discFiles`), for the largest title of its first disc, a bonus disc aside. A DVD's `VTS_01_1`, `VTS_01_2`, … are one title, and the first has the row; `VTS_01_0` is a menu. A stream without a row is the film's when the disc, or the torrent, has one row only (`models.DiscOf`, `pickMovieRow`). A re-enrichment offers the judge the best card any of the streams had (`earlierOf`).
+- **A series has a row for each file of its discs' main titles**, those at least half as large as the disc's largest: "Continue watching" goes from one to the next. They have a number only when the disc's folder has one and there is one such file.
+- **A numbered folder with a year** (`/<Box>/02. <Film> (1986)`) is a film of a box, not an episode (`boxedFilm`).
+- **The search** takes a disc without a film sign, unless a segment has a date: that is a concert. The AI resolver and the pack analysis do not get its name, it may be an unmarked adult disc's (a `VIDEO_TS` folder reads as a release source, so those DVDs do go there, as before). The judge sees it if a mapper found an entry.
+
+Before, every stream was a file with a title of its own. In prod 4,428 torrents hold a disc: 1,504 were linked to a film called "Video" and 158 to one called "Stream", after the disc's own folders, and 182 library rows drew 5,856 film cards, up to 602 for one torrent. A disc of over a hundred streams was no film at all (`titlesWithoutYears`), a trilogy of remuxes, each a `00000.m2ts`, was one title over many files, and a Blu-ray without a year in its name had no film sign, so an enrichment took the right cards of such torrents away.
+
+Replayed on the file lists of 1,677 of them (every readable one stored as another type than MovieMultiple, and a random part of the rest), base → rule: torrents offered `VIDEO`, `STREAM` or `BDMV` as a title 1,260 → 1; not searched 312 → 33 of the 1,645 that are not adult, 7 of them searched before; movie rows 26,815 → 5,898; the adult flag of none changed. 225 of the searched have no film sign of their own and so no AI resolver.
+
+Known cost, each in at most 6 of the 1,677:
+
+- Three or more discs in differently named folders that parse to one title (`<Film> 1.of.3`, `<Film> 2.of.3`, …) are a compilation and are not searched. So is a box of films numbered without years.
+- Two discs of one title and different years ("Slack Tide (1978)", "Slack Tide (2018)", an artist's concerts) share a row.
+- Numbered clips beside a film's disc make a series of it.
+- A season's disc loses the rows of episodes less than half as long as its longest.
+
+In the Stremio library a DVD without a card plays only its first part (one with a card always had one stream, `DedupStream`). Stored rows change only when a resource is enriched again.
+
+Tests: `services/enrich/disc_test.go`, `models/video_ref_test.go`.
+
 ### Repairing already-stored false positives
 
 The code change stops *new* and *cache-hit* FPs but does not detach matches already written to `movie` / `series`. Use the dedicated command (dry-run by default, reuses the exact runtime guards via `enr.IsRejectableMatch`):

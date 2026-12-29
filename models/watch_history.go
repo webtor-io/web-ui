@@ -499,6 +499,7 @@ func DeleteWatchHistory(ctx context.Context, db *pg.DB, userID uuid.UUID, resour
 // video_id. Used by the user_video_status service to keep the per-file
 // resume/ribbon model consistent with a manual IMDB-level mark or unmark.
 // No-op (0 rows affected) when the user has never played any file of the movie.
+// The streams of an unpacked disc share a row (DiscOf).
 func SetWatchedForMovie(ctx context.Context, db *pg.DB, userID uuid.UUID, videoID string, watched bool) error {
 	_, err := db.Model((*WatchHistory)(nil)).
 		Context(ctx).
@@ -509,7 +510,8 @@ func SetWatchedForMovie(ctx context.Context, db *pg.DB, userID uuid.UUID, videoI
 			JOIN movie_metadata mm ON mm.movie_metadata_id = m.movie_metadata_id
 			WHERE m.resource_id = watch_history.resource_id
 				AND mm.video_id = ?
-				AND (m.path IS NULL OR m.path = watch_history.path)
+				AND (m.path IS NULL OR m.path = watch_history.path OR
+					starts_with(watch_history.path, substring(m.path from '(?i)^.*/(?:BDMV/|VIDEO[_ ]TS/|VTS_)')))
 		)`, videoID).
 		Update()
 	if err != nil {
