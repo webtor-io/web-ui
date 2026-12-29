@@ -111,6 +111,12 @@ const (
 	// decodeSlot.
 	maxImagePixels = 40_000_000
 
+	// decodeTimeout bounds checkImage's wait for decodeSlot and the decoding
+	// together: a pass of a progressive JPEG at the limit takes 10 ms and 80
+	// bytes of the file, so 10 MB could ask for twenty minutes. The rest of
+	// the caller's two minutes is for the frame that replaces the picture.
+	decodeTimeout = 15 * time.Second
+
 	// downloadHTTPTimeout bounds the image-file pull. THP export URL
 	// is on-cluster and posters are small, but a cold torrent can take
 	// a while to start serving — 15 s avoids a premature failover to
@@ -653,16 +659,31 @@ func checkImage(ctx context.Context, data []byte, maxPixels int) (cfg image.Conf
 	if px := cfg.Width * cfg.Height; px > maxPixels {
 		return cfg, "", errors.Errorf("%d px, over %d", px, maxPixels)
 	}
+	ctx, cancel := context.WithTimeout(ctx, decodeTimeout)
+	defer cancel()
 	select {
 	case decodeSlot <- struct{}{}:
 		defer func() { <-decodeSlot }()
 	case <-ctx.Done():
 		return cfg, "", ctx.Err()
 	}
-	if _, _, err = image.Decode(bytes.NewReader(data)); err != nil {
+	if _, _, err = image.Decode(ctxReader{ctx, bytes.NewReader(data)}); err != nil {
 		return cfg, "", errors.Wrap(err, "does not decode")
 	}
 	return cfg, format, nil
+}
+
+// ctxReader stops a decoder, which takes no ctx, at its next read.
+type ctxReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r ctxReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
 }
 
 // generateFromClipPoster stores a clip's post's picture, one try: thp answers

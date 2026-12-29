@@ -76,6 +76,45 @@ func TestImagesDecodeOneAtATime(t *testing.T) {
 	}
 }
 
+// jpegOfScans is a progressive JPEG of n empty passes over 4 MP, about 4 ms
+// and 20 bytes each.
+func jpegOfScans(n int) []byte {
+	const side = 2000
+	seg := func(marker byte, b ...byte) []byte {
+		return append([]byte{0xff, marker, byte((len(b) + 2) >> 8), byte(len(b) + 2)}, b...)
+	}
+	const blocks = (side / 8) * (side / 8)
+	b := []byte{0xff, 0xd8}
+	b = append(b, seg(0xdb, append([]byte{0}, bytes.Repeat([]byte{1}, 64)...)...)...)
+	b = append(b, seg(0xc2, 8, side>>8, side&0xff, side>>8, side&0xff, 1, 1, 0x11, 0)...)
+	// One code each: DC "no difference", AC "end of band for 16384 blocks or more".
+	counts := append([]byte{1}, make([]byte, 15)...)
+	b = append(b, seg(0xc4, append(append([]byte{0x00}, counts...), 0x00)...)...)
+	b = append(b, seg(0xc4, append(append([]byte{0x10}, counts...), 0xe0)...)...)
+	b = append(b, seg(0xda, 1, 1, 0, 0, 0, 0)...)
+	b = append(b, make([]byte, blocks/8+1)...)
+	for range n {
+		b = append(b, seg(0xda, 1, 1, 0, 1, 63, 0)...)
+		b = append(b, make([]byte, (blocks/16384+1)*15/8+2)...)
+	}
+	return append(b, 0xff, 0xd9)
+}
+
+// A picture made to keep the decoder busy gives the slot back when its time
+// is up, not when it is done.
+func TestImageDecodeEndsWithItsTime(t *testing.T) {
+	if _, _, err := thumbnail.CheckImage(context.Background(), jpegOfScans(1), 4_000_000); err != nil {
+		t.Fatalf("one pass: %v, want a picture", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, _, err := thumbnail.CheckImage(ctx, jpegOfScans(4000), 4_000_000)
+	if d := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || d > 3*time.Second {
+		t.Errorf("err %v after %v, want the deadline at once", err, d)
+	}
+}
+
 // A torrent's own picture is stored only if it can be served: the bytes
 // decide, not the name, which is poster.jpg in every case here. With nothing
 // else in the torrent a refused one is ErrNoSource, with no row and no object
