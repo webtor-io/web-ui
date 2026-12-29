@@ -2,6 +2,7 @@ package enrich
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"path"
 	"regexp"
@@ -29,7 +30,18 @@ var (
 	// discNamedRe is a file put into a disc's folder under a name of its own.
 	discNamedRe = regexp.MustCompile(`(?i)(?:^|[^0-9])(?:19|20)[0-9]{2}(?:[^0-9]|$)` +
 		`|(?:^|[^a-z])(?:s[0-9]{1,2}[ ._-]?)?(?:ep?|episode)[ ._-]?[0-9]|(?:^|[^0-9])[0-9]{1,2}x[0-9]{2}(?:[^0-9]|$)`)
-	discBonusRe = regexp.MustCompile(`(?i)/(?:extras?|bonus)[^/]*/`)
+	discBonusRe = regexp.MustCompile(`(?i)[/ ._(-](?:extras?|bonus)[^/]*/`)
+	// discTailRe is what stands behind the film's name in a folder: "DVD5 by
+	// <who>", "BDRemux HDCLUB", "2xDVD-9 Custom", "Disc 1". "PAL" is a word too:
+	// in capitals and last.
+	discTailRe = regexp.MustCompile(`(?i)[\s+-]+(?:` +
+		`(?:[0-9]{1,2} ?[xх] ?)?(?:bd[ -]?)?(?:remux|dvd ?[0-9]{0,2})|blu-?ray|bdrip[0-9]+p?|bd|u?hd|hdclub|criterion` +
+		`|(?:cd|dis[ck]o?) ?[0-9]{1,2}|(?-i:PAL|NTSC)(?:\s+dvd.*)?$)(?:[^\p{L}\p{N}].*)?$`)
+	discLeadRe = regexp.MustCompile(`(?i)^(?:(?:dvd|bd|dis[ck]o?) ?[0-9]{1,2}|dvd)[\s-]+`)
+	// "The Criterion Collection", but not "<Film>, The DVD5".
+	cutArticleRe = regexp.MustCompile(`(?i)(?:^|[^,] )the$`)
+	// "2016BD-DVD9".
+	gluedYearRe = regexp.MustCompile(`((?:19|20)[0-9]{2})BD`)
 	// Not "_0", a menu.
 	dvdPartRe = regexp.MustCompile(`(?i)_[1-9]\.vob$`)
 )
@@ -52,6 +64,16 @@ func discFolder(p string) (string, bool) {
 		dir = dir[:max(i, 0)]
 	}
 	return dir, true
+}
+
+// discTitle returns the title of a disc's folder without what tells the disc,
+// the title as it is when nothing else is left: "Disc 2 - Bonus DVD".
+func discTitle(s string) string {
+	t := discTailRe.ReplaceAllString(discLeadRe.ReplaceAllString(s, ""), "")
+	if discPartRe.MatchString(t) || isContainerFolderName(t, false) || cutArticleRe.MatchString(t) {
+		return s
+	}
+	return t
 }
 
 // discFiles returns the list with the main titles only of its discs, the rows of
@@ -77,6 +99,11 @@ func discFiles(infos []*TorrentInfo) (titles, works []*TorrentInfo) {
 		folder, ok := discFolder(ti.PathStr)
 		if !ok {
 			continue
+		}
+		// "<Film> Disc 1" and "<Film> Disc 2" are one folder's. "<Film> - 1"
+		// and "<Film> - 2" are not: dropSharedFolderEpisodes took the number.
+		if ti.episodeFolder != folder+"/" {
+			folder = fmt.Sprint(path.Dir(folder), "/", ti.Title, ti.Year, ti.Season, ti.Episode)
 		}
 		t, disc := titleOf(ti), models.DiscOf(ti.PathStr)
 		folders[ti] = folder
