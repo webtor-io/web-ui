@@ -55,4 +55,12 @@ func TestMapCachedSearchReadsItsOwnType(t *testing.T) {
 	if err != nil || md == nil || md.VideoID != "ttM" || md.Title != "Movie M" {
 		t.Fatalf("the film's cached search read %+v, %v", md, err)
 	}
+
+	// Asked for as a film, the way a film's row asks after Kinopoisk or OMDB
+	// found the entry, the series says what it is.
+	for id, want := range map[string]models.ContentType{"ttS": models.ContentTypeSeries, "ttM": models.ContentTypeMovie} {
+		if md, err := s.MapByID(ctx, id, models.ContentTypeMovie, false); err != nil || md == nil || md.Kind != want {
+			t.Errorf("%s read %+v, %v; want a %s", id, md, err, want)
+		}
+	}
 }

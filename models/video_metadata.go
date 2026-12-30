@@ -14,4 +14,7 @@ type VideoMetadata struct {
 	// one (TMDB, Kinopoisk). Only the enrich title guard reads it; it is
 	// not stored.
 	OriginalTitle string `pg:"-"`
+	// Kind is what TMDB has the entry as, which may be a series for a film's
+	// row. Empty from the other mappers; not stored.
+	Kind ContentType `pg:"-"`
 }

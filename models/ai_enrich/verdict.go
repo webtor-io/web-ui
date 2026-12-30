@@ -17,7 +17,7 @@ const (
 )
 
 // LinkKey names a judged link within a resource: the file (a series: its
-// first episode) and the metadata entry.
+// first episode; a disc's stream: the disc's folder) and the metadata entry.
 type LinkKey struct{ Path, VideoID string }
 
 // ModelDuration is the model of the length check's verdicts.
