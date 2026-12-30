@@ -14,7 +14,13 @@
 //   3. another within MEDIA_RETRY_WINDOW_MS of that: give up -- stopLoad()
 //      and onGiveUp(data), the player's one message (stream-restart.js
 //      mediaGiveUp: the card, whose button restarts the stream at the
-//      viewer's place).
+//      viewer's place). And pauseBuffering(), since 2026-12-30: hls.js
+//      still flushes a fragment that failed to parse after its fatal error,
+//      which puts the stopped stream controller back to IDLE and ticks it
+//      (1.6.14 stream-controller.ts onFragBuffered, onBufferFlushed). It
+//      asked for the same fragment again, whose load took the card down
+//      before it failed and brought the card back, for as long as the page
+//      was open. startLoad() undoes the pause.
 // An error further than the window from the step before starts at 1 again:
 // an occasional failure mid-film is recovered as it always was. Given up,
 // every further fatal media error stops loading and tells onGiveUp again --
@@ -30,7 +36,10 @@ export function createMediaRecovery(hls, { now = () => Date.now(), onGiveUp = ()
     let at = 0; // when it was taken
     const giveUp = (data) => {
         step = 3;
-        try { hls.stopLoad(); } catch (e) { /* already stopped */ }
+        try {
+            hls.stopLoad();
+            hls.pauseBuffering(); // stopLoad() alone does not hold (above)
+        } catch (e) { /* already stopped */ }
         try { onGiveUp(data); } catch (e) { /* the page goes on */ }
     };
     return {

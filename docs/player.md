@@ -1580,7 +1580,7 @@ Since 2026-10-01 it goes as hls.js advises (API.md, "Fatal Error Recovery"):
 1. `recoverMediaError()`;
 2. another within `MEDIA_RETRY_WINDOW_MS` (3 s) of that: `swapAudioCodec()` and `recoverMediaError()` — an
    audio codec string that was wrong;
-3. another within the window of the swap: given up — `stopLoad()` and the stream restart's card
+3. another within the window of the swap: given up — `stopLoad()`, `pauseBuffering()` and the stream restart's card
    (`stream-restart.js` `mediaGiveUp`, reason `media`: the one message, whose button restarts the stream
    at the viewer's place; not where a guard or `player-dead` owns the player, `blocked`).
 
@@ -1591,6 +1591,17 @@ again, but each further one stops loading and asks for the card again (shown onc
 seek under the card may have started loading, and a failure must never go by unsaid. A new source on the
 instance (`MANIFEST_LOADING`: a session seek, a restart) starts the ladder again. Network errors are
 `network-recovery.js`'s, unchanged.
+
+**Why `pauseBuffering()`** (2026-12-30). `stopLoad()` alone does not hold after a fatal parse error: hls.js
+(1.6.14) still flushes the fragment that failed, which puts the stopped stream controller back to `IDLE` and
+ticks it, and it asks for the same fragment again. The fragment *loads* (the card comes down, `resumed`),
+fails to parse 100 times over (`fragLoadingMaxRetry`) and is fatal again (the card goes up): a card flapping
+several times a second, one `player-recover-card-shown {reason: media}` each — 5734 events from 36 sessions
+on 2026-12-26, nearly all of them one session's. Reproduced in Chrome 159 with segments that have no
+keyframe of their own (one long GOP; an open GOP), loaded from the middle of the film: 152 cards and
+~15 600 segment loads in 6 s, one card and ~300 loads with the pause. Playing from 0 such a film is fine.
+Any `startLoad()` — a stall's, the network backoff's, a new source's — undoes the pause, and a fragment that
+loads takes the card down as before. `media-recovery.hls.test.js` holds it on the real hls.js.
 
 #### Passthrough: errors and fallback — `passthrough.js`
 
