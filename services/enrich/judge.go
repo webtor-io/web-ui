@@ -67,6 +67,8 @@ type foundLink struct {
 	path string // the row's file, a series' first episode
 	md   *models.VideoMetadata
 	sure bool // trustSure
+	// apart: rule Y refused the entry. Only the judge's "right" links it.
+	apart bool
 	// write links the row. If it was replaced or purged since it was read,
 	// nothing is linked.
 	write func(ctx context.Context) error
@@ -121,10 +123,13 @@ func (l foundLink) asked() string {
 // unanswered settles a link the judge was not asked about or gave no
 // answer for. An earlier run's verdict decides, so that force with the
 // provider down brings no refused entry back; without one the link is
-// written, as without a judge.
+// written, as without a judge, unless its year is another (apart).
 func (l foundLink) unanswered(ctx context.Context, run *resourceRun) error {
 	if v, ok := run.verdicts()[l.key()]; ok {
 		return l.apply(ctx, v.Verdict, true)
+	}
+	if l.apart {
+		return nil
 	}
 	return l.write(ctx)
 }
@@ -145,7 +150,8 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 }
 
 // earlierLink is the link a row had before this enrichment, id the one it has
-// now. Nothing else remembers it: the rows are written anew.
+// now. Nothing else remembers it: the rows are written anew. An apart one the
+// search found just now.
 type earlierLink struct {
 	foundLink
 	id     **uuid.UUID
@@ -213,11 +219,11 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 			continue
 		}
 		offered[l.id] = true
-		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title}).
+		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title, "apart": l.apart}).
 			Info("enrich: nothing better found, back to the earlier link")
 		// The entry is written with the link, and another file of the torrent
 		// may have brought it up to date since it was read.
-		if l.ct == models.ContentTypeMovie {
+		if l.ct == models.ContentTypeMovie && !l.apart {
 			if m, err := models.GetMovieMetadataByVideoID(ctx, db, l.md.VideoID); err == nil && m != nil {
 				*l.md = *m.VideoMetadata
 			}

@@ -335,6 +335,9 @@ func squashTitle(s string) string {
 type fileKey struct {
 	borrowed bool
 	episode  bool
+	// apart is the first match only the year speaks against (rule Y). The
+	// search leaves it here for the judge.
+	apart *models.VideoMetadata
 }
 
 // borrowedKey is the key a file lends to a folder title or an AI candidate.
