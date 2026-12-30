@@ -67,6 +67,8 @@ type foundLink struct {
 	path string // the row's file, a series' first episode
 	md   *models.VideoMetadata
 	sure bool // trustSure
+	// apart: rule Y refused the entry. Only the judge's "right" links it.
+	apart bool
 	// write links the row. If it was replaced or purged since it was read,
 	// nothing is linked.
 	write func(ctx context.Context) error
@@ -121,10 +123,13 @@ func (l foundLink) asked() string {
 // unanswered settles a link the judge was not asked about or gave no
 // answer for. An earlier run's verdict decides, so that force with the
 // provider down brings no refused entry back; without one the link is
-// written, as without a judge.
+// written, as without a judge, unless its year is another (apart).
 func (l foundLink) unanswered(ctx context.Context, run *resourceRun) error {
 	if v, ok := run.verdicts()[l.key()]; ok {
 		return l.apply(ctx, v.Verdict, true)
+	}
+	if l.apart {
+		return nil
 	}
 	return l.write(ctx)
 }
@@ -145,11 +150,12 @@ func (l foundLink) apply(ctx context.Context, v aem.Verdict, stored bool) error 
 }
 
 // earlierLink is the link a row had before this enrichment, id the one it has
-// now. Nothing else remembers it: the rows are written anew.
+// now. Nothing else remembers it: the rows are written anew. An apart one the
+// search found just now.
 type earlierLink struct {
 	foundLink
 	id     **uuid.UUID
-	byYear bool // nothing but the year speaks for it
+	byYear bool // only the judge may keep it: nothing but the year speaks for it, or it is apart
 }
 
 // keepEarlier notes the link a row had, l, in case the row ends up without one
@@ -183,24 +189,27 @@ func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uui
 	r.earlier = append(r.earlier, earlierLink{l, id, byYear})
 }
 
-// offerEarlier puts the earlier links up for the rows still without one, once
-// the search, the judge and the pack analysis are through. A link the judge
-// has no call left for stays: the next enrichment would not find it either.
+// offerEarlier puts up the earlier and the apart links for the rows still
+// without one, once the search, the judge and the pack analysis are through.
+// An earlier link the judge has no call left for stays: the next enrichment
+// would not find it either. An apart one is dropped, for it would.
 // It returns the last error, and the other rows' links are written all the same.
 func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 	defer logPanic("enrich: earlier links")
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
-	// The year's come last, not to take the calls of the others.
-	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int {
+	// The year's come last, not to take the calls of the others, and the apart
+	// ones after them: past the cap those lose nothing.
+	rank := func(l earlierLink) int {
 		switch {
-		case a.byYear == b.byYear:
-			return 0
-		case b.byYear:
-			return -1
+		case l.apart:
+			return 2
+		case l.byYear:
+			return 1
 		}
-		return 1
-	})
+		return 0
+	}
+	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int { return cmp.Compare(rank(a), rank(b)) })
 	// A disc's row may have several (earlierOf), and the judge answers about all
 	// at once: the first one is put up.
 	offered := map[**uuid.UUID]bool{}
@@ -208,22 +217,31 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 		if *l.id != nil || offered[l.id] || slices.Contains(run.asked, l.key()) {
 			continue
 		}
+		v, stored := run.verdicts()[l.key()]
 		// The year alone is no reason to keep it where the judge is never asked.
-		if l.byYear && run.verdicts()[l.key()].Verdict != aem.VerdictRight && (s.aiResolver == nil || !run.public()) {
+		if l.byYear && v.Verdict != aem.VerdictRight && (s.aiResolver == nil || !run.public()) {
 			continue
 		}
 		offered[l.id] = true
-		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title}).
-			Info("enrich: nothing better found, back to the earlier link")
-		// The entry is written with the link, and another file of the torrent
-		// may have brought it up to date since it was read.
-		if l.ct == models.ContentTypeMovie {
+		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title, "apart": l.apart}).
+			Info("enrich: nothing better found, offering the earlier link or a film of another year")
+		full := len(run.asked)+len(run.doubtful) >= maxJudgeCalls
+		switch {
+		case l.apart && !full && (!stored || run.force):
+			// The search upgrades another mapper's entry it takes. Here only the
+			// first mapper is asked, TMDB, for its own entry too.
+			if up := s.tryUpgrade(ctx, l.md, l.ct, 1); up != nil {
+				*l.md = *up
+			}
+		case l.ct == models.ContentTypeMovie:
+			// The entry is written with the link, and another file of the torrent
+			// may have brought it up to date since it was read.
 			if m, err := models.GetMovieMetadataByVideoID(ctx, db, l.md.VideoID); err == nil && m != nil {
 				*l.md = *m.VideoMetadata
 			}
 		}
 		offer := func() error { return s.link(ctx, run, l.foundLink) }
-		if len(run.asked)+len(run.doubtful) >= maxJudgeCalls {
+		if full {
 			offer = func() error { return l.unanswered(ctx, run) }
 		}
 		if err := offer(); err != nil {
@@ -235,8 +253,8 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 
 // judgeLinks asks the judge about the run's doubtful links, then has a pack's
 // films left without a link looked for by the pack analysis, which judges what
-// it finds, and last offers the rows without a link the one they had. It
-// returns once all are settled, judgeWait has passed or ctx is done; what is
+// it finds, and last offers the rows without a link the one they had or a
+// film of another year. It returns once all are settled, judgeWait has passed or ctx is done; what is
 // left goes on in the background, and so do the length probes after it
 // (probeLinks). Wait waits for all of it.
 func (s *Enricher) judgeLinks(ctx context.Context, db *pg.DB, hash string, run *resourceRun) {
@@ -289,7 +307,7 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
 	// The second looks come after all the first ones: a link judgeDeadline
-	// leaves without an answer is written, one without a second look is not.
+	// leaves without an answer is written, one without a second look or apart is not.
 	var mu sync.Mutex
 	type refused struct {
 		foundLink
@@ -339,7 +357,7 @@ func eachLink[L any](links []L, judge func(L) error) error {
 // stores no verdict, so a link without an earlier one is asked about again by
 // the next enrichment.
 func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l foundLink, v aem.Verdict, err error) error {
-	// judgeDeadline is the calls': a link whose call it cut off is written.
+	// judgeDeadline is the calls': a link whose call it cut off is written, but for an apart one.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
 	if err != nil {

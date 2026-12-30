@@ -1147,6 +1147,109 @@ func TestEnrichEarlierLinkWrites(t *testing.T) {
 	}
 }
 
+// A film found under another year is linked if nothing better is and the judge
+// says "right": not without its answer, unlike what the search trusts.
+func TestEnrichYearApart(t *testing.T) {
+	const (
+		film    = "/Quiet Ferry 1987 DVDRip.mkv"
+		failed  = "failed"
+		private = "aa000000000000000000000000000000000000f5"
+	)
+	box := []string{"/Quiet Ferry (1987)/Porch Light WEB-DL.mkv", "/Quiet Ferry (1987)/Harbour Lights WEB-DL.mkv", "/Quiet Ferry (1987)/Making the Boat WEB-DL.mkv"}
+	cases := []struct {
+		files  []string
+		says   string
+		linked string
+		calls  int
+	}{
+		{[]string{film}, "right", ferryID, 1},
+		{[]string{film}, "wrong", "", 1},
+		{[]string{film}, "unsure", "", 1},
+		{[]string{film}, failed, "", 1},
+		{[]string{"/Quiet Ferry (1987)/Interview WEB-DL.mkv"}, "right", ferryID, 1},            // the folder's title
+		{box, "right", "", 0},                                                                  // a folder of works
+		{[]string{"/Harbour Nights 1987 DVDRip.mkv"}, "right", "", 0},                          // rule E too
+		{[]string{"/Quiet Ferry 1987 XXX DVDRip.mkv"}, "right", "", 0},                         // adult
+		{[]string{"/Ox 1987 DVDRip.mkv"}, "right", "", 0},                                      // rule LS
+		{[]string{film, "/holiday.mp4"}, "right", ferryID, 1},                                  // no film signs beside it
+		{[]string{"/Night Kites 1987 DVDRip.mkv"}, "right", "tt9000960", 1},                    // OMDB's, TMDB's by its id
+		{[]string{"/Lamps Row (1987)/Quiet Ferry 1987 WEB-DL.mkv"}, "right", lampsID, 1},       // something better
+		{[]string{"/26 08 2001 WEBDL 1080p.mp4"}, "right", "", 0},                              // a clip's date
+		{[]string{"/Porch Lamp_26.08.2001_WEBDL_1080p.mp4"}, "right", "", 0},                   // the same after a title
+		{[]string{"/Quiet Ferry (1987)/Night Kites 1987 WEB-DL.mkv"}, "right", "tt9000960", 1}, // the file's title before the folder's
+	}
+	id := func(i int) string { return fmt.Sprintf("%040x", 0xf500+i) }
+	files := map[string][]string{private: {film, "/Night Kites 1987 DVDRip.mkv"}}
+	for i, c := range cases {
+		files[id(i)] = c.files
+	}
+	ai := &judgeAI{}
+	mapper := &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{
+		"26 08":          {VideoID: ferryID, Title: "26 08", Year: new(int16(2015))},
+		"Porch Lamp 26":  {VideoID: ferryID, Title: "Porch Lamp", Year: new(int16(2015))},
+		"Quiet Ferry":    {VideoID: ferryID, Title: "Quiet Ferry", OriginalTitle: "Stille Fähre", Year: new(int16(2001))},
+		"Harbour Nights": {VideoID: tideID, Title: "Harbour Nights: Tide", Year: new(int16(2001))},
+		"Ox":             {VideoID: ferryID, Title: "Ox", Year: new(int16(2001))},
+		"Lamps Row":      {VideoID: lampsID, Title: "Lamps Row Hotel", OriginalTitle: "Lamps Row", Year: new(int16(1988))}},
+		byID: map[string]*models.VideoMetadata{
+			"tt9000960": {VideoID: "tt9000960", Title: "Night Kites", OriginalTitle: "Stille Drachen", Year: new(int16(2001)), PosterURL: "/k.jpg"}}}
+	omdb := &titleAwareMapper{name: omdbName, byT: map[string]*models.VideoMetadata{
+		"Quiet Ferry": {VideoID: "tt9000961", Title: "Quiet Ferry", Year: new(int16(2010))}, // TMDB's comes first
+		"Night Kites": {VideoID: "tt9000960", Title: "Night Kites", Year: new(int16(2001))}}}
+	enrich, e := judgeFixture(t, files, ai, mapper, omdb)
+	for i, c := range cases {
+		ai.prompts = nil
+		ai.answer = says(c.says)
+		if c.says == failed {
+			ai.answer = func(string) (string, error) { return "", errors.New("overloaded") }
+		}
+		got := enrich(id(i), "")
+		if got[c.files[0]] != c.linked || ai.judgeCalls() != c.calls {
+			t.Errorf("%s, the judge says %s: %v after %d calls; want %q after %d", c.files[0], c.says, got, ai.judgeCalls(), c.linked, c.calls)
+		}
+		// The entry as the search found it: a stored one has no original title.
+		if asked := strings.Join(ai.prompts, "\n"); strings.Count(asked, " / ") != c.calls {
+			t.Errorf("%s: asked %q, want the original title each time", c.files[0], asked)
+		}
+	}
+	ai.prompts, ai.answer, mapper.direct = nil, says("right"), 0
+	if got := enrich(private, ""); countLinked(got) != 0 || ai.calls() != 0 {
+		t.Errorf("private: %v after %d calls, want no link and none", got, ai.calls())
+	}
+	e.aiResolver = nil
+	for _, i := range []int{1, 10} {
+		if got := again(t, e, id(i), true); countLinked(got) != 0 {
+			t.Errorf("%s without an AI resolver: %v, want no link", cases[i].files[0], got)
+		}
+	}
+	if mapper.direct != 0 {
+		t.Errorf("%d lookups by id with nobody to ask, want none", mapper.direct)
+	}
+}
+
+// Past the judge's cap a film of another year gets no link, and it leaves the
+// calls to the link a later row had before.
+func TestEnrichYearApartCap(t *testing.T) {
+	const id, had = "00000000000000000000000000000000000000f6", "/Harbour Shorts/Zz Stille Fähre 2001 WEB-DL.mkv"
+	var pack []string
+	mapper, apart := earlierMapper(), map[string]*models.VideoMetadata{}
+	for i := range maxJudgeCalls + 1 {
+		title := fmt.Sprintf("Old Lantern %c%c", 'a'+i/26, 'a'+i%26)
+		pack = append(pack, "/Harbour Shorts/"+title+" 1987 WEB-DL.mkv")
+		apart[title] = &models.VideoMetadata{VideoID: fmt.Sprintf("tt90020%02d", i), Title: title, Year: new(int16(2015))}
+	}
+	ai := &judgeAI{answer: says("wrong")}
+	enrich, e := judgeFixture(t, map[string][]string{id: append(pack, had)}, ai, mapper)
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); got[had] != ferryID {
+		t.Fatalf("%v, want the hint's link", got)
+	}
+	mapper.byT = apart
+	if got := again(t, e, id, false); countLinked(got) != 0 || ai.judgeCalls() != maxJudgeCalls {
+		t.Errorf("%v after %d calls, want no link after %d", got, ai.judgeCalls(), maxJudgeCalls)
+	}
+}
+
 // Past the judge's cap an earlier link stays unjudged: dropped, it would not
 // be found again.
 func TestEnrichEarlierLinkCap(t *testing.T) {

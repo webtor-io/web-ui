@@ -21,6 +21,8 @@ type titleAwareMapper struct {
 	name string
 	byT  map[string]*models.VideoMetadata
 	byID map[string]*models.VideoMetadata
+
+	direct int // MapByID calls
 }
 
 func (m *titleAwareMapper) GetName() string { return m.name }
@@ -28,6 +30,7 @@ func (m *titleAwareMapper) Map(_ context.Context, vc *models.VideoContent, _ mod
 	return m.byT[vc.Title], nil
 }
 func (m *titleAwareMapper) MapByID(_ context.Context, id string, _ models.ContentType, _ bool) (*models.VideoMetadata, error) {
+	m.direct++
 	return m.byID[id], nil
 }
 
