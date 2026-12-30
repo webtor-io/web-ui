@@ -62,7 +62,8 @@ test('real hls.js: a media error given up is one card, and nothing asks for the 
         const frag = sc.fragCurrent;
         hls.trigger(Hls.Events.FRAG_LOADED, { frag, part: null, payload: new ArrayBuffer(0), networkDetails: null });
         hls.trigger(Hls.Events.ERROR, { type: Hls.ErrorTypes.MEDIA_ERROR, details: Hls.ErrorDetails.FRAG_PARSING_ERROR, fatal: true, error: new Error('Found no media in fragment'), frag });
-        sc.state = 'IDLE';
+        sc.state = 'PARSED'; // whatever the error did (base-stream-controller.ts updateLevelTiming)
+        hls.trigger(Hls.Events.FRAG_BUFFERED, { frag, part: null, stats: frag.stats, id: 'main' });
         hls.trigger(Hls.Events.BUFFER_FLUSHED, { type: 'video' });
     };
     const attach = () => { sc.media = media; hls.startLoad(20); };
@@ -82,6 +83,10 @@ test('real hls.js: a media error given up is one card, and nothing asks for the 
         assert.equal(segments, 4, 'startLoad loads again');
         hls.trigger(Hls.Events.FRAG_LOADED, { frag: sc.fragCurrent, part: null, payload: new ArrayBuffer(0), networkDetails: null });
         assert.equal(hidden, 1);
+        // It fails too: the card again, and the give-up holds again.
+        for (let i = 0; i < 20 && sc.state === 'FRAG_LOADING'; i++) fail();
+        assert.equal(shown.length, 2, 'one card more, for one start more');
+        assert.equal(segments, 4);
     } finally {
         hls.destroy();
     }
