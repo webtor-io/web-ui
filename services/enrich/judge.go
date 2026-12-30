@@ -1,6 +1,7 @@
 package enrich
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -94,15 +95,27 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 	return nil
 }
 
-// judgedPath is the path the judge is asked about and its verdict stored
-// under: the end of an over-long one, for the file name is what is judged.
-// Whoever makes the torrent chooses the names, and a path of a few thousand
-// bytes does not fit the table's index.
+// judgedPath is the path a verdict is stored under and the judge asked about
+// (but see asked): the end of an over-long one, for the file name is what is
+// judged. Whoever makes the torrent chooses the names, and a path of a few
+// thousand bytes does not fit the table's index.
 func judgedPath(p string) string {
 	if over := len(p) - aiResolveMaxFilenameLen; over > 0 {
 		return strings.ToValidUTF8(p[over:], "") // the cut may split a letter
 	}
 	return p
+}
+
+// asked is the path the judge is told. For a disc's stream it is the disc's
+// folder, if the entry's year is in the name: of
+// "/<Film> 2018/BDMV/STREAM/00000.m2ts" the judge took the entry for the
+// folder's and the file for another work. Of a folder without the year it
+// believed any film of that title. The verdict stays under the file (key).
+func (l foundLink) asked() string {
+	if own, _ := streamDisc(l.path); own != "" && namesYear(l.path, l.md.Year) {
+		return judgedPath(own)
+	}
+	return judgedPath(l.path)
 }
 
 // unanswered settles a link the judge was not asked about or gave no
@@ -284,8 +297,8 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	}
 	var again []refused
 	err := eachLink(found, func(l foundLink) error {
-		v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
-		if err == nil && v != aem.VerdictRight && namesYear(l.key().Path, l.md.Year) {
+		v, err := s.aiResolver.JudgeLink(ctx, l.asked(), cmp.Or(l.md.Kind, l.ct), l.md, nil)
+		if err == nil && v != aem.VerdictRight && namesYear(l.path, l.md.Year) {
 			mu.Lock()
 			defer mu.Unlock()
 			again = append(again, refused{l, v})
@@ -346,22 +359,28 @@ func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l fo
 }
 
 // judgeAgain asks about a refused link once more, now with the titles the
-// entry has in other countries: the file may have one of those. Without such
-// titles the first answer stands.
+// entry has in other countries: the file may have one of those. A film's row is
+// told as a film: a mini-series in one file is named as one, and was refused
+// for being a series. With nothing new to tell the first answer stands.
 func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) (aem.Verdict, error) {
+	kind := cmp.Or(l.md.Kind, l.ct)
+	told := kind
+	if l.ct == models.ContentTypeMovie {
+		told = l.ct
+	}
 	for _, m := range s.mappers {
 		p, ok := m.(OtherTitlesProvider)
 		if !ok {
 			continue
 		}
 		tctx, cancel := context.WithTimeout(ctx, otherTitlesTimeout)
-		titles, err := p.OtherTitles(tctx, l.md.VideoID, l.ct)
+		titles, err := p.OtherTitles(tctx, l.md.VideoID, kind)
 		cancel()
 		if err != nil {
 			return 0, errors.Wrap(err, "other titles")
 		}
-		if len(titles) > 0 {
-			return s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
+		if len(titles) > 0 || told != kind {
+			return s.aiResolver.JudgeLink(ctx, l.asked(), told, l.md, titles)
 		}
 	}
 	return first, nil
@@ -369,8 +388,13 @@ func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdic
 
 // namesYear tells whether the file's own name has the year: its folder's says
 // nothing of an extra or of a film in a collection, and a year apart is often
-// the next part of a franchise.
-func namesYear(file string, year *int16) bool { return hasYear(path.Base(file), year) }
+// the next part of a franchise. A disc's stream has the name of its folder.
+func namesYear(file string, year *int16) bool {
+	if _, named := streamDisc(file); named != "" {
+		file = named
+	}
+	return hasYear(path.Base(file), year)
+}
 
 func hasYear(s string, year *int16) bool {
 	return year != nil && slices.Contains(digitsRe.FindAllString(s, -1), yearKey(year))
@@ -389,8 +413,8 @@ func logPanic(what string) {
 func (s *Enricher) Wait() { s.background.Wait() }
 
 // JudgeLink asks whether md is the film in the file, or the series the
-// episode belongs to. otherTitles are the entry's in other countries, if
-// they are to be told.
+// episode belongs to. ct is what the entry is told to be, otherTitles are its
+// titles in other countries, if they are to be told.
 func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata, otherTitles []string) (aem.Verdict, error) {
 	kind := "film"
 	if ct == models.ContentTypeSeries {

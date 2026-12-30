@@ -43,7 +43,7 @@ link(row, entry)                      every row mapMetadata found an entry for
 
 judgeLinks                            once all rows are mapped, 8 calls at a time
   → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
-                         ── wrong / unsure, the entry's year in the file name ─→ asked once more with the entry's other titles, after all the first answers
+                         ── wrong / unsure, the entry's year in the name of the file or of its disc's folder ─→ asked once more, after all the first answers: with the entry's other titles, a film's row as a film
                          ── wrong / unsure ─→ verdict stored, no link
                          ── call failed ─→ link written, no verdict (a stored one decides); the second one's ─→ no link
   → Enrich returns when all, analysePack too, are settled or after 3 s, the rest goes on in the background
@@ -158,7 +158,7 @@ Before, every stream was a file with a title of its own. In prod 4,428 torrents 
 
 Replayed on the file lists of 1,677 of them (every readable one stored as another type than MovieMultiple, and a random part of the rest), base → rule: torrents offered `VIDEO`, `STREAM` or `BDMV` as a title 1,260 → 1; not searched 312 → 27 of the 1,645 that are not adult, two of them searched before; movie rows 26,815 → 5,801; the adult flag of none changed. 227 of the searched have no film sign of their own and so no AI resolver.
 
-Known cost: a series on several discs without a season in the names is taken for a film, about 2% of the torrents, and the judge refuses the series' entry for it. And, each in at most 7 of the 1,677 where no other number is given:
+Known cost: a series on several discs without a season in the names is taken for a film, about 2% of the torrents, and has at best the series' card, without episodes. And, each in at most 7 of the 1,677 where no other number is given:
 
 - A compilation's title comes from the root folder and is not cut.
 - When a torrent holds other works too, the files of a film's second disc have no row (`pickMovieRow`).
@@ -167,6 +167,10 @@ Known cost: a series on several discs without a season in the names is taken for
 - Two discs of one title and different years ("Slack Tide (1978)", "Slack Tide (2018)", an artist's concerts) share a row.
 - Numbered clips beside a film's disc make a series of it, and so do the numbers of a box of films without years.
 - A season's disc loses the rows of episodes less than half as long as its longest.
+
+The other 4,130 of prod's disc torrents, those not adult, were enriched again on 2026-12-30: "Video" and "Stream" cards on 1,568 of them → 0, film rows 88,044 → 10,184. In a random 175, labelled blind: torrents with a false card 103 → 1, with a right one 76 → 98. Of 205 new cards 174 were right, 13 wrong, 18 unclear. 226 torrents lost a right card. The main reasons for the 194 left without any: the judge refused it (97), rule E (43), the search did not find it again (34), rule Y (18).
+
+The judge refused right cards because it was asked about the stream, "/<Film> 2018/BDMV/STREAM/00000.m2ts": a card with the folder's title on a file that is "a different work" is what its prompt calls wrong. It is told the disc's folder now when the name has the entry's year ("What is sent" below). A disc refused before that stays so until `--force`.
 
 In the Stremio library a DVD without a card plays only its first part (one with a card always had one stream, `DedupStream`). Stored rows change only when a resource is enriched again.
 
@@ -237,7 +241,9 @@ A found entry can still be another work: a film that shares the folder's title, 
 
 **What is sure.** A hint (the visitor named the work), or a TMDB match for the file's own key: two or more words that are the entry's title once squashed (`squashTitle`), both years known and at most 1 apart (`matchCase.sure`). On the labelled links those were right 82 of 82, 14 of them series, and 38% of the searched links (weighted) are sure. A movie's own key is what its file name parses to: `parseItem` titles a numbered or untitled file by its folder ("Quiet Ferry (2001)/05 - Lamps of Gullhaven.mkv" is searched as "Quiet Ferry"), and such a match is doubtful (`namedByFile`). A series is the whole torrent, so its root folder's title is its own. Everything else is doubtful too: a folder title, an AI candidate, OMDB, Kinopoisk (upgraded to TMDB or not), one word, a part of the name, no year.
 
-**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under; line breaks become spaces), film or series, the entry's title, original title (not of a link the row had before: it is not stored) and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored. Without an AI resolver every link is written, a judge's stored verdict or not. In neither case is one a row had before and keeps for its year alone (`byYear`), but on a stored "right"; the length check's still holds.
+**What is sent.** The file's path (a series: its first episode's; the last 1,024 bytes of a longer one, which is also what the verdict is stored under; line breaks become spaces), film or series (what TMDB has the entry as; the row's type when it does not know it and for a link the row had before), the entry's title, original title (not of a link the row had before: it is not stored) and year, and the first 200 characters of its plot. The model, timeout and provider are the fallback's. An upload and a private torrent are not judged (next section): their link is written as found unless a verdict is stored. Without an AI resolver every link is written, a judge's stored verdict or not. In neither case is one a row had before and keeps for its year alone (`byYear`), but on a stored "right"; the length check's still holds.
+
+Of a disc's nameless stream the judge is told the disc's folder instead, "/<Film> 2018" or "/<Show> 2018/Vol.2", if the name has the entry's year (`foundLink.asked`). Without the year it believes any film of that title: told the folder all the same, it let 14 of 165 wrong entries through, with the year 2 of 180.
 
 | Answer | Link | Stored |
 |---|---|---|
@@ -247,7 +253,18 @@ A found entry can still be another work: a film that shares the folder's title, 
 | refused, then no answer to the second look | none, as refused | no: the next enrichment asks again |
 | no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
 
-**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. Without such titles the first one is. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
+**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name (a disc's stream: its folder's) has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. A film's row is told as a film then: a mini-series in one file has a film's name, and TMDB's "series" had it refused. With no such titles and nothing else to tell the first answer is the verdict. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
+
+**The entry's type and the disc's folder** (2026-12-30). Links labelled blind, asked the old way and the new one, `claude-haiku-5-5`; the numbers are those let through:
+
+| | right | wrong |
+|---|---|---|
+| discs, refused before: 605 links, 20 of them unclear (0 → 2) | 5 → 89 of 172 | 3 → 10 of 413 |
+| film rows with an entry TMDB has as a series, refused before: 130 | 1 → 93 of 95 | 0 → 2 of 35 |
+| the same, accepted before: 34 | 24 → 23 of 26 | 6 → 4 of 8 |
+| episodes with an entry TMDB has as a film: 58 | 6 → 10 of 12 | 18 → 0 of 46 |
+
+The year for the folder and the film for the second look were chosen on part of these. On the 148 links asked about after that, all refused before, 64 of 74 right ones and 5 of 68 wrong ones are let through. The numbers below are from before the change.
 
 The titles are not given at once, and not without the year. Two samples, `claude-haiku-5-5`: 449 labelled links of all kinds (364 right, 73 wrong), of which the first call keeps 344 right and writes 10 wrong; and 135 links prod's judge had refused on 23–27 December with the entry's year, give or take one, in the path (57 right, 69 wrong, 9 unclear, labelled before the run), of which the first call now writes 5.
 

@@ -42,6 +42,8 @@ var (
 	cutArticleRe = regexp.MustCompile(`(?i)(?:^|[^,] )the$`)
 	// "2016BD-DVD9".
 	gluedYearRe = regexp.MustCompile(`((?:19|20)[0-9]{2})BD`)
+	// streamNameRe is a file name that says nothing.
+	streamNameRe = regexp.MustCompile(`(?i)^(?:[0-9]+|VTS_[0-9]{2}_[0-9]|VIDEO_TS)\.[^.]+$`)
 	// Not "_0", a menu.
 	dvdPartRe = regexp.MustCompile(`(?i)_[1-9]\.vob$`)
 )
@@ -64,6 +66,21 @@ func discFolder(p string) (string, bool) {
 		dir = dir[:max(i, 0)]
 	}
 	return dir, true
+}
+
+// streamDisc returns the folder of the disc the file is a nameless stream of,
+// "/<Show>/Vol.1", and the one that names the disc, "/<Show>". Both are empty
+// for any other file, and for a disc nothing names.
+func streamDisc(p string) (own, named string) {
+	named, _ = discFolder(p)
+	if named == "" || !streamNameRe.MatchString(path.Base(p)) {
+		return "", ""
+	}
+	own = path.Dir(models.DiscOf(p) + "x")
+	for discDirRe.MatchString(path.Base(own)) {
+		own = path.Dir(own)
+	}
+	return own, named
 }
 
 // discTitle returns the title of a disc's folder without what tells the disc,

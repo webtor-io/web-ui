@@ -2276,8 +2276,8 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 		// canonical imdbId TMDB knows by external_id even when its
 		// Search-by-title misses. KPU (lowest priority) advertises its
 		// claimed imdbId as the videoID exactly so this loop can run;
-		// if the imdbId is bogus, MapByID type-filtering at TMDB and
-		// OMDB rejects it and we keep the lower-priority result intact.
+		// OMDB rejects one of another type; TMDB answers with whatever it
+		// is, and VideoMetadata.Kind tells the judge.
 		if upgraded := s.tryUpgrade(ctx, md, t, i); upgraded != nil {
 			return upgraded, false, nil
 		}
@@ -2391,9 +2391,8 @@ func (s *Enricher) runCandidates(ctx context.Context, vc *models.VideoContent, t
 }
 
 // tryUpgrade walks the mappers ABOVE `current` (more authoritative ones)
-// and returns the first MapByID hit with a usable poster. Each mapper's
-// MapByID is expected to type-filter on its own — we do not enforce the
-// content-type match at this layer.
+// and returns the first MapByID hit with a usable poster. It may be of another
+// type than t: TMDB's MapByID does not filter, see VideoMetadata.Kind.
 func (s *Enricher) tryUpgrade(ctx context.Context, md *models.VideoMetadata, t models.ContentType, current int) *models.VideoMetadata {
 	if md == nil || md.VideoID == "" {
 		return nil

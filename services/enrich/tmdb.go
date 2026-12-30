@@ -110,6 +110,11 @@ func (s *TMDB) makeVideoMetadata(info *tm.Info) *models.VideoMetadata {
 
 	videoID := s.resolveVideoID(info)
 
+	kind := models.ContentTypeMovie
+	if info.Type == tm.TmdbTypeSeries {
+		kind = models.ContentTypeSeries
+	}
+
 	return &models.VideoMetadata{
 		VideoID:   videoID,
 		Title:     info.Title,
@@ -120,6 +125,7 @@ func (s *TMDB) makeVideoMetadata(info *tm.Info) *models.VideoMetadata {
 		Genres:    genre.FromTMDB(info.Metadata["genres"]),
 
 		OriginalTitle: tmdbOriginalTitle(info.Metadata),
+		Kind:          kind,
 	}
 }
 
