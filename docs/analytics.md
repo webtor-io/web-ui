@@ -342,7 +342,7 @@ no `stored`, being drawn by the start's job and not by the page: leave it out
 of a count by `stored`, as the query below does. The next step,
 `vault-store-confirmed`, has the page's.
 A free viewer's is `reward-offer-click` ("Rewards" below), and the plan button
-under it `donate-no-peers` (docs/offers.md, "Surfaces").
+under it `donate-no-peers`, on a slow swarm `donate-vault` (docs/offers.md, "Surfaces").
 
 `stored` is the resource's fact at render, whoever the viewer: the row as
 the page's status read it (`prepareInitialStatus`, anonymous viewers
@@ -690,11 +690,11 @@ deleted has no event: a click there is a `trial shortlink` log line with
 
 | event | props | when |
 |---|---|---|
-| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit; it does for a guest back from the sign-in too, though the copy then starts by itself, with no click. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled |
-| `reward-offer-click` | the same (a film's are below) | `modal`: its button, which starts the copy. `no-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
+| `reward-offered` | `kind` (`vault`), `surface` (`modal`, `no-peers`, `slow-peers`) | `modal`: the Save to Vault modal opens with the offer, once per visit; it does for a guest back from the sign-in too, though the copy then starts by itself, with no click. `no-peers`: the no-seeders card is drawn with it (`docs/warmup.md`), beside its `no-peers-shown`: only where the copy can be started, not where its button is disabled. `slow-peers`: the same card on a slow swarm |
+| `reward-offer-click` | the same (a film's are below) | `modal`: its button, which starts the copy. `no-peers`, `slow-peers`: the card's button, which starts it too. A guest's leads to the sign-in, and the copy is started once they are back, with no second event; for a private torrent the button opens that modal, whose own click is a second event, with `surface=modal` |
 | `reward-offered` | `kind` (`film`), `surface` (`grace`) | the popup at the end of the free window comes up with a try of the file, a guest's included; once a player, beside its `grace-soft-cta-shown`. Not where it says that a subscription is needed |
 | `reward-offer-click` | `kind` (`film`), `surface` (`grace`) | the button of the popup at the end of the free window that gives the rest of the file its speed; a guest's leads to the sign-in (`from=film`). The plan button beside it is `donate-grace` (`docs/grace_token.md`, "Metrics") |
-| `donate-vault` | `surface` (`vault-window`, `vault-page`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window and of an empty My Vault (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
+| `donate-vault` | `surface` (`vault-window`, `vault-page`, `slow-peers`), `target` (`trial`, `donate`) | the plan button of the Save to Vault window, of an empty My Vault and of the no-seeders card on a slow swarm (`docs/offers.md`, "Surfaces"). Without `surface`, with `tier=free`: the upsell card of an empty My Vault as it was, of the control group and of a deployment without trials |
 | `donate-stremio-shown` | `state` (`available`, `active`, `used`), `target` (`trial`, `donate`) | the plan button in the profile's Stremio block is on the page: a title may be tried, one is running, or the try is over (`docs/stremio.md`, "The panel in the profile"). Once per visit for each `state` and `target`. Outside the next-steps control group |
 | `donate-stremio` | the same | a click on it. With `target=trial` it is also a `trial shortlink` with `from=stremio-profile`; the clip in the player has no `from` |
 
@@ -860,7 +860,7 @@ how a browser lands in a group and how the group travels into the data.
 (`sid`), which survives sign-in: a visitor who signs in does not jump from one
 group to the other. A person on two devices can be in different groups. What
 is offered follows the browser; what a reward state is follows the account. One
-link carries its offer along: the trial copy's `surface=no-peers` (`docs/vault.md`,
+link carries its offer along: the trial copy's `surface=no-peers` or `slow-peers` (`docs/vault.md`,
 "The framed window").
 A browser keeps its id, and so its bucket, for 30 days from the last save of its
 session, so compare who comes back within that window.

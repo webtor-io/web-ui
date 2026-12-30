@@ -67,7 +67,7 @@ value would be a series kept for the life of the process.
   `paywall` and the empty one into `other` — the value is client-supplied.
   So is `from`: the surfaces the site's own trial links name
   (`offer.TrialFroms`: `promo-banner`, `download-nudge`, `limit-modal`,
-  `status-bar`, `player-label`, `grace`, `no-peers`, `onboarding`, `donate`,
+  `status-bar`, `player-label`, `grace`, `no-peers`, `slow-peers`, `onboarding`, `donate`,
   `friends-pass-end`, `friends-pass-refused`, `pass-ending-email`,
   `email-reward-end`, `vault-window`, `vault-page`, `download-watch`,
   `download-tv`, `stremio-profile`) keep their name, a visit without the parameter is `none`, anything else `other`. Both are bounded inside

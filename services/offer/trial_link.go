@@ -28,6 +28,7 @@ const (
 	FromLimitModal         = "limit-modal"          // the speed-cap modal (action/errors/slow_download.html)
 	FromGrace              = "grace"                // the grace popup over the player (action/stream_video.html)
 	FromNoPeers            = "no-peers"             // no peers, dead swarm: save to Vault (action/errors/no_peers.html)
+	FromSlowPeers          = "slow-peers"           // the same card on a slow swarm (partials/no_peers/card.html, VaultCTA)
 	FromOnboarding         = "onboarding"           // locked onboarding steps (partials/onboarding_checklist.html)
 	FromDonate             = "donate"               // /donate: the promo card's trial plaque and its monthly Join
 	FromStatusBar          = "status-bar"           // the plan box under the resource page's transfer status (services/statusview)
@@ -46,7 +47,7 @@ const (
 // TrialFroms lists every known surface, in the order of the table in
 // docs/offers.md.
 var TrialFroms = []string{
-	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage, FromDownloadWatch, FromDownloadTV, FromStremioProfile,
+	FromPromoBanner, FromDownloadNudge, FromLimitModal, FromStatusBar, FromPlayerLabel, FromGrace, FromNoPeers, FromSlowPeers, FromOnboarding, FromDonate, FromFriendsPassEnd, FromFriendsPassRefused, FromPassEndingEmail, FromRewardEndEmail, FromVaultWindow, FromVaultPage, FromDownloadWatch, FromDownloadTV, FromStremioProfile,
 }
 
 // Labels for a ?from outside TrialFroms.

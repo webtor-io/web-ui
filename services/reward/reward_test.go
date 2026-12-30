@@ -173,7 +173,7 @@ func start(ctx context.Context, s *Service, db *pg.DB, u *auth.User, d *claims.D
 }
 
 func TestSurfaceOf(t *testing.T) {
-	for in, want := range map[string]string{"modal": "modal", "no-peers": "no-peers", "grace": "grace", "": "other", "profile": "other", "Modal": "other"} {
+	for in, want := range map[string]string{"modal": "modal", "no-peers": "no-peers", "slow-peers": "slow-peers", "grace": "grace", "": "other", "profile": "other", "Modal": "other"} {
 		if got := SurfaceOf(in); got != want {
 			t.Errorf("SurfaceOf(%q) = %q, want %q", in, got, want)
 		}

@@ -112,10 +112,11 @@ func TestNoPeersCardGolden(t *testing.T) {
 	}
 }
 
-// Only the card that says Vault keeps trying asks for the viewer's copy, on a
-// plan or free, and only in the treatment; it waits for the answer for 3 s at
-// most.
-func TestFreeCopyIsOnlyForTheTreatmentsDeadCard(t *testing.T) {
+// The card of a swarm that gives nothing or too little asks for the viewer's
+// copy, on a plan or free, and only in the treatment; it waits for the answer for
+// 3 s at most. With nobody seen and nothing received it is not known to be the
+// swarm's fault.
+func TestFreeCopyIsOnlyForTheTreatmentsSwarmCard(t *testing.T) {
 	dead := &NoPeersError{Reason: "dead"}
 	for _, c := range []struct {
 		name  string
@@ -124,8 +125,11 @@ func TestFreeCopyIsOnlyForTheTreatmentsDeadCard(t *testing.T) {
 		calls int
 	}{
 		{"dead", dead, nil, 1},
-		{"slow", &NoPeersError{Reason: "slow"}, nil, 0},
-		{"timeout", &NoPeersError{Reason: "timeout"}, nil, 0},
+		{"slow", &NoPeersError{Reason: "slow", Peers: 3}, nil, 1},
+		{"slow, the peers gone", &NoPeersError{Reason: "slow", Bytes: 1}, nil, 1},
+		{"slow, a silent seeder", &NoPeersError{Reason: "slow"}, nil, 0},
+		{"timeout", &NoPeersError{Reason: "timeout", Peers: 3}, nil, 1},
+		{"timeout, a silent seeder", &NoPeersError{Reason: "timeout"}, nil, 0},
 		{"refused", &NoPeersError{Reason: "refused"}, nil, 0},
 		{"a bare deadline", context.DeadlineExceeded, nil, 0},
 		{"control", dead, func(s *ErrorWrapperScript) { s.c.Arm = nextstep.ArmControl }, 0},
@@ -187,18 +191,30 @@ func copyCard(why vault.Reason, st reward.State) NoPeersData {
 		Reason: why, Status: &reward.Status{State: st, Resources: 1, Days: 3, MaxGB: 20}, Required: 11.2}}
 }
 
-const rewardClick = `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"`
+// because is the card d for another verdict on the swarm.
+func because(reason string, d NoPeersData) NoPeersData {
+	d.Reason = reason
+	return d
+}
 
 // The trial starts from the card: one press of a signed-in viewer sends the
 // form the Save to Vault window sends, and closes the dialog the card may be
 // in. A guest signs in first, and the press is noted for the way back. A
-// private torrent asks first, in the window, so neither starts anything.
+// private torrent asks first, in the window, so neither starts anything. A dead
+// swarm and a slow one are counted apart.
 func TestFreeCopyButtonStartsTheLoad(t *testing.T) {
+	for reason, surface := range map[string]string{"dead": "no-peers", "slow": "slow-peers", "timeout": "slow-peers"} {
+		t.Run(reason, func(t *testing.T) { testFreeCopyButton(t, reason, surface) })
+	}
+}
+
+func testFreeCopyButton(t *testing.T, reason, surface string) {
 	card := noPeersCard(t)
-	const window, note = "?pledge-form=true&surface=no-peers", `data-save-at-sign-in="` + cardID + `" data-save-to="vault"`
+	click := `data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="` + surface + `"`
+	window, note := "?pledge-form=true&surface="+surface, `data-save-at-sign-in="`+cardID+`" data-save-to="vault"`
 	account, guest := &auth.User{ID: uuid.NewV4()}, &auth.User{}
 	for _, lang := range i18n.SupportedLangs {
-		link := `href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true&amp;surface=no-peers" data-async-target="#pledge-modal"`
+		link := `href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true&amp;surface=` + surface + `" data-async-target="#pledge-modal"`
 		signIn := `href="` + html.EscapeString(web.SignInURL(lang, "vault", "/"+cardID+window)) + `"`
 		for _, c := range []struct {
 			name         string
@@ -208,7 +224,7 @@ func TestFreeCopyButtonStartsTheLoad(t *testing.T) {
 		}{
 			{"signed in", account, false,
 				[]string{`<form class="offer-card-act" action="` + i18n.LangPath(lang, "/vault/add") + `" method="post" data-async-target="#pledge-modal" data-async-push-state="false" onsubmit="var d=this.closest('dialog');if(d)d.close()">`,
-					`name="resource_id" value="` + cardID + `"`, `name="reward" value="1"`, `name="surface" value="no-peers"`},
+					`name="resource_id" value="` + cardID + `"`, `name="reward" value="1"`, `name="surface" value="` + surface + `"`},
 				[]string{"pledge-form", "/login", "data-save-"}},
 			{"signed in, private", account, true,
 				[]string{link, `this.closest('dialog')`, `d.close()`},
@@ -216,10 +232,10 @@ func TestFreeCopyButtonStartsTheLoad(t *testing.T) {
 			{"a guest", guest, false, []string{signIn, note}, []string{"/vault/add", "#pledge-modal"}},
 			{"a guest, private", guest, true, []string{signIn}, []string{"/vault/add", "#pledge-modal", "data-save-"}},
 		} {
-			d := copyCard(vault.ReasonTry, reward.StateAvailable)
+			d := because(reason, copyCard(vault.ReasonTry, reward.StateAvailable))
 			d.FreeCopy.Private = c.private
 			out := card(lang, nextstep.ArmTreatment, c.u, d)
-			for _, w := range append(c.want, rewardClick) {
+			for _, w := range append(c.want, click) {
 				if !strings.Contains(out, w) {
 					t.Errorf("%s, %s: no %q:\n%s", lang, c.name, w, out)
 				}
@@ -229,7 +245,7 @@ func TestFreeCopyButtonStartsTheLoad(t *testing.T) {
 					t.Errorf("%s, %s: %q in the card:\n%s", lang, c.name, b, out)
 				}
 			}
-			if n := strings.Count(out, "track('reward-offered', {kind: 'vault', surface: 'no-peers'})"); n != 1 {
+			if n := strings.Count(out, "track('reward-offered', {kind: 'vault', surface: '"+surface+"'})"); n != 1 {
 				t.Errorf("%s, %s: reward-offered tracked %d times", lang, c.name, n)
 			}
 		}
@@ -238,8 +254,9 @@ func TestFreeCopyButtonStartsTheLoad(t *testing.T) {
 
 // Every face of the treatment's card: why the trial can or cannot be had here,
 // in words and numbers of the account's terms; one main button and one way to
-// try again; the plan's button first in the foot, for a viewer without a plan
-// on a dead swarm alone, an outline exactly where the card's own button works.
+// try again; the plan's button first in the foot, for a viewer without a plan,
+// an outline exactly where the card's own button works. A slow swarm's card is
+// the same under its own title, and as it was where no copy was read.
 func TestNoPeersCardSaysWhy(t *testing.T) {
 	onSale, nothing := noPeersCardWith(t, prodCatalog()), noPeersCardWith(t, nil)
 	h := i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
@@ -266,6 +283,7 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 	}
 	type says = []func(lang string) string
 	const title, waits, need, more, alt, alone = "action.noPeers.title", "action.noPeers.wait.title", "vault.plan.need", "vault.plan.needMore", "action.noPeers.wait.alt", "action.noPeers.altSearchAlone"
+	const slow = "action.noPeers.slowTitle"
 	const start, off, again = "start", "disabled", "retry" // what stands beside the words
 	const trial, price, bare = "trial", "price", "bare"    // what the plan's button says
 	for _, c := range []struct {
@@ -302,8 +320,20 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 		{"on a plan, on its way", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StatePending}}), waits, says{key("action.noPeers.wait.kept")}, alone, again, ""},
 		{"on a plan, in", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StateActive}}), title, says{key("action.noPeers.wait.ready")}, alone, again, ""},
 		{"on a plan, unread", onSale, account, nil, member(nil), title, says{tryDays("action.noPeers.wait.use")}, alone, again, ""},
-		{"slow", onSale, account, nil, stats(NoPeersData{TierName: "free", Reason: "slow"}), "action.noPeers.slowTitle", says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
-		{"timeout", onSale, account, nil, NoPeersData{TierName: "free", Reason: "timeout"}, "action.noPeers.timeoutTitle", says{key("action.noPeers.timeoutBody")}, "", again, ""},
+		{"slow, try", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), kept}, "action.noPeers.stats", start, trial},
+		{"slow, try, a guest", onSale, guest, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), kept}, "action.noPeers.stats", start, trial},
+		{"slow, too big", onSale, account, nil, stats(because("slow", big)), slow, says{limit("21"), key(need)}, "action.noPeers.stats", off, trial},
+		{"slow, used", onSale, account, old, stats(because("slow", copyCard(vault.ReasonUsed, reward.StateUsed))), slow, says{key(more)}, "action.noPeers.stats", off, price},
+		{"slow, used, nothing to sell", nothing, account, nil, stats(because("slow", copyCard(vault.ReasonUsed, reward.StateUsed))), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
+		{"slow, on its way", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonOwn, reward.StatePending))), slow, says{key("action.noPeers.wait.kept")}, "action.noPeers.stats", again, trial},
+		{"slow, in", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonOwn, reward.StateActive))), slow, says{key("action.noPeers.wait.ready")}, "action.noPeers.stats", again, trial},
+		{"slow, on a plan", onSale, account, nil, stats(because("slow", member(&vault.Copy{Reason: vault.ReasonTry}))), slow, says{tryDays("action.noPeers.wait.use")}, "action.noPeers.stats", start, ""},
+		{"slow, on a plan, unread", onSale, account, nil, stats(because("slow", member(nil))), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
+		{"timeout, try", onSale, account, nil, because("timeout", copyCard(vault.ReasonTry, reward.StateAvailable)), "action.noPeers.timeoutTitle", says{tryDays("action.noPeers.wait.free"), kept}, alt, start, trial},
+		{"timeout, used, nothing to sell", nothing, account, nil, because("timeout", copyCard(vault.ReasonUsed, reward.StateUsed)), "action.noPeers.timeoutTitle", says{key("action.noPeers.timeoutBody")}, "", again, ""},
+		{"refused, whatever the copy", onSale, account, nil, because("refused", copyCard(vault.ReasonTry, reward.StateAvailable)), "action.noPeers.refusedTitle", says{key("action.noPeers.refusedBody")}, "", "", ""},
+		{"slow, unread", onSale, account, nil, stats(NoPeersData{TierName: "free", Reason: "slow"}), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
+		{"timeout, unread", onSale, account, nil, NoPeersData{TierName: "free", Reason: "timeout"}, "action.noPeers.timeoutTitle", says{key("action.noPeers.timeoutBody")}, "", again, ""},
 		{"refused", onSale, account, nil, NoPeersData{TierName: "free", Reason: "refused"}, "action.noPeers.refusedTitle", says{key("action.noPeers.refusedBody")}, "", "", ""},
 		{"refused, own key", onSale, account, nil, NoPeersData{TierName: "free", Reason: "refused", Own: true}, "action.noPeers.own.title", says{key("action.noPeers.own.body")}, "", "", ""},
 	} {
@@ -365,9 +395,13 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 				count(in, `<button type="button" class="btn btn-soft-cyan" disabled>`, disabled)
 
 				// The plan's button.
+				event, from := map[string]string{"data-umami-event": "donate-no-peers", "data-umami-event-tier": "free", "data-umami-event-reason": "dead"}, "no-peers"
+				if c.d.Reason != "dead" {
+					event, from = map[string]string{"data-umami-event": "donate-vault", "data-umami-event-surface": "slow-peers"}, "slow-peers"
+				}
 				var plan []offertest.CTA
 				for _, l := range offertest.Links(out) {
-					if l.Event == "donate-no-peers" {
+					if l.Event == event["data-umami-event"] {
 						plan = append(plan, l)
 					}
 				}
@@ -380,7 +414,7 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 					want, href, target := h.T(lang, "vault.dashboard.upsellCTA"), i18n.LangPath(lang, "/donate"), "donate"
 					switch c.plan {
 					case trial:
-						want, href, target = h.Tn(lang, "vault.plan.trial", 7, "GB", 250), i18n.LangPath(lang, "/trial?from=no-peers"), "trial"
+						want, href, target = h.Tn(lang, "vault.plan.trial", 7, "GB", 250), i18n.LangPath(lang, "/trial?from="+from), "trial"
 					case price:
 						want = h.Tp(lang, "vault.plan.price", "GB", 250, "Amount", "5")
 					}
@@ -390,8 +424,8 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 					}
 					says("the first in the foot", foot, `^\s*<a [^>]*>(.*?)</a>`, want)
 					count(out, "btn-glint", 1)
-					if len(plan) != 1 || !maps.Equal(plan[0].Attrs, map[string]string{"class": class, "href": href, "target": "_blank", "rel": "noopener",
-						"data-umami-event": "donate-no-peers", "data-umami-event-tier": "free", "data-umami-event-reason": "dead", "data-umami-event-target": target}) {
+					maps.Copy(event, map[string]string{"class": class, "href": href, "target": "_blank", "rel": "noopener", "data-umami-event-target": target})
+					if len(plan) != 1 || !maps.Equal(plan[0].Attrs, event) {
 						t.Errorf("%s: the plan's button is %+v, want one %q to %s", lang, plan, class, href)
 					}
 				}
@@ -408,9 +442,9 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 // the address, the words or the events speaks of the trial copy.
 func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
 	card := noPeersCard(t)
-	for _, lang := range i18n.SupportedLangs {
+	for i, lang := range i18n.SupportedLangs {
 		out := card(lang, nextstep.ArmTreatment, &auth.User{ID: uuid.NewV4()},
-			NoPeersData{TierName: "silver", Reason: "dead", FreeCopy: &vault.Copy{Reason: vault.ReasonTry}})
+			NoPeersData{TierName: "silver", Reason: []string{"dead", "slow", "timeout"}[i%3], FreeCopy: &vault.Copy{Reason: vault.ReasonTry}})
 		w := `href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" data-umami-event="vault-clicked" data-umami-event-location="no-peers">`
 		if !strings.Contains(out, w) {
 			t.Errorf("%s: no %q:\n%s", lang, w, out)

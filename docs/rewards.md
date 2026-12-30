@@ -156,7 +156,7 @@ than the terms give.
 lock lives as long as the transaction, so `tx` is a `*pg.Tx`.
 
 `reward.Surfaces` is the closed list of places that offer a reward (`modal`,
-`no-peers`, `grace`); `SurfaceOf` turns any other client-supplied value into `other`.
+`no-peers`, `slow-peers`, `grace`); `SurfaceOf` turns any other client-supplied value into `other`.
 
 ## A title in Stremio
 
@@ -236,7 +236,7 @@ the modal says which of the reasons above it is, and that a subscription is the 
 no-seeders card (`docs/warmup.md`, "Four no-peers reasons") posts the same itself, and
 the modal opens with the result. For a private torrent it opens the modal first, which
 says what the download does. A guest goes through the sign-in to
-`/<id>?pledge-form=true&surface=no-peers`, where the modal's form is sent for them
+`/<id>?pledge-form=true&surface=no-peers` (`slow-peers` from a slow swarm's), where the modal's form is sent for them
 (`docs/next_steps.md`, "Without an account"), not for a private torrent. By that link the
 modal is the treatment's in the control arm too. An empty `/vault` says the terms while a
 trial can be had, or that it is spent (`docs/vault.md`, "GET /vault").
