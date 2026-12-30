@@ -843,14 +843,16 @@ as long as they stayed (4 minutes in the median, up to 44). It counts for `MANIF
 that request — the time the tab was hidden left out, a new `MANIFEST_LOADING` (a session seek before the
 start, a new source) with its own two minutes — and the 30 s of quiet follow: `player-dead`
 `why: quiet` ~150 s in, "Taking long to start". Never "failed": 7 of 25 such viewers got the playlist
-after 3.5–15 minutes, so the load is not aborted, and `player-revived` takes the words back. Of ~2,250
-masters that did come, on both routes, one took over 60 s. What it costs: from the verdict on the stream
-restart and its card stand back until the player plays (`blocked`, above), so a master that ends in a
-404 or a give-up later than that changes nothing on the page — the slow start's card, with its Try
-again, is what the viewer has. Not covered: our own reload of a master whose failure was fatal (a
-connection error, `network-recovery.js`) is a new request with two minutes of its own — there the
-backoff's give-up card is what ends it; and native HLS, where the element's LOADING does not say what it
-waits for.
+after 3.5–15 minutes, so the load is not aborted, and `player-revived` takes the words back. Of a sample
+of ~2,250 masters that did come, on both routes, one took over 60 s. What it costs: from the verdict on
+the stream restart and its card stand back until the player plays (`blocked`, above), so a master that
+ends in a 404 or a give-up later than that changes nothing on the page — the slow start's card, with its
+Try again, is what the viewer has. Our own reload of a master whose failure was fatal (a connection
+error, `network-recovery.js`) is a new request with two minutes of its own: there the verdict comes from
+the backoff's pauses, as before — 30–80 s in where the attempts fail within 3 s, but only at the first
+30 s pause where each hangs, ~8 minutes in at 75 s an attempt (the two modules run on a fake clock, not
+a browser) — and always before the backoff's own give-up card, which it holds back. Not covered: native
+HLS, where the element's LOADING does not say what it waits for.
 
 `player-dead` carries the state it died in (`by: play|autoplay`, `paused`, `path`, `hls`, `err`, `rs`, `ns`, `inflight`, `got`,
 `recoveries`) and the start's audio class (`audio: none|aac51|dolby`, `passthrough.js`
