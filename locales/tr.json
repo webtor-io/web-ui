@@ -763,8 +763,12 @@
     "vault.plan.takes": "{{.Size}} GB yer kaplar",
     "vault.plan.free": "{{.Free}} / {{.Total}} GB boş",
     "vault.plan.keeps": "Aboneliğin etkin olduğu sürece saklanır.",
+    "vault.plan.lead": "Torrenti Vault'a indirip hazır olduğunda sana haber veririz. Seeder'lar kaybolsa bile dosyalar hemen açılır.",
+    "vault.plan.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana haber veririz.",
+    "vault.plan.takeOut": "Vault'tan kaldır",
+    "vault.plan.takeOutConfirm": "Bu torrenti Vault'tan kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.plan.freeze": "{{.Period}} sonra kaldırıp yer açabilirsin.",
-    "vault.plan.frozen": "{{.Period}} sonra Vault'tan kaldırabilirsin.",
+    "vault.plan.frozen": "Kopyayı {{.Period}} sonra Vault'tan kaldırabilirsin.",
     "vault.plan.short": "Yeterli yer yok: torrent {{.Size}} GB yer kaplıyor, Vault'ta ise {{.Free}} / {{.Total}} GB boş.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Vault'tan bir şey kaldır</a> ya da daha büyük bir plana geç: {{.GB}} GB alır.",
     "vault.plan.remove": "Yer açmak için <a href='{{.VaultURL}}' class='underline'>Vault'tan bir şey kaldır</a>.",
@@ -824,6 +828,10 @@
     "action.noPeers.wait.free": {
         "one": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz.",
         "other": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Bu torrenti {{.Count}} gün boyunca Vault'a indirmeyi deneriz, indirdiğimizde sana haber veririz.",
+        "other": "Bu torrenti {{.Count}} gün boyunca Vault'a indirmeyi deneriz, indirdiğimizde sana haber veririz."
     },
     "action.noPeers.wait.alt": "Ya da daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana e-posta göndeririz.",

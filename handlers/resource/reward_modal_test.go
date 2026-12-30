@@ -482,6 +482,12 @@ func TestVaultWindowFrame(t *testing.T) {
 		checkFace(t, f.name+", control", renderModal(t, tpl, "en", f.d), []string{"modal-action", "bg-w-card"}, []string{"offer-card", "btn-soft-cyan"})
 	}
 
+	// A torrent's window speaks of the Vault, not of pledges; what a refusal
+	// and a removal that gave points back say is shared with the other window.
+	for _, name := range []string{"try", "room", "saved now", "saved", "own, on its way", "own, in", "remove", "remove, frozen"} {
+		checkFace(t, name, face(t, tpl, "en", name), nil, []string{"Pledge", "pledge ", "pledge."})
+	}
+
 	// After a removal, on the page a guest came back to, both forms are here.
 	both := &GetData{VaultPledgeAddForm: memberForm(181, 250, 34), VaultPledgeRemoveForm: &VaultPledgeRemoveForm{ResourceID: intentHash}}
 	checkFace(t, "both", renderWindow(t, tpl, "en", nextstep.ArmTreatment, memberViewer, both), []string{removeForm}, []string{storeForm})
@@ -525,7 +531,7 @@ func TestVaultModalSaysWhy(t *testing.T) {
 			planFill + trialURL, trial}, []string{need}},
 		"cached, no trial":             {[]string{need}, []string{"в кэше"}},
 		"cached, no size in the terms": {[]string{need}, []string{"в кэше"}},
-		"own, on its way":              {[]string{">Сохраняем копию в Vault</h3>", "Мы уже загружаем этот торрент в Vault.", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
+		"own, on its way":              {[]string{">Сохраняем копию в Vault</h3>", "Vault уже пробует скачать этот торрент. Когда получится, мы пришлём письмо.", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
 		"own, in":                      {[]string{">Сохранено в Vault</h3>", `Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
 	} {
 		out := face(t, tpl, "ru", name)
@@ -572,7 +578,7 @@ func TestVaultModalForAMember(t *testing.T) {
 	compare := `<a class="btn btn-ghost border border-w-line offer-card-plan" href="/ru/donate" data-async-target="main" data-umami-event="vault-upgrade-clicked">Сравнить тарифы</a>`
 	tpl := rewardModal(t)
 	for name, c := range map[string]struct{ has, hasNot []string }{
-		"room": {[]string{">Сохранить в Vault</h3>", "Загрузим торрент в Vault (наше облачное хранилище) и пришлём письмо.", "Займёт 34" + nb + "ГБ", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), keeps + " " + freeze, `/ru/vault/add"`, start,
+		"room": {[]string{">Сохранить в Vault</h3>", "Загрузим торрент в Vault и сообщим, когда он будет готов. Файлы", "Займёт 34" + nb + "ГБ", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), keeps + " " + freeze, `/ru/vault/add"`, start,
 			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">`},
 			[]string{" disabled", "Vault Points", "Сравнить", `name="reward"`, "трекера"}},
 		"room, private": {[]string{"При сохранении весь торрент", `/ru/vault/add"`}, nil},
@@ -586,19 +592,20 @@ func TestVaultModalForAMember(t *testing.T) {
 		"an upload, no room":          {[]string{"недостаточно Vault Points", "Займёт 34" + nb + "ГБ", bar("95", "0"), remove, `disabled>Сохранить в Vault</button>`}, []string{"Не хватает места", start}},
 		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, stored}, []string{"Загрузим торрент", start}},
 		"an empty upload":             {[]string{"сохранять нечего"}, []string{"/vault/add", "btn-soft-cyan"}},
-		"saved now":                   {[]string{">Сохраняем копию в Vault</h3>", "Мы уже загружаем этот торрент в Vault.", "Через 13" + nb + "ч" + nb + "20" + nb + "мин можно будет убрать из Vault.", "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk, freezeNote, "Вклад"}},
+		"saved now":                   {[]string{">Сохраняем копию в Vault</h3>", "Vault уже пробует скачать этот торрент. Когда получится, мы сообщим.", "Через 13" + nb + "ч" + nb + "20" + nb + "мин копию можно будет убрать из Vault.", "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk, freezeNote, "Вклад"}},
 		"saved":                       {[]string{">Сохранено в Vault</h3>", "Это уже в Vault", removeAsk, "vault-pledge-confirmed"}, []string{freezeNote}},
 		"an upload, saved":            {[]string{">Сохраняем копию в Vault</h3>", "Файлы отправлены в Vault", "data-upload-delete", "После сохранения добавлять"}, []string{removeAsk}},
 		"refused":                     {[]string{"не удалось сохранить в Vault из-за ошибки", "недостаточно Vault Points", "vault-pledge-error-confirmed"}, []string{"/vault/add", "vault-private-refused-shown"}},
 		"refused, private":            {[]string{`data-umami-impression="vault-private-refused-shown" data-umami-impression-code="private_torrent" data-umami-impression-reason="no_record"`, modalScript}, nil},
 		"remove":                      {[]string{"Вы уверены", `/ru/vault/remove"`, "vault-pledge-remove-confirmed", "vault-pledge-remove-cancelled"}, []string{"/vault/add"}},
-		"remove, frozen":              {[]string{"Через 13" + nb + "ч" + nb + "20" + nb + "мин можно будет убрать из Vault.", "vault-pledge-frozen-acknowledged"}, []string{"/vault/remove"}},
+		"remove, frozen":              {[]string{"Через 13" + nb + "ч" + nb + "20" + nb + "мин копию можно будет убрать из Vault.", "vault-pledge-frozen-acknowledged"}, []string{"/vault/remove"}},
 		"remove, an upload":           {[]string{"После сохранения добавлять"}, []string{"/vault/remove", "vault-pledge-"}},
 		"removed":                     {[]string{"Торрент убран из Vault", "vault-pledge-remove-success-confirmed", `querySelector("#pledge-button").reload()`}, []string{"/vault/remove"}},
 		"not removed":                 {[]string{"не удалось убрать из Vault из-за ошибки", "vault-pledge-remove-error-confirmed"}, []string{"/vault/remove", ".reload()"}},
 	} {
 		out := face(t, tpl, "ru", name)
-		checkFace(t, name, out, c.has, append(c.hasNot, "btn-glint", "donate-vault", "/trial"))
+		// No letter is promised: an instance may have no mail to send it by.
+		checkFace(t, name, out, c.has, append(c.hasNot, "btn-glint", "donate-vault", "/trial", "письмо"))
 	}
 	// Points without a plan keep it all the same.
 	checkFace(t, "room, no plan", renderWindow(t, tpl, "ru", nextstep.ArmTreatment, freeViewer, &GetData{VaultPledgeAddForm: memberForm(181, 250, 34)}), []string{freeze, `/ru/vault/add"`}, []string{keeps, " disabled"})

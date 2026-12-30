@@ -329,9 +329,11 @@ The plan button is `vaultCTA` (docs/offers.md): how much Vault the plan gives, o
 such button, no disabled "Start" and no word of a subscription: "try another torrent" and
 "Try again" are left. What could not be read is a Warn, `failed to read the vault copy`.
 
-On a plan `try` has the same text without the trial's terms, and "Start" opens the Save to
-Vault window. The icon is the Vault's layers wherever the card speaks of a copy, as in that
-window, and a clock where it does not (`refused`, nothing on sale, the copy not read).
+On a plan `try` has the same text without the trial's terms (`action.noPeers.wait.use`), and
+"Start" opens the Save to Vault window. A member is told "we'll let you know", never of a
+letter: an instance without mail has only the site's own notification. The icon is the Vault's
+layers wherever the card speaks of the Vault, as in that window, and a clock where it does not:
+`refused`, nothing on sale, a slow swarm whose copy was not read.
 
 "We'll grab it when one shows up" is the title only where that is what happens: a free
 viewer's `try`, and a copy on its way, on a dead swarm.

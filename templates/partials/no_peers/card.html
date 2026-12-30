@@ -41,12 +41,13 @@
             {{- else if and $refused $d.Own }}{{ t $l "action.noPeers.own.body" }}
             {{- else if $refused }}{{ t $l "action.noPeers.refusedBody" }}
             {{- else if and $running (eq $d.FreeCopy.Status.State "active") }}{{ t $l "action.noPeers.wait.ready" }}
-            {{- else if $running }}{{ t $l "action.noPeers.wait.kept" }}
-            {{- else if $try }}{{ tn $l "action.noPeers.wait.free" $d.VaultTryDays }}{{ if $free }} {{ tp $l "vault.reward.terms" "GB" $d.FreeCopy.Status.MaxGB "Keep" (tn $l "vault.reward.days" $d.FreeCopy.Status.Days) }}{{ end }}
+            {{- else if $running }}{{ t $l (or (and $free "action.noPeers.wait.kept") "vault.plan.kept") }}
+            {{- else if and $try $free }}{{ tn $l "action.noPeers.wait.free" $d.VaultTryDays }} {{ tp $l "vault.reward.terms" "GB" $d.FreeCopy.Status.MaxGB "Keep" (tn $l "vault.reward.days" $d.FreeCopy.Status.Days) }}
+            {{- /* On a plan the Vault is theirs, and no letter is promised: there may be no mail. */}}
+            {{- else if $try }}{{ tn $l "action.noPeers.wait.use" $d.VaultTryDays }}
             {{- else if eq $why "too-big" }}{{ tp $l "vault.reward.limit" "GB" $d.FreeCopy.Status.MaxGB "Size" $d.FreeCopy.Size }} {{ t $l "vault.plan.need" }}
             {{- else if eq $why "used" }}{{ t $l "vault.plan.needMore" }}
             {{- else if $free }}{{ t $l "vault.plan.need" }}
-            {{- /* On a plan the Vault is theirs. */}}
             {{- else }}{{ t $l "action.noPeers.vaultUse" }}{{ end -}}
         </p>
         {{- end }}

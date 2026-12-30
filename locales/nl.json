@@ -763,8 +763,12 @@
     "vault.plan.takes": "Neemt {{.Size}} GB in",
     "vault.plan.free": "{{.Free}} van {{.Total}} GB vrij",
     "vault.plan.keeps": "Blijft bewaard zolang je abonnement loopt.",
+    "vault.plan.lead": "We halen de torrent op naar Vault en laten het je weten zodra hij binnen is. De bestanden gaan meteen open, ook als de seeders verdwijnen.",
+    "vault.plan.kept": "Vault probeert deze torrent al op te halen. We laten het je weten zodra dat gelukt is.",
+    "vault.plan.takeOut": "Uit Vault verwijderen",
+    "vault.plan.takeOutConfirm": "Weet je zeker dat je deze torrent uit Vault wilt verwijderen? Deze actie kan niet ongedaan worden gemaakt.",
     "vault.plan.freeze": "Na {{.Period}} kun je hem verwijderen om de ruimte vrij te maken.",
-    "vault.plan.frozen": "Na {{.Period}} kun je hem uit Vault verwijderen.",
+    "vault.plan.frozen": "Over {{.Period}} kun je de kopie uit Vault verwijderen.",
     "vault.plan.short": "Niet genoeg ruimte: de torrent neemt {{.Size}} GB in en in je Vault is {{.Free}} van {{.Total}} GB vrij.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Verwijder iets uit Vault</a> of neem een groter plan: daar past {{.GB}} GB in.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Verwijder iets uit Vault</a> om ruimte vrij te maken.",
@@ -824,6 +828,10 @@
     "action.noPeers.wait.free": {
         "one": "We blijven {{.Count}} dag proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is.",
         "other": "We blijven {{.Count}} dagen proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is."
+    },
+    "action.noPeers.wait.use": {
+        "one": "We blijven {{.Count}} dag proberen deze torrent op te halen naar Vault en laten het je weten zodra hij binnen is.",
+        "other": "We blijven {{.Count}} dagen proberen deze torrent op te halen naar Vault en laten het je weten zodra hij binnen is."
     },
     "action.noPeers.wait.alt": "Of probeer een andere torrent met meer seeders",
     "action.noPeers.wait.kept": "Vault probeert deze torrent al op te halen. We mailen je zodra dat gelukt is.",

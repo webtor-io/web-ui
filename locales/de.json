@@ -763,8 +763,12 @@
     "vault.plan.takes": "Belegt {{.Size}} GB",
     "vault.plan.free": "{{.Free}} von {{.Total}} GB frei",
     "vault.plan.keeps": "Bleibt gespeichert, solange dein Abo läuft.",
+    "vault.plan.lead": "Wir laden den Torrent in den Vault und sagen dir Bescheid, sobald er da ist. Die Dateien öffnen sich sofort, auch wenn die Seeder verschwinden.",
+    "vault.plan.kept": "Vault versucht bereits, diesen Torrent zu laden. Sobald es klappt, sagen wir dir Bescheid.",
+    "vault.plan.takeOut": "Aus dem Vault entfernen",
+    "vault.plan.takeOutConfirm": "Möchtest du diesen Torrent wirklich aus dem Vault entfernen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "vault.plan.freeze": "Nach {{.Period}} kannst du ihn entfernen, dann wird der Platz wieder frei.",
-    "vault.plan.frozen": "Nach {{.Period}} kannst du ihn aus dem Vault entfernen.",
+    "vault.plan.frozen": "In {{.Period}} kannst du die Kopie aus dem Vault entfernen.",
     "vault.plan.short": "Nicht genug Platz: Der Torrent belegt {{.Size}} GB, und in deinem Vault sind {{.Free}} von {{.Total}} GB frei.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Entferne etwas aus dem Vault</a> oder nimm einen größeren Plan: Dort passen {{.GB}} GB hinein.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Entferne etwas aus dem Vault</a>, um Platz zu schaffen.",
@@ -824,6 +828,10 @@
     "action.noPeers.wait.free": {
         "one": "Wir versuchen {{.Count}} Tag lang, den Torrent in den Vault (unseren Cloud-Speicher) zu laden, und schicken dir eine E-Mail, sobald es klappt.",
         "other": "Wir versuchen {{.Count}} Tage lang, den Torrent in den Vault (unseren Cloud-Speicher) zu laden, und schicken dir eine E-Mail, sobald es klappt."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Wir versuchen {{.Count}} Tag lang, den Torrent in den Vault zu laden, und sagen dir Bescheid, sobald es klappt.",
+        "other": "Wir versuchen {{.Count}} Tage lang, den Torrent in den Vault zu laden, und sagen dir Bescheid, sobald es klappt."
     },
     "action.noPeers.wait.alt": "Oder probiere einen anderen Torrent mit mehr Seedern",
     "action.noPeers.wait.kept": "Vault versucht bereits, diesen Torrent zu laden. Sobald es klappt, bekommst du eine E-Mail.",

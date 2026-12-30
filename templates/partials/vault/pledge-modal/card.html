@@ -37,7 +37,7 @@
         {{- else if and $file (not $in) }}
         <p>{{ t $l "vault.pledgeSuccess" }}</p>
         {{- else if not $in }}
-        <p>{{ t $l "action.noPeers.wait.kept" }}</p>
+        <p>{{ t $l (or (and $own "action.noPeers.wait.kept") "vault.plan.kept") }}</p>
         {{- end }}
         {{- if $own }}{{ template "vault/pledge-modal/reward-line" . }}{{ end }}
         {{- if uploadOwned $d.ResourceID }}
@@ -63,7 +63,7 @@
         {{- if $d.Link }}
         <p>{{ t $l "link.vaultPledge" }}</p>
         {{- else if not $file }}
-        <p>{{ t $l "vault.reward.lead" }}</p>
+        <p>{{ t $l "vault.plan.lead" }}</p>
         {{- else if $d.UploadIncomplete }}
         <p>{{ t $l "vault.uploadIncomplete" }}</p>
         {{- end }}
@@ -137,7 +137,7 @@
     {{- if and (eq $show "saved") (not $d.FrozenFor) (not (uploadOwned $d.ResourceID)) }}
     <form method="get" action="{{ langPath $l .Ctx.Path }}" data-async-target="#pledge-modal" data-async-push-state="false">
         <input type="hidden" name="pledge-remove-form" value="true" />
-        <button type="submit" class="btn btn-ghost border border-w-line" data-umami-event="vault-pledge-remove-requested">{{ t $l "vault.removePledge" }}</button>
+        <button type="submit" class="btn btn-ghost border border-w-line" data-umami-event="vault-pledge-remove-requested">{{ t $l "vault.plan.takeOut" }}</button>
     </form>
     {{- end }}
 </div>
@@ -169,7 +169,7 @@
 {{- else if $d.FrozenFor }}{{ $show = "frozen" }}{{ end }}
 <div class="offer-card-in">
     {{ template "icons" "vault" }}
-    <h3>{{ t $l "vault.removeTitle" }}</h3>
+    <h3>{{ t $l "vault.plan.takeOut" }}</h3>
     <div class="offer-card-text">
         {{- if eq $show "success" }}
         <p>{{ t $l (or $d.Removed "vault.removeSuccess") }}</p>
@@ -183,14 +183,14 @@
         {{- else if eq $show "frozen" }}
         <p>{{ tp $l "vault.plan.frozen" "Period" (duration $l $d.FrozenFor) }}</p>
         {{- else }}
-        <p>{{ t $l "vault.removeConfirm" }}</p>
+        <p>{{ t $l "vault.plan.takeOutConfirm" }}</p>
         {{- end }}
     </div>
     {{- if eq $show "ask" }}
     <form class="offer-card-act" action="{{ langPath $l "/vault/remove" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false">
         <input type="hidden" name="resource_id" value="{{ $d.ResourceID }}" />
         <input type="hidden" name="_csrf" value="{{ .Ctx.CSRF }}" />
-        <button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-pledge-remove-confirmed">{{ t $l "vault.removePledge" }}</button>
+        <button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-pledge-remove-confirmed">{{ t $l "vault.plan.takeOut" }}</button>
     </form>
     {{- end }}
 </div>

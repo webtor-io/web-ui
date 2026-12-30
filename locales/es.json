@@ -766,8 +766,12 @@
     "vault.plan.takes": "Ocupará {{.Size}} GB",
     "vault.plan.free": "{{.Free}} de {{.Total}} GB libres",
     "vault.plan.keeps": "Se conserva mientras tu suscripción esté activa.",
+    "vault.plan.lead": "Descargaremos el torrent en Vault y te avisaremos cuando esté listo. Los archivos se abrirán al instante, aunque desaparezcan los seeders.",
+    "vault.plan.kept": "Vault ya está intentando descargar este torrent. Te avisaremos cuando lo tenga.",
+    "vault.plan.takeOut": "Quitar de Vault",
+    "vault.plan.takeOutConfirm": "¿Seguro que quieres quitar este torrent de Vault? Esta acción no se puede deshacer.",
     "vault.plan.freeze": "Podrás quitarlo después de {{.Period}} para liberar el espacio.",
-    "vault.plan.frozen": "Después de {{.Period}} podrás quitarlo de Vault.",
+    "vault.plan.frozen": "Dentro de {{.Period}} podrás quitar la copia de Vault.",
     "vault.plan.short": "No hay espacio suficiente: el torrent ocupa {{.Size}} GB y en tu Vault quedan {{.Free}} de {{.Total}} GB libres.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Quita algo de Vault</a> o elige un plan más grande: caben {{.GB}} GB.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Quita algo de Vault</a> para liberar espacio.",
@@ -828,6 +832,11 @@
         "one": "Intentaremos descargar este torrent en Vault (nuestro almacenamiento en la nube) durante {{.Count}} día y te enviaremos un correo cuando lo tengamos.",
         "many": "Intentaremos descargar este torrent en Vault (nuestro almacenamiento en la nube) durante {{.Count}} días y te enviaremos un correo cuando lo tengamos.",
         "other": "Intentaremos descargar este torrent en Vault (nuestro almacenamiento en la nube) durante {{.Count}} días y te enviaremos un correo cuando lo tengamos."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Intentaremos descargar este torrent en Vault durante {{.Count}} día y te avisaremos cuando lo tengamos.",
+        "many": "Intentaremos descargar este torrent en Vault durante {{.Count}} días y te avisaremos cuando lo tengamos.",
+        "other": "Intentaremos descargar este torrent en Vault durante {{.Count}} días y te avisaremos cuando lo tengamos."
     },
     "action.noPeers.wait.alt": "O prueba otro torrent con más seeders",
     "action.noPeers.wait.kept": "Vault ya está intentando descargar este torrent. Te enviaremos un correo cuando lo tenga.",
