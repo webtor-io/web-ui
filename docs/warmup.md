@@ -307,8 +307,9 @@ about it; nothing sold is named by its tier.
 the reason (`vault.RewardReason`, the table in docs/rewards.md), the reward's state and
 the size. The wrapper reads it when it draws the card, a minute or more after the click, for 3 s
 at most (`WarmupSettings.FreeCopy`, set per start by `Jobs.Action`; `jobs/free_copy.go`),
-and for nothing else: not in control, in an embed, for `refused`, for a bare context
-deadline (it may be a service of ours that did not answer, and Vault would not help), nor under a day
+and for nothing else: not in control, in an embed, for `refused`, for `slow` and `timeout`
+with no peer seen and nothing received (it may be a service of ours that did not answer, and
+Vault would not help; a bare context deadline is always so), nor under a day
 of `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD` (`WarmupSettings.VaultTryDays`, whole days).
 
 A free viewer, signed in or not. "Start" is `vault.startInBackground`, "Fetch in the

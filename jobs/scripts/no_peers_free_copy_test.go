@@ -114,7 +114,8 @@ func TestNoPeersCardGolden(t *testing.T) {
 
 // The card of a swarm that gives nothing or too little asks for the viewer's
 // copy, on a plan or free, and only in the treatment; it waits for the answer for
-// 3 s at most. A bare deadline is not known to be the swarm's.
+// 3 s at most. With nobody seen and nothing received it is not known to be the
+// swarm's fault.
 func TestFreeCopyIsOnlyForTheTreatmentsSwarmCard(t *testing.T) {
 	dead := &NoPeersError{Reason: "dead"}
 	for _, c := range []struct {
@@ -124,8 +125,11 @@ func TestFreeCopyIsOnlyForTheTreatmentsSwarmCard(t *testing.T) {
 		calls int
 	}{
 		{"dead", dead, nil, 1},
-		{"slow", &NoPeersError{Reason: "slow"}, nil, 1},
-		{"timeout", &NoPeersError{Reason: "timeout"}, nil, 1},
+		{"slow", &NoPeersError{Reason: "slow", Peers: 3}, nil, 1},
+		{"slow, the peers gone", &NoPeersError{Reason: "slow", Bytes: 1}, nil, 1},
+		{"slow, a silent seeder", &NoPeersError{Reason: "slow"}, nil, 0},
+		{"timeout", &NoPeersError{Reason: "timeout", Peers: 3}, nil, 1},
+		{"timeout, a silent seeder", &NoPeersError{Reason: "timeout"}, nil, 0},
 		{"refused", &NoPeersError{Reason: "refused"}, nil, 0},
 		{"a bare deadline", context.DeadlineExceeded, nil, 0},
 		{"control", dead, func(s *ErrorWrapperScript) { s.c.Arm = nextstep.ArmControl }, 0},
@@ -438,9 +442,9 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 // the address, the words or the events speaks of the trial copy.
 func TestPlanButtonOpensTheVaultWindow(t *testing.T) {
 	card := noPeersCard(t)
-	for _, lang := range i18n.SupportedLangs {
+	for i, lang := range i18n.SupportedLangs {
 		out := card(lang, nextstep.ArmTreatment, &auth.User{ID: uuid.NewV4()},
-			NoPeersData{TierName: "silver", Reason: "dead", FreeCopy: &vault.Copy{Reason: vault.ReasonTry}})
+			NoPeersData{TierName: "silver", Reason: []string{"dead", "slow", "timeout"}[i%3], FreeCopy: &vault.Copy{Reason: vault.ReasonTry}})
 		w := `href="` + i18n.LangPath(lang, "/"+cardID) + `?pledge-form=true" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" data-umami-event="vault-clicked" data-umami-event-location="no-peers">`
 		if !strings.Contains(out, w) {
 			t.Errorf("%s: no %q:\n%s", lang, w, out)

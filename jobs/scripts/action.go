@@ -1995,9 +1995,11 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			data.Bytes = helpers.Bytes(uint64(npe.Bytes))
 			data.ElapsedSec = int(npe.Elapsed.Round(time.Second).Seconds())
 		}
-		// Of a swarm that gives nothing or too little. A bare deadline may be a
-		// service of ours that did not answer, which Vault would not help.
-		if s.freeCopy != nil && isNoPeers && data.Reason != "refused" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
+		// Of a swarm known to give nothing or too little. With no peer seen and
+		// nothing received, a slow one or a deadline may be a service of ours
+		// that did not answer, which Vault would not help.
+		swarm := data.Reason == "dead" || data.Reason != "refused" && (data.Peers > 0 || data.BytesRaw > 0)
+		if s.freeCopy != nil && swarm && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
 			copyCtx, cancel := context.WithTimeout(ctx, freeCopyTimeout)
 			data.FreeCopy = s.freeCopy(copyCtx)
 			cancel()

@@ -1025,19 +1025,19 @@
     "action.noPeers.vaultUse": "Save it to Vault — it'll fetch the file as soon as a seeder shows up.",
     "action.noPeers.altSearch": "or try another torrent with more seeders",
     "action.noPeers.altSearchAlone": "Try another torrent with more seeders",
-    "@action.noPeers.wait.title": "Heading of the no-seeders card for a viewer who can have a trial copy, and for anyone whose torrent Vault is already trying to fetch: we fetch it once a seeder appears. The next one is the body for a viewer on a plan (Vault is theirs; the heading is action.noPeers.title). Count is how many days Vault keeps trying.",
+    "@action.noPeers.wait.title": "Heading of the no-seeders card for a viewer who can have a trial copy, and for anyone whose torrent Vault is already trying to fetch: we fetch it once a seeder appears. The next one is the body for a viewer on a plan (Vault is theirs; the heading is action.noPeers.title, or that of a slow swarm: action.noPeers.slowTitle, action.noPeers.timeoutTitle). Count is how many days Vault keeps trying.",
     "action.noPeers.wait.title": "No seeders right now. We'll grab it when one shows up",
     "action.noPeers.wait.use": {
         "one": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} day, and we'll let you know once it has the torrent.",
         "other": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} days, and we'll let you know once it has the torrent."
     },
-    "@action.noPeers.wait.free": "Body of the no-seeders card with vault.startInBackground beside it: a trial copy of ONE torrent. Promises no result. Count is how many days we keep trying",
+    "@action.noPeers.wait.free": "Body of the no-seeders card, and of the same card on a slow swarm (action.noPeers.slowTitle: say nothing of seeders), with vault.startInBackground beside it: a trial copy of ONE torrent. Promises no result. Count is how many days we keep trying",
     "action.noPeers.wait.free": {
         "one": "We'll keep trying to fetch this torrent to Vault (our cloud storage) for {{.Count}} day and email you once it's there.",
         "other": "We'll keep trying to fetch this torrent to Vault (our cloud storage) for {{.Count}} days and email you once it's there."
     },
     "action.noPeers.wait.alt": "Or try another torrent with more seeders",
-    "@action.noPeers.wait.kept": "Body of the same card when the viewer has already asked Vault for this torrent (a trial copy, or on a plan) and it is not fetched yet",
+    "@action.noPeers.wait.kept": "Body of the same card, on a slow swarm too, when the viewer has already asked Vault for this torrent (a trial copy, or on a plan) and it is not fetched yet",
     "action.noPeers.wait.kept": "Vault is already trying to fetch this torrent. We'll email you once it has it.",
     "@action.noPeers.wait.ready": "Body of the same card when the copy is complete but the player has not learned of it yet; the button under it is \"Try again\"",
     "action.noPeers.wait.ready": "The copy is already in Vault. Try again: it can take up to an hour to open.",

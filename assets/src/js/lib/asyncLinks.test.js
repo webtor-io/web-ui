@@ -179,7 +179,7 @@ for (const [name, markup, href, event] of [
 // opens the Save to Vault window over the page. A page rendered before its
 // viewer signed in, in another tab, has no such window: the browser follows the
 // link then, to the page that opens it.
-const card = readFileSync(new URL('../../../../templates/partials/no_peers/card.html', import.meta.url), 'utf8');
+const card = readFileSync(new URL('../../../../templates/partials/no_peers/card.html', import.meta.url), 'utf8').replaceAll('{{ $from }}', 'no-peers');
 const vaultLink = (free) => card.match(/<a [^\n]*data-async-target="#pledge-modal"[^\n]*<\/a>/)[0]
     .replace(/{{ if \$free }}(.*?)(?:{{ else }}(.*?))?{{ end }}/g, (_, yes, no = '') => (free ? yes : no))
     .replace(/{{ langPath .*?}}/, `/${ID}`)
