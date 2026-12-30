@@ -43,7 +43,7 @@ link(row, entry)                      every row mapMetadata found an entry for
 
 judgeLinks                            once all rows are mapped, 8 calls at a time
   → AIResolver.JudgeLink ── right ─→ verdict stored, link written (a series: its episodes too)
-                         ── wrong / unsure, the entry's year in the file name ─→ asked once more with the entry's other titles, after all the first answers
+                         ── wrong / unsure, the entry's year in the name of the file or of its disc's folder ─→ asked once more, after all the first answers: with the entry's other titles, a film's row as a film
                          ── wrong / unsure ─→ verdict stored, no link
                          ── call failed ─→ link written, no verdict (a stored one decides); the second one's ─→ no link
   → Enrich returns when all, analysePack too, are settled or after 3 s, the rest goes on in the background
@@ -253,7 +253,7 @@ Of a disc's nameless stream the judge is told the disc's folder instead, "/<Film
 | refused, then no answer to the second look | none, as refused | no: the next enrichment asks again |
 | no answer under `--force`, with a verdict stored earlier | what that verdict says | the earlier one stays |
 
-**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name (a disc's stream: its folder's) has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. The entry is told by the row's type then: a mini-series in one file has a film's name, and TMDB's "series" had it refused. With no such titles and no other type to tell the first answer is the verdict. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
+**The second look** (`judgeAgain`, 2026-12-27). A film often goes by its title in one country (`Still Boat 2001 WEB-DL.mkv` for "Quiet Ferry"), and the entry's title and original title do not tell that. So a link refused although the file's own name (a disc's stream: its folder's) has the entry's year is asked about once more, with up to 30 of TMDB's alternative titles on a line of their own (`Other titles: …`), and the second answer is the verdict. A film's row is told as a film then: a mini-series in one file has a film's name, and TMDB's "series" had it refused. With no such titles and nothing else to tell the first answer is the verdict. When TMDB (5 s) or the second call fails, the link is not written and nothing is stored, so the next enrichment asks again; a verdict stored earlier decides, as under `--force` below. The second looks begin once every link has its first answer and take what is left of the 5 minutes. A verdict stored earlier is not looked at again without `--force`. A second look costs what the first does, plus one or two TMDB requests.
 
 **The entry's type and the disc's folder** (2026-12-30). Links labelled blind, asked the old way and the new one, `claude-haiku-5-5`; the numbers are those let through:
 
@@ -262,9 +262,9 @@ Of a disc's nameless stream the judge is told the disc's folder instead, "/<Film
 | discs, refused before: 605 links, 20 of them unclear (0 → 2) | 5 → 89 of 172 | 3 → 10 of 413 |
 | film rows with an entry TMDB has as a series, refused before: 130 | 1 → 93 of 95 | 0 → 2 of 35 |
 | the same, accepted before: 34 | 24 → 23 of 26 | 6 → 4 of 8 |
-| episodes with an entry TMDB has as a film: 58 | 6 → 10 of 12 | 18 → 2 of 46 |
+| episodes with an entry TMDB has as a film: 58 | 6 → 10 of 12 | 18 → 0 of 46 |
 
-The year for the folder and the row's type for the second look were chosen on part of these. On the 148 links asked about after that, all refused before, 64 of 74 right ones and 5 of 68 wrong ones are let through. The numbers below are from before the change.
+The year for the folder and the film for the second look were chosen on part of these. On the 148 links asked about after that, all refused before, 64 of 74 right ones and 5 of 68 wrong ones are let through. The numbers below are from before the change.
 
 The titles are not given at once, and not without the year. Two samples, `claude-haiku-5-5`: 449 labelled links of all kinds (364 right, 73 wrong), of which the first call keeps 344 right and writes 10 wrong; and 135 links prod's judge had refused on 23–27 December with the entry's year, give or take one, in the path (57 right, 69 wrong, 9 unclear, labelled before the run), of which the first call now writes 5.
 

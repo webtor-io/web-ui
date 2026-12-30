@@ -297,7 +297,7 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	}
 	var again []refused
 	err := eachLink(found, func(l foundLink) error {
-		v, err := s.aiResolver.JudgeLink(ctx, l.asked(), l.ct, l.md, nil)
+		v, err := s.aiResolver.JudgeLink(ctx, l.asked(), cmp.Or(l.md.Kind, l.ct), l.md, nil)
 		if err == nil && v != aem.VerdictRight && namesYear(l.path, l.md.Year) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -359,26 +359,28 @@ func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l fo
 }
 
 // judgeAgain asks about a refused link once more, now with the titles the
-// entry has in other countries: the file may have one of those. The entry is
-// told by the row's type: a mini-series in one file is named as a film is, and
-// was refused for being a series. With nothing new to tell the first answer
-// stands.
+// entry has in other countries: the file may have one of those. A film's row is
+// told as a film: a mini-series in one file is named as one, and was refused
+// for being a series. With nothing new to tell the first answer stands.
 func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) (aem.Verdict, error) {
+	kind := cmp.Or(l.md.Kind, l.ct)
+	told := kind
+	if l.ct == models.ContentTypeMovie {
+		told = l.ct
+	}
 	for _, m := range s.mappers {
 		p, ok := m.(OtherTitlesProvider)
 		if !ok {
 			continue
 		}
 		tctx, cancel := context.WithTimeout(ctx, otherTitlesTimeout)
-		titles, err := p.OtherTitles(tctx, l.md.VideoID, cmp.Or(l.md.Kind, l.ct))
+		titles, err := p.OtherTitles(tctx, l.md.VideoID, kind)
 		cancel()
 		if err != nil {
 			return 0, errors.Wrap(err, "other titles")
 		}
-		if len(titles) > 0 || l.md.Kind != "" && l.md.Kind != l.ct {
-			md := *l.md
-			md.Kind = ""
-			return s.aiResolver.JudgeLink(ctx, l.asked(), l.ct, &md, titles)
+		if len(titles) > 0 || told != kind {
+			return s.aiResolver.JudgeLink(ctx, l.asked(), told, l.md, titles)
 		}
 	}
 	return first, nil
@@ -411,11 +413,11 @@ func logPanic(what string) {
 func (s *Enricher) Wait() { s.background.Wait() }
 
 // JudgeLink asks whether md is the film in the file, or the series the
-// episode belongs to. ct is the row's type, told unless TMDB knows the entry's.
-// otherTitles are the entry's in other countries, if they are to be told.
+// episode belongs to. ct is what the entry is told to be, otherTitles are its
+// titles in other countries, if they are to be told.
 func (r *AIResolver) JudgeLink(ctx context.Context, filePath string, ct models.ContentType, md *models.VideoMetadata, otherTitles []string) (aem.Verdict, error) {
 	kind := "film"
-	if cmp.Or(md.Kind, ct) == models.ContentTypeSeries {
+	if ct == models.ContentTypeSeries {
 		kind = "series"
 	}
 	title := md.Title

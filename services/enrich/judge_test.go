@@ -23,6 +23,7 @@ import (
 	ra "github.com/webtor-io/rest-api/services"
 
 	"github.com/webtor-io/web-ui/models"
+	aem "github.com/webtor-io/web-ui/models/ai_enrich"
 	ac "github.com/webtor-io/web-ui/services/ai_client"
 )
 
@@ -302,11 +303,6 @@ func TestJudgePrompt(t *testing.T) {
 			"File: /a/b.mkv\nEntry: film Quiet Ferry (no date)\nOther titles: Still Boat; Тихий паром\nPlot: none"},
 		{"/a/b.mkv", models.ContentTypeMovie, models.VideoMetadata{Title: "Quiet Ferry"}, strings.Split(strings.Repeat("b", judgeMaxOtherTitles+1), ""),
 			"File: /a/b.mkv\nEntry: film Quiet Ferry (no date)\nOther titles: b" + strings.Repeat("; b", judgeMaxOtherTitles-1) + "\nPlot: none"},
-		// A row taken for a film, and TMDB has the entry as a series; and the reverse.
-		{"/a", models.ContentTypeMovie, models.VideoMetadata{Title: "Saltmarrow Tide", Kind: models.ContentTypeSeries}, nil,
-			"File: /a\nEntry: series Saltmarrow Tide (no date)\nPlot: none"},
-		{"/a", models.ContentTypeSeries, models.VideoMetadata{Title: "Quiet Ferry", Kind: models.ContentTypeMovie}, nil,
-			"File: /a\nEntry: film Quiet Ferry (no date)\nPlot: none"},
 	} {
 		ai.prompts = nil
 		if _, err := r.JudgeLink(context.Background(), tc.path, tc.ct, &tc.md, tc.others); err != nil {
@@ -467,8 +463,8 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 }
 
 // A disc's stream names nothing, so the judge is asked about the disc's folder,
-// and the year of the folder that names it earns the second look. That one
-// tells the row's type: TMDB has a mini-series in one file as a series.
+// and the year of the folder that names it earns the second look. TMDB has the
+// entry as a series: the first look tells so, the second one tells a film.
 func TestEnrichJudgeDisc(t *testing.T) {
 	const id, file, folder = "0000000000000000000000000000000000000000", "/Quiet Ferry 2001/Disc 1/VIDEO_TS/VTS_01_1.VOB", "/Quiet Ferry 2001/Disc 1"
 	year := int16(2001)
@@ -487,6 +483,30 @@ func TestEnrichJudgeDisc(t *testing.T) {
 	}
 	if got := storedVerdicts(t, e, id); got != file+" "+judgedID+" 1 judge-model" {
 		t.Errorf("stored %q", got)
+	}
+}
+
+// What the second look tells an entry to be; "" is no second call.
+func TestJudgeAgainKind(t *testing.T) {
+	const film, series = models.ContentTypeMovie, models.ContentTypeSeries
+	titles := []string{"Still Boat"}
+	for _, tc := range []struct {
+		row, entry models.ContentType
+		titles     []string
+		want       string
+	}{
+		{film, series, nil, "film"}, {film, series, titles, "film"}, {film, film, nil, ""}, {film, "", titles, "film"},
+		{series, film, nil, ""}, {series, film, titles, "film"}, {series, series, titles, "series"}, {series, "", nil, ""},
+	} {
+		ai := &judgeAI{answer: says("right")}
+		s := &Enricher{aiResolver: &AIResolver{client: ai, timeout: time.Minute}, mappers: []MetadataMapper{&knownAs{titles: tc.titles, kind: cmp.Or(tc.entry, tc.row)}}}
+		v, err := s.judgeAgain(context.Background(), foundLink{path: judgedMovie, ct: tc.row, md: &models.VideoMetadata{Title: "Quiet Ferry", Kind: tc.entry}}, aem.VerdictWrong)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tc.want == "" && (v != aem.VerdictWrong || ai.calls() != 0) || tc.want != "" && !strings.Contains(strings.Join(ai.prompts, ""), "\nEntry: "+tc.want+" ") {
+			t.Errorf("%+v: %q, verdict %d", tc, ai.prompts, v)
+		}
 	}
 }
 
