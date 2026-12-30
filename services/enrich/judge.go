@@ -189,7 +189,8 @@ func (r *resourceRun) keepEarlier(vc *models.VideoContent, l foundLink, id **uui
 	r.earlier = append(r.earlier, earlierLink{l, id, byYear})
 }
 
-// offerEarlier puts the earlier links up for the rows still without one, once
+// offerEarlier puts the earlier and the apart links up for the rows still
+// without one, once
 // the search, the judge and the pack analysis are through. A link the judge
 // has no call left for stays: the next enrichment would not find it either.
 // It returns the last error, and the other rows' links are written all the same.
@@ -197,16 +198,18 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 	defer logPanic("enrich: earlier links")
 	ctx, cancel := context.WithTimeout(context.Background(), judgeDeadline)
 	defer cancel()
-	// The year's come last, not to take the calls of the others.
-	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int {
+	// The year's come last, not to take the calls of the others, and the apart
+	// ones after them: past the cap those lose nothing.
+	rank := func(l earlierLink) int {
 		switch {
-		case a.byYear == b.byYear:
-			return 0
-		case b.byYear:
-			return -1
+		case l.apart:
+			return 2
+		case l.byYear:
+			return 1
 		}
-		return 1
-	})
+		return 0
+	}
+	slices.SortStableFunc(run.earlier, func(a, b earlierLink) int { return cmp.Compare(rank(a), rank(b)) })
 	// A disc's row may have several (earlierOf), and the judge answers about all
 	// at once: the first one is put up.
 	offered := map[**uuid.UUID]bool{}
@@ -220,10 +223,16 @@ func (s *Enricher) offerEarlier(db *pg.DB, run *resourceRun) (failed error) {
 		}
 		offered[l.id] = true
 		log.WithFields(log.Fields{"resource_id": l.row.ResourceID, "video_id": l.md.VideoID, "entry": l.md.Title, "apart": l.apart}).
-			Info("enrich: nothing better found, back to the earlier link")
-		// The entry is written with the link, and another file of the torrent
-		// may have brought it up to date since it was read.
-		if l.ct == models.ContentTypeMovie && !l.apart {
+			Info("enrich: nothing better found, offering the earlier link or a film of another year")
+		switch {
+		case l.apart:
+			// The search does this for an entry it takes. TMDB alone is asked.
+			if up := s.tryUpgrade(ctx, l.md, l.ct, 1); up != nil {
+				*l.md = *up
+			}
+		case l.ct == models.ContentTypeMovie:
+			// The entry is written with the link, and another file of the torrent
+			// may have brought it up to date since it was read.
 			if m, err := models.GetMovieMetadataByVideoID(ctx, db, l.md.VideoID); err == nil && m != nil {
 				*l.md = *m.VideoMetadata
 			}

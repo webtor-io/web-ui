@@ -1,7 +1,6 @@
 package enrich
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -1549,7 +1548,8 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		for _, earlier := range earlierOf(earlierFilms, moviePath) {
 			run.keepEarlier(vc, s.movieLink(db, run, m, moviePath, earlier, trustWeak), &m.MovieMetadataID)
 		}
-		if run.apart != nil && s.aiResolver != nil {
+		// A clip's dated or unreadable name stays away from the AI (keepEarlier).
+		if run.apart != nil && s.aiResolver != nil && !isGarbageTitle(m.Title) {
 			l := s.movieLink(db, run, m, moviePath, run.apart, trustWeak)
 			l.apart = true
 			run.earlier = append(run.earlier, earlierLink{l, &m.MovieMetadataID, true})
@@ -2165,7 +2165,8 @@ type matchTrust int
 const (
 	// trustWeak: the judge, and for a movie the file's length (probeLinks).
 	// A folder's title or an AI candidate found the entry, the search had no
-	// year, or the row had the entry before (offerEarlier).
+	// year, or the row had the entry before or it is of another year
+	// (offerEarlier).
 	trustWeak matchTrust = iota
 	// trustOwn: the judge.
 	trustOwn
@@ -2284,7 +2285,7 @@ func (s *Enricher) searchAllMappers(ctx context.Context, vc *models.VideoContent
 				log.WithFields(log.Fields{"mapper": m.GetName(), "title": vc.Title, "rule": rule,
 					"resolved_id": md.VideoID}).Info("rejected a match by a precision rule")
 				if rule == "Y" && key.apart == nil && !extendsQuery(mc) {
-					key.apart = cmp.Or(s.tryUpgrade(ctx, md, t, i), md)
+					key.apart = md
 				}
 				continue
 			}

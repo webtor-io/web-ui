@@ -1173,15 +1173,17 @@ func TestEnrichYearApart(t *testing.T) {
 		{[]string{"/Ox 1987 DVDRip.mkv"}, "right", "", 0},                                // rule LS
 		{[]string{film, "/holiday.mp4"}, "right", ferryID, 1},                            // no film signs beside it
 		{[]string{"/Night Kites 1987 DVDRip.mkv"}, "right", "tt9000960", 1},              // OMDB's, TMDB's by its id
-		{[]string{"/Quiet Ferry (1987)/Lamps Row 1987 WEB-DL.mkv"}, "right", lampsID, 1}, // something better
+		{[]string{"/Lamps Row (1987)/Quiet Ferry 1987 WEB-DL.mkv"}, "right", lampsID, 1}, // something better
+		{[]string{"/26 08 2001 WEBDL 1080p.mp4"}, "right", "", 0},                        // a clip's date
 	}
 	id := func(i int) string { return fmt.Sprintf("%040x", 0xf500+i) }
-	files := map[string][]string{private: {film}}
+	files := map[string][]string{private: {film, "/Night Kites 1987 DVDRip.mkv"}}
 	for i, c := range cases {
 		files[id(i)] = c.files
 	}
 	ai := &judgeAI{}
 	mapper := &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{
+		"26 08":          {VideoID: ferryID, Title: "26 08", Year: new(int16(2015))},
 		"Quiet Ferry":    {VideoID: ferryID, Title: "Quiet Ferry", OriginalTitle: "Stille Fähre", Year: new(int16(2001))},
 		"Harbour Nights": {VideoID: tideID, Title: "Harbour Nights: Tide", Year: new(int16(2001))},
 		"Ox":             {VideoID: ferryID, Title: "Ox", Year: new(int16(2001))},
@@ -1206,13 +1208,41 @@ func TestEnrichYearApart(t *testing.T) {
 			t.Errorf("%s: asked %q, want the original title each time", c.files[0], asked)
 		}
 	}
-	ai.prompts, ai.answer = nil, says("right")
-	if got := enrich(private, ""); got[film] != "" || ai.calls() != 0 {
+	ai.prompts, ai.answer, mapper.direct = nil, says("right"), 0
+	if got := enrich(private, ""); countLinked(got) != 0 || ai.calls() != 0 {
 		t.Errorf("private: %v after %d calls, want no link and none", got, ai.calls())
 	}
 	e.aiResolver = nil
-	if got := again(t, e, id(1), true); got[film] != "" {
-		t.Errorf("without an AI resolver: %v, want no link", got)
+	for _, i := range []int{1, 10} {
+		if got := again(t, e, id(i), true); countLinked(got) != 0 {
+			t.Errorf("%s without an AI resolver: %v, want no link", cases[i].files[0], got)
+		}
+	}
+	if mapper.direct != 0 {
+		t.Errorf("%d lookups by id with nobody to ask, want none", mapper.direct)
+	}
+}
+
+// Past the judge's cap a film of another year gets no link, and it leaves the
+// calls to the link a later row had before.
+func TestEnrichYearApartCap(t *testing.T) {
+	const id, had = "00000000000000000000000000000000000000f6", "/Harbour Shorts/Zz Stille Fähre 2001 WEB-DL.mkv"
+	var pack []string
+	mapper, apart := earlierMapper(), map[string]*models.VideoMetadata{}
+	for i := range maxJudgeCalls + 1 {
+		title := fmt.Sprintf("Old Lantern %c%c", 'a'+i/26, 'a'+i%26)
+		pack = append(pack, "/Harbour Shorts/"+title+" 1987 WEB-DL.mkv")
+		apart[title] = &models.VideoMetadata{VideoID: fmt.Sprintf("tt90020%02d", i), Title: title, Year: new(int16(2015))}
+	}
+	ai := &judgeAI{answer: says("wrong")}
+	enrich, e := judgeFixture(t, map[string][]string{id: append(pack, had)}, ai, mapper)
+	e.Known = map[string]string{id: ferryID}
+	if got := enrich(id, ""); got[had] != ferryID {
+		t.Fatalf("%v, want the hint's link", got)
+	}
+	mapper.byT = apart
+	if got := again(t, e, id, false); countLinked(got) != 0 || ai.judgeCalls() != maxJudgeCalls {
+		t.Errorf("%v after %d calls, want no link after %d", got, ai.judgeCalls(), maxJudgeCalls)
 	}
 }
 

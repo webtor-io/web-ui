@@ -56,11 +56,11 @@ analysePack                           a public pack of films, 30% of its files w
         → hit ─→ link, as every weak match: a stored verdict or the judge, within the same 64 links
         → miss, or the entry refused ─→ the next title
 
-offerEarlier                          a row still without a link that had one before the run (keepEarlier has the conditions)
+offerEarlier                          a row still without a link that had one before the run (keepEarlier has the conditions), or whose search met a film of another year; one entry a row
   → film signs on the path ─→ link, as every weak match; past the 64 links written without an answer
                                          └ only the entry's year speaks for it, and the judge is never asked ─→ no link, but on a stored "right"
-  → film of another year (rule Y) the search refused, the row still without a link ─→ the judge; only its "right" links it
-  → none ─→ link written, the AI is not asked
+  → no film signs ─→ link written, the AI is not asked
+  → a film of another year (rule Y) ─→ the judge; only its "right" links it
 
 probeLinks                            web server only, once all of that is done: files of the weak links written
   → content-prober's length of each, 8 files at most ─→ CheckDuration's rule
@@ -280,17 +280,17 @@ The titles are not given at once, and not without the year. Two samples, `claude
 
 So of what the second look brings back about one in eight is wrong, more than among the judge's other links: the rule was chosen for the fewest wrong ones, on these same samples. On the fresh links a year apart was another work three times of four; a year in the folder alone lets in the extras of its film.
 
-**Another year** (`resourceRun.apart`, 2026-12-30). A film that only rule Y refuses is not lost at once: the first one a row's search met, by the file's own title or a folder's, goes to the judge if the row has no link in the end, together with the links it had before (`offerEarlier`) and after them. The year in a name is often a disc's, a broadcast's or a mistake, and as often that of a remake or a sequel, so only a "right" links it: no answer, no call left of the 64, no AI resolver or a torrent that is not public mean no link. An entry rule E refuses too, one only an AI candidate found, and a folder's title that its other files do not bear out (`rejects`) are not put up.
+**Another year** (`resourceRun.apart`, 2026-12-30). A film that only rule Y refuses is not lost at once: the first one a row's search met, by the file's own title or a folder's, goes to the judge if the row has no link in the end (`offerEarlier`). The year in a name is often a disc's, a broadcast's or a mistake, and more often that of a remake or a sequel, so only a "right" links it, now or stored earlier: no answer, no call left of the 64 or a torrent that is not public mean no link, and so does a missing AI resolver, a stored "right" or not. These films are the last to take the judge's calls. One entry a row is asked about here: where a link the row had before is, the film waits for the next enrichment. Not put up are an entry rule E refuses too, one only an AI candidate or the pack analysis found, one for a file with an unreadable title (`isGarbageTitle`, as for the earlier links), and one a path title found that the folder's other files do not bear out (`rejects`).
 
-Measured on 399 such links, one a torrent, labelled blind before the calls, `claude-haiku-5-5`, half of them kept for a single check at the end. Let through:
+Measured on 394 such links, one a torrent, labelled blind by a model before the calls, `claude-haiku-5-5`, half of them kept for a single check at the end. Let through:
 
 | | right | wrong | unclear | right among those written |
 |---|---|---|---|---|
-| fresh torrents (enriched since 27 December): 237 | 59 of 91 | 6 of 142 | 2 of 4 | 88% |
-| torrents enriched before 22 December: 162 | 39 of 53 | 7 of 108 | 1 of 1 | 83% |
-| of both, the half kept for the end: 198 | 54 of 78 | 7 of 118 | 2 of 2 | 86% |
+| torrents enriched since 27 December: 234 | 58 of 90 | 5 of 140 | 2 of 4 | 89% |
+| torrents enriched before 22 December: 160 | 39 of 53 | 7 of 106 | 1 of 1 | 83% |
+| of both, the half kept for the end: 196 | 53 of 77 | 7 of 117 | 2 of 2 | 85% |
 
-So one in seven of these links is not known to be right, more than among the judge's others. Most of the wrong ones are a newer film of the same title, or the next part, that the database did not offer. Asked the same again, the judge changed its mind on 5 of the 399, so a second "right" would sort out one wrong link. Telling it a disc's folder instead of the stream brought nothing either (of 112 discs' links, 34 of them right, 22 right and 6 wrong were let through, against 25 and 5). The numbers leave out adult torrents and entries, and links to keys whose search was not cached.
+So about one in eight of these links is not known to be right, more than among the judge's others. Most of the wrong ones are a newer film of the same title or the next part, which the search did not offer. Asked the same once more, the judge changed its answer on 5 of 399, so a second "right" would sort out one wrong link. Telling it a disc's folder instead of the stream brought nothing either: of 112 discs' links, 34 of them right, 22 right and 6 wrong were let through, against 25 and 5. The numbers leave out adult torrents and entries. The sample was replayed with the answers in prod's cache, so films a new search would find are not in it.
 
 There is no second search after a `wrong`: the next mapper or candidate is not tried, which keeps the calls at one or two per entry. Three kinds of row have more than one entry to ask about: one that had another link before (`keepEarlier`), one whose search met a film of another year (above), and a film of a pack, up to three titles and those calls for each entry they find: [A pack as a whole](#a-pack-as-a-whole). Failures log one Warn per resource (`ai_enrich: judging failed for some links`), whose error says what failed first: the call, TMDB's other titles, the link's write or the verdict's. A judged link logs one Info (`ai_enrich: judged a link`, with `verdict`, `video_id`, `resource_id`, `title`, which is the row's, `entry`, the title found, and `stored`). A link the database refused is not written, and the resource is still `Done`: the next enrichment tries again. An entry's `movie_metadata` / `series_metadata` row is written together with the link, so a refused entry leaves none.
 
@@ -298,7 +298,7 @@ There is no second search after a `wrong`: the next mapper or candidate is not t
 
 A picture asked for before a late link is written (the thumbnail, or the brand banner on the share card) stays in the poster service's memory for 5 minutes under a key without the match. A pod that served it in that time also serves it under the new `?v=<match>` URL, and browsers and the edge then keep it there for a day. Accepted: it takes a judge slower than 3 s and both requests on one pod within those minutes, and the picture is the resource's own frame or the banner.
 
-**Bound.** At most 64 links per enrichment, those about the pack analysis' finds included, with a second look or not. Rows beyond that get no link, but for the one they had (`keepEarlier`), and a Warn says how many (one a round, when the pack analysis goes on); the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about 64 again, and beyond them the stored verdicts decide.
+**Bound.** At most 64 links per enrichment, those about the pack analysis' finds included, with a second look or not. Rows beyond that get no link, but for the one they had (`keepEarlier`), and a Warn says how many (one a round, when the pack analysis goes on; none for the films of another year); the next enrichment takes the stored verdicts and asks about the next 64. Under `--force` it asks about 64 again, and beyond them the stored verdicts decide.
 
 **Storage.** `ai_enrich.verdict` (migration 85), one row per resource, path and video id: `verdict` 1 right, 2 wrong, 3 unsure, and `model`, free text naming what gave it: the AI model, or `duration` for [the length check](#the-length-check). A judge's stored verdict is used without a call; `--force` asks again and falls back to it. Re-enrichment keeps the rows, since it replaces `movie` and `series` rows but not `media_info`; deleting `media_info` (a ban, a deleted upload) removes them by cascade. A change of the prompt or the model does not ask again on its own.
 
@@ -343,7 +343,7 @@ Measured on 192 real plays of linked films: of 162 links from reliable classes 1
 
 **At playback.** A stream's start probes the file anyway (`jobs/scripts/action.go`, `streamContent`); after a successful probe `CheckDuration` runs in the background and neither delays nor fails the start. The page being opened still shows the old title. The resource's own picture, made only where there is no poster, waits for the check. The check holds for every resource, uploads and private torrents too: nothing leaves the service.
 
-**After an enrichment** (`probeLinks`). Most films are never played, so the links most often wrong are checked without waiting for it: a movie link found through a folder's title, an AI candidate or the pack analysis, or for a row without a year, and one the row had before (`offerEarlier`): `trustWeak`. Without the last kind they are 5% of the links and 54% of the false ones that survive the judge. Once such a link is written, by the judge or at once where nobody judges it, the file's length is asked of content-prober the way the thumbnail does it (export with internal claims, download URL, `~cp`) and the same rule applies. Sure links, a hint's and own titles with a year are left to playback. The limits, because a probe starts the torrent and a cold one may have no peers:
+**After an enrichment** (`probeLinks`). Most films are never played, so the links most often wrong are checked without waiting for it: a movie link found through a folder's title, an AI candidate or the pack analysis, or for a row without a year, and one the row had before or of another year (`offerEarlier`): `trustWeak`. Without the last two kinds they are 5% of the links and 54% of the false ones that survive the judge. Once such a link is written, by the judge or at once where nobody judges it, the file's length is asked of content-prober the way the thumbnail does it (export with internal claims, download URL, `~cp`) and the same rule applies. Sure links, a hint's and own titles with a year that agrees are left to playback. The limits, because a probe starts the torrent and a cold one may have no peers:
 
 - only in the web server (`Enricher.ProbeLengths`, set in `serve.go`): `enrich run` and the other commands go through thousands of torrents;
 - only a public torrent, the answer that also lets it go to the AI provider (`isPublic`); a link to a media file counts as one;
@@ -362,7 +362,7 @@ Tests: `services/enrich/duration_test.go`, `jobs/scripts/duration_check_test.go`
 
 ## AI privacy
 
-An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider (`isPublic`); the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, the judge's included, so nothing is asked without a resolver or when every match is sure or has a stored verdict. A pack read as a whole asks too when a row is left without a link, its answer stored or not, so does a row that is offered the link it had, even when no AI call follows, and so does a weak link in the web server, for [the length check](#the-length-check) probes only what may go to the AI. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
+An upload (`models.UploadPrefix`) and a private torrent never go to the AI provider (`isPublic`); the mappers are searched for them as usual. Private is rest-api's answer (`LookupResource(...).Private`), asked once per resource and only right before its first AI call, the judge's included, so nothing is asked without a resolver or when every match is sure or has a stored verdict. A pack read as a whole asks too when a row is left without a link, its answer stored or not, so does a row that is offered the link it had or a film of another year, even when no AI call follows, and so does a weak link in the web server, for [the length check](#the-length-check) probes only what may go to the AI. A failed or empty answer counts as private. Adult torrents do not get that far: the resource gate above.
 
 ## Adult-content prefilter
 
