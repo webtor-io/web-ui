@@ -771,9 +771,8 @@
         "many": "{{.Count}} dni",
         "other": "{{.Count}} dnia"
     },
-    "vault.reward.lead": "Pobierzemy torrent do naszego magazynu w chmurze i wyślemy Ci e-mail. Pliki będą otwierać się od razu, nawet jeśli seederzy znikną.",
+    "vault.reward.lead": "Pobierzemy torrent do Vault (naszego magazynu w chmurze) i wyślemy Ci e-mail. Pliki będą otwierać się od razu, nawet jeśli seederzy znikną.",
     "vault.reward.terms": "Pobieranie próbne: do {{.GB}} GB, przechowywane przez {{.Keep}}.",
-    "vault.reward.kept": "Kopia jest przechowywana przez {{.Keep}}.",
     "vault.reward.limit": "Pobieranie próbne obejmuje torrenty do {{.GB}} GB, a ten ma {{.Size}} GB.",
     "vault.reward.pending": "Kopia próbna · dni liczą się od jej pobrania",
     "vault.reward.until": "Kopia próbna · do {{.Date}}",
@@ -791,11 +790,15 @@
     "vault.plan.cached": "Ten torrent jest już w cache i otwiera się od razu. Zachowaj pobieranie próbne na inny; aby przechować ten, potrzebujesz subskrypcji.",
     "vault.plan.needMore": "Aby pobierać kolejne torrenty do Vault (naszego magazynu w chmurze), potrzebujesz subskrypcji.",
     "vault.plan.compare": "Porównaj plany",
-    "vault.plan.lead": "Pobierzemy torrent i zachowamy go u siebie. Pliki będą otwierać się od razu, nawet jeśli seederzy znikną.",
     "vault.plan.takes": "Zajmie {{.Size}} GB",
     "vault.plan.free": "wolne {{.Free}} z {{.Total}} GB",
     "vault.plan.keeps": "Przechowujemy, dopóki subskrypcja jest aktywna.",
+    "vault.plan.lead": "Pobierzemy torrent do Vault i damy Ci znać, gdy będzie gotowy. Pliki będą otwierać się od razu, nawet jeśli seederzy znikną.",
+    "vault.plan.kept": "Vault już próbuje pobrać ten torrent. Gdy się uda, damy Ci znać.",
+    "vault.plan.takeOut": "Usuń z Vault",
+    "vault.plan.takeOutConfirm": "Czy na pewno chcesz usunąć ten torrent z Vault? Tej akcji nie można cofnąć.",
     "vault.plan.freeze": "Możesz go usunąć po {{.Period}}, miejsce się zwolni.",
+    "vault.plan.frozen": "Za {{.Period}} będzie można usunąć kopię z Vault.",
     "vault.plan.short": "Za mało miejsca: torrent zajmie {{.Size}} GB, a w Vault wolne jest {{.Free}} z {{.Total}} GB.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Usuń coś z Vault</a> albo wybierz większy plan: mieści {{.GB}} GB.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Usuń coś z Vault</a>, aby zwolnić miejsce.",
@@ -852,17 +855,17 @@
     "action.noPeers.altSearch": "albo spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.altSearchAlone": "Spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.wait.title": "Teraz nie ma seederów. Pobierzemy torrent, gdy się pojawią",
-    "action.noPeers.wait.use": {
-        "one": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dzień, a gdy go pobierze, damy Ci znać.",
-        "few": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
-        "many": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dni, a gdy go pobierze, damy Ci znać.",
-        "other": "Zapisz torrent w Vault i nie czekaj tutaj: będzie próbować przez {{.Count}} dnia, a gdy go pobierze, damy Ci znać."
-    },
     "action.noPeers.wait.free": {
         "one": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dzień, a gdy się uda, wyślemy Ci e-mail.",
         "few": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dni, a gdy się uda, wyślemy Ci e-mail.",
         "many": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dni, a gdy się uda, wyślemy Ci e-mail.",
         "other": "Będziemy próbować pobrać ten torrent do Vault (naszego magazynu w chmurze) przez {{.Count}} dnia, a gdy się uda, wyślemy Ci e-mail."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Będziemy próbować pobrać ten torrent do Vault przez {{.Count}} dzień, a gdy się uda, damy Ci znać.",
+        "few": "Będziemy próbować pobrać ten torrent do Vault przez {{.Count}} dni, a gdy się uda, damy Ci znać.",
+        "many": "Będziemy próbować pobrać ten torrent do Vault przez {{.Count}} dni, a gdy się uda, damy Ci znać.",
+        "other": "Będziemy próbować pobrać ten torrent do Vault przez {{.Count}} dnia, a gdy się uda, damy Ci znać."
     },
     "action.noPeers.wait.alt": "Albo spróbuj innego torrenta z większą liczbą seederów",
     "action.noPeers.wait.kept": "Vault już próbuje pobrać ten torrent. Gdy się uda, wyślemy Ci e-mail.",

@@ -277,7 +277,9 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 	unread.FreeCopy = nil
 	key := func(k string) func(lang string) string { return func(l string) string { return h.T(l, k) } }
 	tryDays := func(k string) func(lang string) string { return func(l string) string { return h.Tn(l, k, 7) } }
-	kept := func(l string) string { return h.Tp(l, "vault.reward.kept", "Keep", h.Tn(l, "vault.reward.days", 3)) }
+	terms := func(l string) string {
+		return h.Tp(l, "vault.reward.terms", "GB", 20, "Keep", h.Tn(l, "vault.reward.days", 3))
+	}
 	limit := func(size string) func(string) string {
 		return func(l string) string { return h.Tp(l, "vault.reward.limit", "GB", 20, "Size", size) }
 	}
@@ -298,11 +300,11 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 		act    string // "" is none
 		plan   string // "" is none
 	}{
-		{"try", onSale, account, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), kept}, alt, start, trial},
-		{"try, a guest", onSale, guest, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), kept}, alt, start, trial},
-		{"try, after the plan's trial", onSale, account, old, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), kept}, alt, start, price},
-		{"try, a swarm that sent something", onSale, account, nil, stats(copyCard(vault.ReasonTry, reward.StateAvailable)), waits, says{tryDays("action.noPeers.wait.free"), kept}, "action.noPeers.stats", start, trial},
-		{"try, nothing to sell", nothing, account, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), kept}, alt, start, ""},
+		{"try", onSale, account, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), terms}, alt, start, trial},
+		{"try, a guest", onSale, guest, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), terms}, alt, start, trial},
+		{"try, after the plan's trial", onSale, account, old, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), terms}, alt, start, price},
+		{"try, a swarm that sent something", onSale, account, nil, stats(copyCard(vault.ReasonTry, reward.StateAvailable)), waits, says{tryDays("action.noPeers.wait.free"), terms}, "action.noPeers.stats", start, trial},
+		{"try, nothing to sell", nothing, account, nil, copyCard(vault.ReasonTry, reward.StateAvailable), waits, says{tryDays("action.noPeers.wait.free"), terms}, alt, start, ""},
 		{"too big", onSale, account, nil, big, title, says{limit("21"), key(need)}, alt, off, trial},
 		{"too big, a guest", onSale, guest, nil, big, title, says{limit("21"), key(need)}, alt, off, trial},
 		{"too big for the plan as well", onSale, account, nil, huge, title, says{limit("260"), key(need)}, alt, off, bare},
@@ -317,11 +319,11 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 		// "We'll grab it when one shows up" is not said of a copy that is in.
 		{"in", onSale, account, nil, copyCard(vault.ReasonOwn, reward.StateActive), title, says{key("action.noPeers.wait.ready")}, alone, again, trial},
 		{"on a plan", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonTry}), title, says{tryDays("action.noPeers.wait.use")}, alt, start, ""},
-		{"on a plan, on its way", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StatePending}}), waits, says{key("action.noPeers.wait.kept")}, alone, again, ""},
+		{"on a plan, on its way", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StatePending}}), waits, says{key("vault.plan.kept")}, alone, again, ""},
 		{"on a plan, in", onSale, account, nil, member(&vault.Copy{Reason: vault.ReasonOwn, Status: &reward.Status{State: reward.StateActive}}), title, says{key("action.noPeers.wait.ready")}, alone, again, ""},
-		{"on a plan, unread", onSale, account, nil, member(nil), title, says{tryDays("action.noPeers.wait.use")}, alone, again, ""},
-		{"slow, try", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), kept}, "action.noPeers.stats", start, trial},
-		{"slow, try, a guest", onSale, guest, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), kept}, "action.noPeers.stats", start, trial},
+		{"on a plan, unread", onSale, account, nil, member(nil), title, says{key("action.noPeers.vaultUse")}, alone, again, ""},
+		{"slow, try", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), terms}, "action.noPeers.stats", start, trial},
+		{"slow, try, a guest", onSale, guest, nil, stats(because("slow", copyCard(vault.ReasonTry, reward.StateAvailable))), slow, says{tryDays("action.noPeers.wait.free"), terms}, "action.noPeers.stats", start, trial},
 		{"slow, too big", onSale, account, nil, stats(because("slow", big)), slow, says{limit("21"), key(need)}, "action.noPeers.stats", off, trial},
 		{"slow, used", onSale, account, old, stats(because("slow", copyCard(vault.ReasonUsed, reward.StateUsed))), slow, says{key(more)}, "action.noPeers.stats", off, price},
 		{"slow, used, nothing to sell", nothing, account, nil, stats(because("slow", copyCard(vault.ReasonUsed, reward.StateUsed))), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
@@ -329,7 +331,7 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 		{"slow, in", onSale, account, nil, stats(because("slow", copyCard(vault.ReasonOwn, reward.StateActive))), slow, says{key("action.noPeers.wait.ready")}, "action.noPeers.stats", again, trial},
 		{"slow, on a plan", onSale, account, nil, stats(because("slow", member(&vault.Copy{Reason: vault.ReasonTry}))), slow, says{tryDays("action.noPeers.wait.use")}, "action.noPeers.stats", start, ""},
 		{"slow, on a plan, unread", onSale, account, nil, stats(because("slow", member(nil))), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
-		{"timeout, try", onSale, account, nil, because("timeout", copyCard(vault.ReasonTry, reward.StateAvailable)), "action.noPeers.timeoutTitle", says{tryDays("action.noPeers.wait.free"), kept}, alt, start, trial},
+		{"timeout, try", onSale, account, nil, because("timeout", copyCard(vault.ReasonTry, reward.StateAvailable)), "action.noPeers.timeoutTitle", says{tryDays("action.noPeers.wait.free"), terms}, alt, start, trial},
 		{"timeout, used, nothing to sell", nothing, account, nil, because("timeout", copyCard(vault.ReasonUsed, reward.StateUsed)), "action.noPeers.timeoutTitle", says{key("action.noPeers.timeoutBody")}, "", again, ""},
 		{"refused, whatever the copy", onSale, account, nil, because("refused", copyCard(vault.ReasonTry, reward.StateAvailable)), "action.noPeers.refusedTitle", says{key("action.noPeers.refusedBody")}, "", "", ""},
 		{"slow, unread", onSale, account, nil, stats(NoPeersData{TierName: "free", Reason: "slow"}), slow, says{key("action.noPeers.slowBody")}, "action.noPeers.stats", again, ""},
@@ -370,6 +372,12 @@ func TestNoPeersCardSaysWhy(t *testing.T) {
 				}
 				says("the title", in, `<h3>(.*?)</h3>`, h.T(lang, c.title))
 				says("the text", in, `<p class="offer-card-text">(.*?)</p>`, strings.Join(text, " "))
+				// The Vault's layers exactly where the Vault is spoken of.
+				layers := 0
+				if strings.Contains(strings.Join(text, " "), "Vault") {
+					layers = 1
+				}
+				count(in, `<path d="M12 2 2 7l10 5 10-5z" />`, layers)
 				says("the hint", in, `<p class="offer-card-hint[^"]*">(.*?)</p>`, hint)
 
 				// The one main button, and the one way to try again.

@@ -743,9 +743,8 @@
         "one": "{{.Count}} gün",
         "other": "{{.Count}} gün"
     },
-    "vault.reward.lead": "Torrenti bulut depolama alanımıza indirip sana e-posta göndeririz. Seeder'lar kaybolsa bile dosyalar hemen açılır.",
+    "vault.reward.lead": "Torrenti Vault'a (bulut depolama alanımıza) indirip sana e-posta göndeririz. Seeder'lar kaybolsa bile dosyalar hemen açılır.",
     "vault.reward.terms": "Deneme indirmesi: en fazla {{.GB}} GB, {{.Keep}} saklanır.",
-    "vault.reward.kept": "Kopya {{.Keep}} saklanır.",
     "vault.reward.limit": "Deneme indirmesi en fazla {{.GB}} GB, bu torrent ise {{.Size}} GB.",
     "vault.reward.pending": "Deneme kopyası · günler, kopya hazır olunca başlar",
     "vault.reward.until": "Deneme kopyası · {{.Date}} tarihine kadar",
@@ -761,11 +760,15 @@
     "vault.plan.cached": "Bu torrent zaten önbellekte ve hemen açılır. Deneme indirmesini başka bir torrent için sakla; bunu saklamak için abonelik gerekir.",
     "vault.plan.needMore": "Vault'a (bulut depolama alanımıza) başka torrentler indirmek için abonelik gerekir.",
     "vault.plan.compare": "Planları karşılaştır",
-    "vault.plan.lead": "Torrenti indirip kendi depolama alanımızda saklarız. Seeder'lar kaybolsa bile dosyalar hemen açılır.",
     "vault.plan.takes": "{{.Size}} GB yer kaplar",
     "vault.plan.free": "{{.Free}} / {{.Total}} GB boş",
     "vault.plan.keeps": "Aboneliğin etkin olduğu sürece saklanır.",
+    "vault.plan.lead": "Torrenti Vault'a indirip hazır olduğunda sana haber veririz. Seeder'lar kaybolsa bile dosyalar hemen açılır.",
+    "vault.plan.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana haber veririz.",
+    "vault.plan.takeOut": "Vault'tan kaldır",
+    "vault.plan.takeOutConfirm": "Bu torrenti Vault'tan kaldırmak istediğine emin misin? Bu işlem geri alınamaz.",
     "vault.plan.freeze": "{{.Period}} sonra kaldırıp yer açabilirsin.",
+    "vault.plan.frozen": "Kopyayı {{.Period}} sonra Vault'tan kaldırabilirsin.",
     "vault.plan.short": "Yeterli yer yok: torrent {{.Size}} GB yer kaplıyor, Vault'ta ise {{.Free}} / {{.Total}} GB boş.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Vault'tan bir şey kaldır</a> ya da daha büyük bir plana geç: {{.GB}} GB alır.",
     "vault.plan.remove": "Yer açmak için <a href='{{.VaultURL}}' class='underline'>Vault'tan bir şey kaldır</a>.",
@@ -822,13 +825,13 @@
     "action.noPeers.altSearch": "veya daha fazla seeder'i olan başka bir torrent dene",
     "action.noPeers.altSearchAlone": "Daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.title": "Şu an seeder yok. Biri göründüğünde indireceğiz",
-    "action.noPeers.wait.use": {
-        "one": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz.",
-        "other": "Torrenti Vault'a kaydet, burada bekleme: {{.Count}} gün boyunca dener, indirdiğinde sana haber veririz."
-    },
     "action.noPeers.wait.free": {
         "one": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz.",
         "other": "Bu torrenti {{.Count}} gün boyunca Vault'a (bulut depolama alanımıza) indirmeyi deneriz, indirdiğimizde sana e-posta göndeririz."
+    },
+    "action.noPeers.wait.use": {
+        "one": "Bu torrenti {{.Count}} gün boyunca Vault'a indirmeyi deneriz, indirdiğimizde sana haber veririz.",
+        "other": "Bu torrenti {{.Count}} gün boyunca Vault'a indirmeyi deneriz, indirdiğimizde sana haber veririz."
     },
     "action.noPeers.wait.alt": "Ya da daha çok seeder'ı olan başka bir torrent dene",
     "action.noPeers.wait.kept": "Vault bu torrenti indirmeyi zaten deniyor. İndirdiğinde sana e-posta göndeririz.",

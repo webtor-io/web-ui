@@ -729,9 +729,8 @@
     "vault.reward.days": {
         "other": "{{.Count}} 天"
     },
-    "vault.reward.lead": "我们会把种子下载到我们的云存储，并给你发邮件。即使做种者消失，文件也能立即打开。",
+    "vault.reward.lead": "我们会把种子下载到 Vault（我们的云存储），并给你发邮件。即使做种者消失，文件也能立即打开。",
     "vault.reward.terms": "试用下载：最大 {{.GB}} GB，保留 {{.Keep}}。",
-    "vault.reward.kept": "副本保留 {{.Keep}}。",
     "vault.reward.limit": "试用下载最大 {{.GB}} GB，而此种子为 {{.Size}} GB。",
     "vault.reward.pending": "试用副本 · 下载完成后开始计算天数",
     "vault.reward.until": "试用副本 · 保留至 {{.Date}}",
@@ -746,11 +745,15 @@
     "vault.plan.cached": "这个种子已缓存，可立即打开。试用下载可以留给其他种子；要长期保存这个种子，需要订阅。",
     "vault.plan.needMore": "继续下载到 Vault（我们的云存储）需要订阅。",
     "vault.plan.compare": "比较套餐",
-    "vault.plan.lead": "我们会下载种子并保存在我们这里。即使做种者消失，文件也能立即打开。",
     "vault.plan.takes": "将占用 {{.Size}} GB",
     "vault.plan.free": "可用 {{.Free}} / {{.Total}} GB",
     "vault.plan.keeps": "订阅有效期间一直保留。",
+    "vault.plan.lead": "我们会把种子下载到 Vault，完成后通知你。即使做种者消失，文件也能立即打开。",
+    "vault.plan.kept": "Vault 已在尝试下载此种子，下载完成后我们会通知你。",
+    "vault.plan.takeOut": "从 Vault 中移除",
+    "vault.plan.takeOutConfirm": "确定要从 Vault 中移除此种子？此操作无法撤销。",
     "vault.plan.freeze": "{{.Period}}后可以移除，空间会随之释放。",
+    "vault.plan.frozen": "{{.Period}}后可以从 Vault 中移除此副本。",
     "vault.plan.short": "空间不足：种子将占用 {{.Size}} GB，而你的 Vault 可用空间为 {{.Free}} / {{.Total}} GB。",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>从 Vault 移除一些内容</a>，或选择更大的套餐：可容纳 {{.GB}} GB。",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>从 Vault 移除一些内容</a>以释放空间。",
@@ -807,11 +810,11 @@
     "action.noPeers.altSearch": "或尝试做种者更多的其他种子",
     "action.noPeers.altSearchAlone": "尝试做种者更多的其他种子",
     "action.noPeers.wait.title": "目前没有做种者，一旦出现我们就会下载",
-    "action.noPeers.wait.use": {
-        "other": "保存到 Vault 后无需在此等待：它会在 {{.Count}} 天内不断尝试，下载完成后我们会通知你。"
-    },
     "action.noPeers.wait.free": {
         "other": "我们会在 {{.Count}} 天内不断尝试把此种子下载到 Vault（我们的云存储），下载完成后给你发邮件。"
+    },
+    "action.noPeers.wait.use": {
+        "other": "我们会在 {{.Count}} 天内不断尝试把此种子下载到 Vault，下载完成后通知你。"
     },
     "action.noPeers.wait.alt": "或者试试做种者更多的其他种子",
     "action.noPeers.wait.kept": "Vault 已在尝试下载此种子，下载完成后我们会给你发邮件。",
