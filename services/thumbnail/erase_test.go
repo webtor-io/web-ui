@@ -260,8 +260,10 @@ func TestEraseWaitsForAStoreOfTheSameBytes(t *testing.T) {
 			eraseEnd = time.Now()
 		}()
 		wg.Wait()
-		if eraseEnd.Before(genEnd) {
-			t.Errorf("erase returned %v before generate", genEnd.Sub(eraseEnd))
+		// Generate gives the lock back a moment before it returns, so Erase
+		// may be first by microseconds; one that did not wait is by ~200 ms.
+		if d := genEnd.Sub(eraseEnd); d > 100*time.Millisecond {
+			t.Errorf("erase returned %v before generate", d)
 		}
 		if got := rowsOf(t, db, eraseT); len(got) != 1 {
 			t.Errorf("torrent rows %v, want one", got)
