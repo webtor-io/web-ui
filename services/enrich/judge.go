@@ -95,20 +95,27 @@ func (s *Enricher) link(ctx context.Context, run *resourceRun, l foundLink) erro
 	return nil
 }
 
-// judgedPath is the path the judge is asked about and its verdict stored
-// under: the end of an over-long one, for the file name is what is judged.
-// Whoever makes the torrent chooses the names, and a path of a few thousand
-// bytes does not fit the table's index. For a disc's stream it is the disc's
-// folder: asked about "/<Film> 2018/BDMV/STREAM/00000.m2ts", the judge took the
-// entry for the folder's and the file for another work.
+// judgedPath is the path a verdict is stored under and the judge asked about
+// (but see asked): the end of an over-long one, for the file name is what is
+// judged. Whoever makes the torrent chooses the names, and a path of a few
+// thousand bytes does not fit the table's index.
 func judgedPath(p string) string {
-	if own, _ := streamDisc(p); own != "" {
-		p = own
-	}
 	if over := len(p) - aiResolveMaxFilenameLen; over > 0 {
 		return strings.ToValidUTF8(p[over:], "") // the cut may split a letter
 	}
 	return p
+}
+
+// asked is the path the judge is told. For a disc's stream it is the disc's
+// folder, if the entry's year is in the name: of
+// "/<Film> 2018/BDMV/STREAM/00000.m2ts" the judge took the entry for the
+// folder's and the file for another work. Of a folder without the year it
+// believed any film of that title. The verdict stays under the file (key).
+func (l foundLink) asked() string {
+	if own, _ := streamDisc(l.path); own != "" && namesYear(l.path, l.md.Year) {
+		return judgedPath(own)
+	}
+	return judgedPath(l.path)
 }
 
 // unanswered settles a link the judge was not asked about or gave no
@@ -290,7 +297,7 @@ func (s *Enricher) judgeRound(db *pg.DB, hash string, run *resourceRun) {
 	}
 	var again []refused
 	err := eachLink(found, func(l foundLink) error {
-		v, err := s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, nil)
+		v, err := s.aiResolver.JudgeLink(ctx, l.asked(), l.ct, l.md, nil)
 		if err == nil && v != aem.VerdictRight && namesYear(l.path, l.md.Year) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -352,8 +359,10 @@ func (s *Enricher) settle(ctx context.Context, db *pg.DB, run *resourceRun, l fo
 }
 
 // judgeAgain asks about a refused link once more, now with the titles the
-// entry has in other countries: the file may have one of those. Without such
-// titles the first answer stands.
+// entry has in other countries: the file may have one of those. The entry is
+// told by the row's type: a mini-series in one file is named as a film is, and
+// was refused for being a series. With nothing new to tell the first answer
+// stands.
 func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdict) (aem.Verdict, error) {
 	for _, m := range s.mappers {
 		p, ok := m.(OtherTitlesProvider)
@@ -366,8 +375,10 @@ func (s *Enricher) judgeAgain(ctx context.Context, l foundLink, first aem.Verdic
 		if err != nil {
 			return 0, errors.Wrap(err, "other titles")
 		}
-		if len(titles) > 0 {
-			return s.aiResolver.JudgeLink(ctx, l.key().Path, l.ct, l.md, titles)
+		if len(titles) > 0 || l.md.Kind != "" && l.md.Kind != l.ct {
+			md := *l.md
+			md.Kind = ""
+			return s.aiResolver.JudgeLink(ctx, l.asked(), l.ct, &md, titles)
 		}
 	}
 	return first, nil

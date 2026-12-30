@@ -467,40 +467,43 @@ func TestEnrichJudgeOtherTitles(t *testing.T) {
 }
 
 // A disc's stream names nothing, so the judge is asked about the disc's folder,
-// and the year of the folder that names it earns the second look.
+// and the year of the folder that names it earns the second look. That one
+// tells the row's type: TMDB has a mini-series in one file as a series.
 func TestEnrichJudgeDisc(t *testing.T) {
 	const id, file, folder = "0000000000000000000000000000000000000000", "/Quiet Ferry 2001/Disc 1/VIDEO_TS/VTS_01_1.VOB", "/Quiet Ferry 2001/Disc 1"
 	year := int16(2001)
 	mapper := &knownAs{titleAwareMapper: titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{
 		"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &year, Kind: models.ContentTypeSeries}}},
-		titles: []string{"Quiet Ferry"}, kind: models.ContentTypeSeries}
+		kind: models.ContentTypeSeries}
 	ai := &judgeAI{answer: func(p string) (string, error) {
 		if !strings.HasPrefix(p, "File: "+folder+"\n") {
 			t.Errorf("asked %q", p)
 		}
-		return map[bool]string{true: "right", false: "wrong"}[strings.Contains(p, "\nOther titles: Quiet Ferry\n")], nil
+		return map[bool]string{true: "right", false: "wrong"}[strings.Contains(p, "\nEntry: film ")], nil
 	}}
 	enrich, e := judgeFixture(t, map[string][]string{id: {file}}, ai, mapper)
 	if got := enrich(id, "")[file]; got != judgedID || ai.calls() != 2 {
 		t.Errorf("linked %q after %d calls", got, ai.calls())
 	}
-	if got := storedVerdicts(t, e, id); got != folder+" "+judgedID+" 1 judge-model" {
+	if got := storedVerdicts(t, e, id); got != file+" "+judgedID+" 1 judge-model" {
 		t.Errorf("stored %q", got)
 	}
 }
 
-func TestJudgedPath(t *testing.T) {
+func TestAskedPath(t *testing.T) {
+	year := int16(2001)
 	for p, want := range map[string]string{
-		"/Quiet Ferry 2001/BDMV/STREAM/00001.m2ts":     "/Quiet Ferry 2001",
-		"/Quiet Ferry 2001/VIDEO_TS/VIDEO_TS.VOB":      "/Quiet Ferry 2001",
-		"/Quiet Ferry 2001/VTS_01_1.VOB":               "/Quiet Ferry 2001",
-		"/Saltmarrow Tide/Vol.2/BDMV/STREAM/00001.mkv": "/Saltmarrow Tide/Vol.2", // the number is the judge's to see
-		// A name of its own, a season's episode and a disc nothing names.
-		"/Quiet Ferry 2001/VIDEO_TS/Lamps of Gullhaven.avi": "", "/Quiet Ferry/BDMV/STREAM/Saltmarrow.Tide.S01E02.m2ts": "",
-		"/VIDEO_TS/VTS_01_1.VOB": "", "/Movies/VIDEO_TS/VTS_01_1.VOB": "", judgedMovie: "", "/Quiet Ferry/00001.m2ts": "",
+		"/Quiet Ferry 2001/BDMV/STREAM/00001.m2ts":          "/Quiet Ferry 2001",
+		"/Quiet Ferry 2001/VIDEO_TS/VIDEO_TS.VOB":           "/Quiet Ferry 2001",
+		"/Quiet Ferry 2001/VTS_01_1.VOB":                    "/Quiet Ferry 2001",
+		"/Saltmarrow Tide 2001/Vol.2/BDMV/STREAM/00001.mkv": "/Saltmarrow Tide 2001/Vol.2", // the number is the judge's to see
+		// Without the entry's year, a name of its own and a disc nothing names.
+		"/Quiet Ferry/VIDEO_TS/VTS_01_1.VOB": "", "/Quiet Ferry 1987/VIDEO_TS/VTS_01_1.VOB": "",
+		"/Quiet Ferry 2001/VIDEO_TS/Lamps of Gullhaven.avi": "", "/Quiet Ferry 2001/BDMV/STREAM/Saltmarrow.Tide.S01E02.m2ts": "",
+		"/VIDEO_TS/VTS_01_1.VOB": "", judgedMovie: "", "/Quiet Ferry 2001/00001.m2ts": "",
 	} {
-		if got := judgedPath(p); got != cmp.Or(want, p) {
-			t.Errorf("%s judged as %q", p, got)
+		if got := (foundLink{path: p, md: &models.VideoMetadata{Year: &year}}).asked(); got != cmp.Or(want, p) {
+			t.Errorf("%s asked as %q", p, got)
 		}
 	}
 }
