@@ -332,11 +332,15 @@ type knownAs struct {
 	titles []string
 	err    error
 	hang   bool
+	kind   models.ContentType // of the entry, if it matters
 	asked  atomic.Int32
 }
 
-func (k *knownAs) OtherTitles(ctx context.Context, _ string, _ models.ContentType) ([]string, error) {
+func (k *knownAs) OtherTitles(ctx context.Context, _ string, ct models.ContentType) ([]string, error) {
 	k.asked.Add(1)
+	if k.kind != "" && ct != k.kind {
+		return nil, errors.New("asked as another kind")
+	}
 	if at, ok := ctx.Deadline(); !ok || time.Until(at) > otherTitlesTimeout {
 		return nil, errors.New("a request without a limit of its own")
 	}
@@ -468,7 +472,8 @@ func TestEnrichJudgeDisc(t *testing.T) {
 	const id, file, folder = "0000000000000000000000000000000000000000", "/Quiet Ferry 2001/Disc 1/VIDEO_TS/VTS_01_1.VOB", "/Quiet Ferry 2001/Disc 1"
 	year := int16(2001)
 	mapper := &knownAs{titleAwareMapper: titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{
-		"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &year}}}, titles: []string{"Quiet Ferry"}}
+		"Quiet Ferry": {VideoID: judgedID, Title: "The Gullhaven Crossing", Year: &year, Kind: models.ContentTypeSeries}}},
+		titles: []string{"Quiet Ferry"}, kind: models.ContentTypeSeries}
 	ai := &judgeAI{answer: func(p string) (string, error) {
 		if !strings.HasPrefix(p, "File: "+folder+"\n") {
 			t.Errorf("asked %q", p)
