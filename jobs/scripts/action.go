@@ -297,7 +297,7 @@ type WarmupSettings struct {
 	// fetch a torrent nobody seeds, for the no-peers card's words. 0: the
 	// card says nothing about it.
 	VaultTryDays int
-	// FreeCopy is not a warm-up's either: what the no-seeders card says of the
+	// FreeCopy is not a warm-up's either: what the no-peers card says of the
 	// Vault to its viewer, nil when it cannot be read. A nil func where nobody
 	// is told: an embed, the control group, a deployment without Vault.
 	FreeCopy func(context.Context) *vault.Copy
@@ -1224,8 +1224,8 @@ type NoPeersData struct {
 	Own bool
 	// VaultTryDays: how long Vault keeps trying (WarmupSettings).
 	VaultTryDays int
-	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead swarm
-	// and a viewer of the treatment; nil otherwise.
+	// FreeCopy: WarmupSettings.FreeCopy's answer, asked only for a dead or a
+	// slow swarm and a viewer of the treatment; nil otherwise.
 	FreeCopy *vault.Copy
 	// Embed: the player on another site, which has none of the site's styles
 	// (embed.css), and where no copy can be taken: the control group's card.
@@ -1995,7 +1995,9 @@ func (s *ErrorWrapperScript) Run(ctx context.Context, j *job.Job) (err error) {
 			data.Bytes = helpers.Bytes(uint64(npe.Bytes))
 			data.ElapsedSec = int(npe.Elapsed.Round(time.Second).Seconds())
 		}
-		if s.freeCopy != nil && data.Reason == "dead" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
+		// Of a swarm that gives nothing or too little. A bare deadline may be a
+		// service of ours that did not answer, which Vault would not help.
+		if s.freeCopy != nil && isNoPeers && data.Reason != "refused" && s.vaultTryDays >= 1 && s.c.Arm != nextstep.ArmControl {
 			copyCtx, cancel := context.WithTimeout(ctx, freeCopyTimeout)
 			data.FreeCopy = s.freeCopy(copyCtx)
 			cancel()

@@ -303,11 +303,12 @@ the row under it, with the plan button on its left, "Got it", and "Try again"
 where the main button is another. The text says what stands in the way and what can be done
 about it; nothing sold is named by its tier.
 
-**What the `dead` card knows of its viewer** is `NoPeersData.FreeCopy`, a `vault.Copy`:
+**What the card knows of its viewer**, on a dead swarm and on a slow one (`slow`, `timeout`), is `NoPeersData.FreeCopy`, a `vault.Copy`:
 the reason (`vault.RewardReason`, the table in docs/rewards.md), the reward's state and
-the size. The wrapper reads it when it draws the card, a minute after the click, for 3 s
+the size. The wrapper reads it when it draws the card, a minute or more after the click, for 3 s
 at most (`WarmupSettings.FreeCopy`, set per start by `Jobs.Action`; `jobs/free_copy.go`),
-and for nothing else: not in control, in an embed, for another reason, nor under a day
+and for nothing else: not in control, in an embed, for `refused`, for a bare context
+deadline (it may be a service of ours that did not answer, and Vault would not help), nor under a day
 of `VAULT_RESOURCE_TRANSFER_TIMEOUT_PERIOD` (`WarmupSettings.VaultTryDays`, whole days).
 
 A free viewer, signed in or not. "Start" is `vault.startInBackground`, "Fetch in the
@@ -328,10 +329,18 @@ such button, no disabled "Start" and no word of a subscription: "try another tor
 "Try again" are left. What could not be read is a Warn, `failed to read the vault copy`.
 
 "We'll grab it when one shows up" is the title only where that is what happens: a free
-viewer's `try`, and a copy on its way.
+viewer's `try`, and a copy on its way, on a dead swarm.
+
+**A slow swarm's card** is the same table under its own title ("peers are there, but
+crawling", "still not enough data"), with the peers and the bytes for a hint. Vault has the
+time a viewer does not, so the torrent may well come. Where the copy was not read, or
+nothing is on sale and there is no trial copy to have, it keeps the text it had: the swarm
+sets the pace, and "Try again" is the main button. Its offers are counted apart from the
+dead swarm's: surface `slow-peers`, not `no-peers`, in the events, the log line and
+`/trial?from=`, and the plan button's event is `donate-vault`.
 
 **"Start" starts it.** The card's form posts `/vault/add` with `reward=1` and
-`surface=no-peers`, and the answer opens the Save to Vault window with the result. The
+`surface=no-peers` (`slow-peers` on a slow swarm), and the answer opens the Save to Vault window with the result. The
 dialog the card may be in is closed first: that one is modal, the window is not, so it
 would open underneath. The page signs every async request, so the form has no `_csrf`.
 
@@ -351,8 +360,8 @@ is of the viewer's own pledge on the torrent:
 | their pledge, on its way or in (`own`) | as a free viewer's, without the plan button |
 | no account, not a torrent (`vault.RewardTorrent`), or not read | what to do, and "Try again" |
 
-`slow`, `timeout` and `refused` in the treatment are the same frame with their own words:
-"Try again" is the main button, `refused` has none, and nothing is sold.
+`refused` in the treatment is the same frame with its own words: it has no main button, and
+nothing is sold.
 
 ## Tuning
 

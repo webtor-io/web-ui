@@ -101,7 +101,7 @@ var ErrUnavailable = errors.New("reward is not available")
 
 // Surfaces are the places that offer a reward: the closed set of the surface
 // property and log field.
-var Surfaces = []string{"modal", "no-peers", "grace"}
+var Surfaces = []string{"modal", "no-peers", "slow-peers", "grace"}
 
 // SurfaceOf bounds a client-supplied surface: one of Surfaces as is, anything
 // else "other".

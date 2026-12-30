@@ -10,11 +10,17 @@
 {{- $refused := eq $d.Reason "refused" }}
 {{- $why := "plan" }}{{ $size := 0.0 }}
 {{- with $d.FreeCopy }}{{ $why = .Reason }}{{ $size = .Required }}{{ end }}
-{{- $try := and $dead (eq $why "try") }}
-{{- $running := and $dead (eq $why "own") }}
+{{- /* The Vault is for a swarm that gives nothing or too little. Of a slow one
+       only with the viewer's copy read: else the card's own words are enough. */}}
+{{- $vault := or $dead (and $d.FreeCopy (not $refused)) }}
+{{- $from := "slow-peers" }}{{ if $dead }}{{ $from = "no-peers" }}{{ end }}
+{{- $try := and $vault (eq $why "try") }}
+{{- $running := and $vault (eq $why "own") }}
 {{- /* Nothing to sell: the refusals of a trial say nothing of the Vault. */}}
 {{- $plan := and $dead $free (vaultCTA (hadTrial .Claims) "no-peers" $size (or $try $running)) }}
+{{- if and $vault $free (not $dead) }}{{ $plan = vaultCTA (hadTrial .Claims) "slow-peers" $size (or $try $running) }}{{ end }}
 {{- $off := and $plan (not $try) (not $running) }}
+{{- $said := or $try $running $off }}
 {{- $retry := and $d.Endpoint (not $refused) }}
 <div class="offer-card mx-5 mt-1">
     <div class="offer-card-in">
@@ -27,10 +33,10 @@
             {{- else if or (and $try $free) (and $running (eq $d.FreeCopy.Status.State "pending")) }}{{ t $l "action.noPeers.wait.title" }}
             {{- else }}{{ t $l "action.noPeers.title" }}{{ end -}}
         </h3>
-        {{- if or (not $dead) $try $running $off (not $free) }}
+        {{- if or (not $dead) $said (not $free) }}
         <p class="offer-card-text">
-            {{- if eq $d.Reason "slow" }}{{ t $l "action.noPeers.slowBody" }}
-            {{- else if eq $d.Reason "timeout" }}{{ t $l "action.noPeers.timeoutBody" }}
+            {{- if and (eq $d.Reason "slow") (not $said) }}{{ t $l "action.noPeers.slowBody" }}
+            {{- else if and (eq $d.Reason "timeout") (not $said) }}{{ t $l "action.noPeers.timeoutBody" }}
             {{- else if and $refused $d.Own }}{{ t $l "action.noPeers.own.body" }}
             {{- else if $refused }}{{ t $l "action.noPeers.refusedBody" }}
             {{- else if and $running (eq $d.FreeCopy.Status.State "active") }}{{ t $l "action.noPeers.wait.ready" }}
@@ -49,7 +55,7 @@
         {{- else if not $try }}
         {{- if $retry }}{{ template "no-peers/retry" withContext . true }}{{ end }}
         {{- else if and $free (not (.User | hasAuth)) }}
-        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ signInURL $l "vault" (print "/" $d.ResourceID "?pledge-form=true&surface=no-peers") }}" {{ if not $d.FreeCopy.Private }}data-save-at-sign-in="{{ $d.ResourceID }}" data-save-to="vault" {{ end }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ template "vault/start-label" $l }}</a></div>
+        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ signInURL $l "vault" (print "/" $d.ResourceID "?pledge-form=true&surface=" $from) }}" {{ if not $d.FreeCopy.Private }}data-save-at-sign-in="{{ $d.ResourceID }}" data-save-to="vault" {{ end }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="{{ $from }}">{{ template "vault/start-label" $l }}</a></div>
         {{- else if and $free (not $d.FreeCopy.Private) }}
         {{- /* The answer is the page's Save to Vault window with the result, and
              would open under a dialog this card is in: closed first. The page
@@ -57,15 +63,15 @@
         <form class="offer-card-act" action="{{ langPath $l "/vault/add" }}" method="post" data-async-target="#pledge-modal" data-async-push-state="false" onsubmit="var d=this.closest('dialog');if(d)d.close()">
             <input type="hidden" name="resource_id" value="{{ $d.ResourceID }}" />
             <input type="hidden" name="reward" value="1" />
-            <input type="hidden" name="surface" value="no-peers" />
-            <button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers">{{ template "vault/start-label" $l }}</button>
+            <input type="hidden" name="surface" value="{{ $from }}" />
+            <button type="submit" class="btn btn-soft-cyan" data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="{{ $from }}">{{ template "vault/start-label" $l }}</button>
         </form>
         {{- else }}
         {{- /* The window asks first: on a plan it counts the points, for a
              private torrent it says what the download does. A page rendered
              before its viewer signed in, in another tab, has no window: the
              browser follows the link then (async.js leaves a target to it). */}}
-        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ langPath $l (print "/" $d.ResourceID) }}?pledge-form=true{{ if $free }}&amp;surface=no-peers{{ end }}" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" {{ if $free }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="no-peers"{{ else }}data-umami-event="vault-clicked" data-umami-event-location="no-peers"{{ end }}>{{ template "vault/start-label" $l }}</a></div>
+        <div class="offer-card-act"><a class="btn btn-soft-cyan" href="{{ langPath $l (print "/" $d.ResourceID) }}?pledge-form=true{{ if $free }}&amp;surface={{ $from }}{{ end }}" data-async-target="#pledge-modal" data-async-push-state="false" onclick="var d=this.closest('dialog');if(d)d.close();if(!document.getElementById('pledge-modal'))this.target='_top'" {{ if $free }}data-umami-event="reward-offer-click" data-umami-event-kind="vault" data-umami-event-surface="{{ $from }}"{{ else }}data-umami-event="vault-clicked" data-umami-event-location="no-peers"{{ end }}>{{ template "vault/start-label" $l }}</a></div>
         {{- end }}
         {{- if or (gt $d.Peers 0) (gt $d.BytesRaw 0) }}
         <p class="offer-card-hint tabular-nums">{{ tn $l "action.noPeers.stats" $d.Peers "Bytes" $d.Bytes "Peers" $d.Peers "Sec" $d.ElapsedSec }}</p>

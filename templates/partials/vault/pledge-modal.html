@@ -4,7 +4,7 @@
      one form at a time: after a removal both may be here. */}}
 {{ define "vault/pledge-modal" }}
 {{ if or .Data.VaultPledgeAddForm .Data.VaultPledgeRemoveForm }}
-{{- $framed := ne .Ctx.Arm "control" }}{{ with .Data.VaultPledgeAddForm }}{{ if eq .RewardSurface "no-peers" }}{{ $framed = true }}{{ end }}{{ end }}
+{{- $framed := ne .Ctx.Arm "control" }}{{ with .Data.VaultPledgeAddForm }}{{ if eq .RewardSurface "no-peers" "slow-peers" }}{{ $framed = true }}{{ end }}{{ end }}
 <dialog class="modal" open>
     {{ if $framed -}}
     {{ template "vault/pledge-modal/framed" . }}

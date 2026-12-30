@@ -30,7 +30,7 @@ type vaultReads interface {
 }
 
 // freeCopy is WarmupSettings.FreeCopy for one start. It is read when the card
-// is drawn, a minute after the click. What cannot be read is nil: the card is
+// is drawn, a minute or more after the click. What cannot be read is nil: the card is
 // then the one that says nothing of a trial.
 func (s *Jobs) freeCopy(c *web.Context, resourceID string) func(context.Context) *vault.Copy {
 	if s.vault == nil || c.Arm == nextstep.ArmControl {

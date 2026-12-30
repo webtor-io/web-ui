@@ -205,11 +205,11 @@ func (s *Handler) addReward(ctx context.Context, f *VaultPledgeAddForm, u *auth.
 	if surface != "" {
 		f.RewardSurface = reward.SurfaceOf(surface)
 	}
-	// Only an offer of the trial copy writes no-peers. The arm is a browser's,
+	// Only an offer of the trial copy writes these two. The arm is a browser's,
 	// and such a link may be opened in another one: the promise holds there
 	// too.
 	arm := nextstep.FromContext(ctx).Arm
-	if f.RewardSurface == "no-peers" {
+	if f.RewardSurface == "no-peers" || f.RewardSurface == "slow-peers" {
 		arm = nextstep.ArmTreatment
 	}
 	switch {

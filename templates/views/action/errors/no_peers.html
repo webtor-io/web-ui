@@ -100,7 +100,7 @@
         elapsed_s: {{ .Data.ElapsedSec }}
     });
     {{- if and $isFree .Data.FreeCopy }}{{ if eq .Data.FreeCopy.Reason "try" }}
-    window.umami.track('reward-offered', {kind: 'vault', surface: 'no-peers'});
+    window.umami.track('reward-offered', {kind: 'vault', surface: '{{ if eq .Data.Reason "dead" }}no-peers{{ else }}slow-peers{{ end }}'});
     {{- end }}{{ end }}
 })();
 </script>

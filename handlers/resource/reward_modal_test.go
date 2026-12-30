@@ -168,8 +168,8 @@ func TestPledgeFormSaysATrialCopyThatGoes(t *testing.T) {
 	}
 }
 
-// surface=no-peers is written only by an offer of the trial copy, and the arm is
-// a browser's: such a link opened in another browser still gets the offer, or
+// no-peers and slow-peers are written only by an offer of the trial copy, and the
+// arm is a browser's: such a link opened in another browser still gets the offer, or
 // is told why there is none, in the window of the offer. An account on a plan
 // gets the same window about its own space.
 func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
@@ -192,6 +192,7 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 		surface     string
 	}{
 		{name: "offered", query: noPeers, reason: vault.ReasonTry, surface: "no-peers"},
+		{name: "offered on a slow swarm", query: "&surface=slow-peers", reason: vault.ReasonTry, surface: "slow-peers"},
 		{name: "no surface", surface: "modal"},
 		{name: "an unknown surface", query: "&surface=x", surface: "other"},
 		{name: "spent", query: noPeers, set: spent, reason: vault.ReasonUsed, surface: "no-peers"},
@@ -231,7 +232,7 @@ func TestTheCardsPromiseSurvivesAnotherBrowser(t *testing.T) {
 			if f.Reason != c.reason || f.RewardSurface != c.surface {
 				t.Errorf("reason %q, surface %q; want %q, %q", f.Reason, f.RewardSurface, c.reason, c.surface)
 			}
-			promised := c.surface == "no-peers"
+			promised := c.surface == "no-peers" || c.surface == "slow-peers"
 			if out := renderModal(t, tpl, "en", &GetData{VaultPledgeAddForm: f}); (f.Space != nil) != promised || strings.Contains(out, "offer-card-in") != promised {
 				t.Errorf("in the offer's window: want %v:\n%s", promised, out)
 			}
