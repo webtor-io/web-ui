@@ -500,10 +500,12 @@ error (1 s of ours, then 1+2+4+8 s and 15 × 10 s of hls.js's), ~19 min from the
 min after it. A passthrough's timeouts, which went through our backoff every third request, get 20
 requests after the first fatal error instead of 60: ~7 min to the card, down from ~18 — not measured
 how often a passthrough waits that long and then plays. Status 0 (CORS, connection) is not retried by
-hls.js: the card after ~8 min of our backoff (1+2+4+8+16 s, then 15 × 30 s), as before. Not covered:
-the master's retries happen inside hls.js's loader and send no event (`xhr-loader.ts retry`), so a
-master answering 5xx for good still gets a whole cycle per attempt (the transcoder's 503 is not on the
-master; thp's is not measured).
+hls.js: the card after ~8 min of our backoff (1+2+4+8+16 s, then 15 × 30 s), as before. Not covered
+by the count: the master's retries happen inside hls.js's loader and send no event (`xhr-loader.ts
+retry`), so a master answering 5xx for good still gets a whole cycle per attempt (the transcoder's 503
+is not on the master; thp's is not measured). The viewer is not left with nothing meanwhile: before the
+first start a master pending for two minutes stops counting as progress, and the slow start says
+"Taking long to start" ~150 s in (`dead-player.js` `MANIFEST_WAIT_MS`, "A player that never starts").
 
 **Rounds, not requests.** An attempt is a round of failures, not one request's. A round opens with the
 first failure after our retry has gone (the fatal error stopped all of hls.js's loaders; our `startLoad`
@@ -807,7 +809,7 @@ the resume prompt's hold); the viewer's Play arms it again. Off at the first
 `playing` on a playing element (the hold leaves a `playing` on a paused one) or the clock moving
 past where the request found it; a pause disarms (not one the element takes with an error: Chrome
 sets the error and pauses in the same moment on an append failure before metadata), a hidden tab
-restarts the quiet, a restart a
+restarts the quiet (and its time is left out of the master's wait, below), a restart a
 guard has begun (`guard.done`), a player the stream restart has taken over (`stream-restart.js`
 `engaged`: its restart gone out, its card up or waiting — the old player stays on the page while the
 restarted job runs, and is not dead) or an element taken off the page ends it. Its verdict is read the
@@ -818,10 +820,10 @@ One `player-dead` per player, when any of three holds 30 s after the request:
 - **`why: quiet`** — nothing moved towards playback for 30 s. Progress is an answer or bytes, and
   a request still pending — never the asking itself: on a lost transcoder session (a rollout) every
   request gets a 404 and hls.js asks again for ever. So: no playlist request pending
-  (manifest always; video/audio playlist only before the first fragment is in — after that
-  hls.js polls a live playlist whatever the element does), no fragment in flight before its
-  headers or receiving bytes (`loader-restart.js` `loadProgress`/`loadWork` — a 4K segment at the
-  cap raises no event for minutes), no change of the element's buffered ranges or `readyState`,
+  (the manifest for its first two minutes, below; video/audio playlist only before the first fragment
+  is in — after that hls.js polls a live playlist whatever the element does), no fragment in flight
+  before its headers or receiving bytes (`loader-restart.js` `loadProgress`/`loadWork` — a 4K segment
+  at the cap raises no event for minutes), no change of the element's buffered ranges or `readyState`,
   no `progress`, and — without hls.js — no `networkState` LOADING without an error. An hls.js
   error is not progress (a retry is a new request, which counts); neither are `emptied`,
   `loadstart`, `durationchange` (a recovery fires them and does nothing else). An error ends
@@ -833,6 +835,22 @@ One `player-dead` per player, when any of three holds 30 s after the request:
   (any recovery: `load()`) restarts the clock.
 - **`why: recovering`** — 5 re-attachments (`emptied`) since the request and no start: on a muxed
   TS shape hls.js recovers ~1000 times a second.
+
+**A master nobody answers** (2026-12-30). hls.js asks for it again inside its loader, up to 100 times,
+with no event (`xhr-loader.ts retry`), so one `MANIFEST_LOADING` is all the watch hears, and until now
+the pending request counted as progress for ever: a viewer whose master never came was told nothing for
+as long as they stayed (4 minutes in the median, up to 44). It counts for `MANIFEST_WAIT_MS` (120 s) from
+that request — the time the tab was hidden left out, a new `MANIFEST_LOADING` (a session seek before the
+start, a new source) with its own two minutes — and the 30 s of quiet follow: `player-dead`
+`why: quiet` ~150 s in, "Taking long to start". Never "failed": 7 of 25 such viewers got the playlist
+after 3.5–15 minutes, so the load is not aborted, and `player-revived` takes the words back. Of ~2,250
+masters that did come, on both routes, one took over 60 s. What it costs: from the verdict on the stream
+restart and its card stand back until the player plays (`blocked`, above), so a master that ends in a
+404 or a give-up later than that changes nothing on the page — the slow start's card, with its Try
+again, is what the viewer has. Not covered: our own reload of a master whose failure was fatal (a
+connection error, `network-recovery.js`) is a new request with two minutes of its own — there the
+backoff's give-up card is what ends it; and native HLS, where the element's LOADING does not say what it
+waits for.
 
 `player-dead` carries the state it died in (`by: play|autoplay`, `paused`, `path`, `hls`, `err`, `rs`, `ns`, `inflight`, `got`,
 `recoveries`) and the start's audio class (`audio: none|aac51|dolby`, `passthrough.js`
@@ -1034,7 +1052,7 @@ presses stop and is flushed on teardown):
 | `vod-fallback` | `reason: vod_codecs`, `mime` | a stream nginx-vod served whose codecs the browser refused (hls.js's `bufferAddCodecError`/`manifestIncompatibleCodecsError`, fatal), given up to the transcoder (`vod-guard.js`; see "An MP4 whose audio nginx-vod cannot hand the browser"); `mime` the type the browser refused — since 2026-10-01 |
 | `hevc-fallback` | `reason`, `cls`, `path: mse\|native`, `audio` | a passthrough given up to the old route (see "Passthrough: errors and fallback"); `audio` the start's audio class, as in `stream-start` (since 2026-09-29): a failure of a Dolby session that nothing pinned on the audio is counted here |
 | `audio-fallback` | `reason`, `cls: dolby\|aac51`, `path: mse\|native`, `route`, `audio`, `by` | a file restarted without the multichannel audio its declaration made, on any route (see "Multichannel audio and the fallback"); never counted in `hevc-fallback`. `cls` is the class charged, `audio` the start's (they differ where the master names Dolby and the rendition in play is AAC 5.1); `by` what blamed the audio: `buffer` (its SourceBuffer's own append failed), `codec` (its codec refused), `message` (the element's MediaError message), `native` (the old route's native-HLS rule, nothing named) — since 2026-09-29 |
-| `player-dead` | `why: quiet\|error\|recovering`, `path: hlsjs\|native\|direct\|blob\|none`, `hls: on\|off\|none`, `route`, `audio`, `err`, `rs`, `ns`, `inflight`, `got: none\|playlist\|frags`, `recoveries`, `waited_s` | asked to play and not started 30 s on: nothing moving, an element error held, or a recovery loop (see "A player that never starts"); once per player |
+| `player-dead` | `why: quiet\|error\|recovering`, `path: hlsjs\|native\|direct\|blob\|none`, `hls: on\|off\|none`, `route`, `audio`, `err`, `rs`, `ns`, `inflight`, `got: none\|playlist\|frags`, `recoveries`, `waited_s` | asked to play and not started 30 s on: nothing moving, an element error held, or a recovery loop (see "A player that never starts"); once per player. Also a master nobody answered (`why: quiet`, `waited_s` ~150; added 2026-12-30: a small rise from its release is this rule, not a fault) |
 | `fragment-loop` | `type: main\|audio`, `sn`, `level`, `loads`, `fallback`, `route`, `cls`, `audio` | the same fragment loaded 6 times within 60 s (see "A fragment loaded again and again"); once per hls.js instance; `fallback` whether it gave a passthrough up to the old route — since 2026-09-30 |
 | `player-revived` | `path`, `route`, `audio`, `waited_s` (since the play request), `recoveries` | it played after a `player-dead`: the rule's error, count it against `player-dead`. `audio` on both is the start's audio class, as in `stream-start` (since 2026-09-30) |
 | `player-recover-restart` | `reason: 404\|403`, `status`, `via: load\|error-nonfatal\|seek`, `loader: video\|audio\|subtitle\|master` (hls.js only) | the stream restarted by itself after its transcoder session (or token) was gone; `error-nonfatal`: an answer hls.js would have asked again (see "Network errors and the stream restart") |

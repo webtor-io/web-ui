@@ -6127,9 +6127,10 @@ test('no audio token declared, no audio guard: the element gets the listeners it
 const tickBy = (t, ms, step = 2000) => { for (let d = 0; d < ms; d += step) t.mock.timers.tick(step); };
 // The mocked clock only around `fn`: the player's teardown (t.after) must
 // clear its intervals with the real clearInterval, or the ones made at mount
-// outlive the test and the process never exits.
+// outlive the test and the process never exits. It goes on from the real
+// time: the master is asked for at mount, before the clock is mocked.
 const mockClock = (t, fn) => {
-    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: 1000000 });
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
     try { fn(); } finally { t.mock.timers.reset(); }
 };
 test('a player asked to play that shows nothing sends player-dead, with its route', async (t) => {
@@ -7230,9 +7231,9 @@ const playAsked = (p) => {
 };
 const verdicts = (p) => p.events.filter((e) => e.name === 'player-dead' || e.name === 'player-revived');
 
-test('a manifest the server holds for a minute, or for 165 s: no player-dead while it is out; it answers, the film plays, nothing to revive', async (t) => {
+test('a manifest the server holds for a minute, or for two: no player-dead while it is out; it answers, the film plays, nothing to revive', async (t) => {
     const held = withHeldRequests(t);
-    for (const heldS of [60, 165]) {
+    for (const heldS of [60, 120]) {
         held.length = 0;
         const p = await mountPlayer(sessionPlayer);
         assert.deepEqual(held.map((r) => r.context.type), ['manifest'], 'loadSource asked for it at mount');
@@ -7248,6 +7249,31 @@ test('a manifest the server holds for a minute, or for 165 s: no player-dead whi
         assert.deepEqual(verdicts(p), [], `${heldS} s held`);
         destroyPlayer();
     }
+});
+
+// Past MANIFEST_WAIT_MS and the quiet the viewer is told -- a wait still, and
+// the request stays out: the 165 s master of 2026-10-19 plays, and takes the
+// words with it.
+test('a manifest held for 165 s: "taking long" on the pill, the request left alone; it plays after all, the pill goes', async (t) => {
+    const held = withHeldRequests(t);
+    const p = await cardPlayer('plain');
+    mockClock(t, () => {
+        playAsked(p);
+        tickBy(t, 165000);
+    });
+    await settle();
+    const ev = verdicts(p);
+    assert.deepEqual(ev.map((e) => [e.name, e.data.why]), [['player-dead', 'quiet']]);
+    assert.ok(Math.abs(ev[0].data.waited_s - 150) <= 2, `${ev[0].data.waited_s} s`);
+    assert.ok(slowPill(p), 'taking long');
+    assert.equal(failedPill(p), null, 'not failed');
+    assert.equal(held[0].stats.aborted, false, 'the load goes on');
+    answer(held[0], MASTER);
+    assert.deepEqual(held.map((r) => r.context.type), ['manifest', 'level'], 'parsed, and the level asked for');
+    p.video.dispatchEvent(new dom.window.Event('playing'));
+    await settle();
+    assert.deepEqual(verdicts(p).map((e) => e.name), ['player-dead', 'player-revived']);
+    assert.equal(slowPill(p), null, 'the pill gone');
 });
 
 // The other side: a watch bound before loadSource hears what is asked, it

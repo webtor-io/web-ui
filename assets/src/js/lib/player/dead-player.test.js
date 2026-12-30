@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Hls from 'hls.js';
-import { createDeadPlayerWatch, sourceKind, DEAD_AFTER_MS, CHECK_EVERY_MS, DEAD_EVENT, REVIVED_EVENT, RECOVERY_STORM, startVerdict } from './dead-player.js';
+import { createDeadPlayerWatch, sourceKind, DEAD_AFTER_MS, CHECK_EVERY_MS, MANIFEST_WAIT_MS, DEAD_EVENT, REVIVED_EVENT, RECOVERY_STORM, startVerdict } from './dead-player.js';
 
 // The element, as far as the watch reads it.
 function fakeVideo({ src = 'https://x.test/s/index.m3u8', route = '', decode, audioClass } = {}) {
@@ -64,11 +64,10 @@ function fakeDoc() {
 
 // A watch on a fake clock: advance(ms) runs the interval as the browser
 // would; `events` is what went to Umami.
-function setup({ video = fakeVideo(), hls = null, handled = () => false } = {}) {
+function setup({ video = fakeVideo(), hls = null, handled = () => false, doc = fakeDoc() } = {}) {
     let t = 1000000;
     let tick = null;
     const events = [];
-    const doc = fakeDoc();
     const ref = { hls };
     const watch = createDeadPlayerWatch({
         video, Hls, doc, handled,
@@ -134,6 +133,93 @@ test('the manifest held by the server is waiting, not dead; answered and then no
     s.advance(DEAD_AFTER_MS + CHECK_EVERY_MS);
     assert.equal(dead(s.events).length, 1);
     assert.equal(dead(s.events)[0].data.got, 'playlist');
+});
+
+// hls.js asks for a master again inside its loader, without an event: one
+// MANIFEST_LOADING is all the watch ever hears of a master nobody answers.
+// `before` runs on the watch ahead of the request.
+function askedForMaster({ doc, before = () => {} } = {}) {
+    const video = fakeVideo();
+    const hls = fakeHls(video);
+    const s = setup({ video, hls, doc });
+    before(s);
+    s.watch.bindHls(hls);
+    hls.trigger(Hls.Events.MANIFEST_LOADING);
+    s.video.play();
+    return { ...s, hls };
+}
+// The limit, then the quiet.
+const TOLD_MS = MANIFEST_WAIT_MS + DEAD_AFTER_MS;
+
+test('a master never answered: silent at 90 s, one player-dead at ~150 s, "slow"; it plays after all: revived', () => {
+    const s = askedForMaster();
+    s.advance(90000);
+    assert.equal(s.events.length, 0, '90 s: the server is being asked');
+    s.advance(TOLD_MS - 90000 - 2 * CHECK_EVERY_MS);
+    assert.equal(s.events.length, 0, 'not before the limit and the quiet');
+    s.advance(10 * 60000);
+    assert.equal(dead(s.events).length, 1);
+    const { why, waited_s, hls } = dead(s.events)[0].data;
+    assert.deepEqual([why, hls, startVerdict(why, true)], ['quiet', 'on', 'slow'], 'never "failed", a rescue included');
+    assert.ok(Math.abs(waited_s - 150) <= 2, `${waited_s} s`);
+    s.hls.trigger(Hls.Events.MANIFEST_LOADED);
+    s.video.fire('playing');
+    assert.deepEqual(s.events.map((e) => e.name), [DEAD_EVENT, REVIVED_EVENT]);
+});
+
+test('a master answered at 100 s, or past the limit at 140 s, is not dead', () => {
+    for (const ms of [100000, 140000]) {
+        const s = askedForMaster();
+        s.advance(ms);
+        s.hls.trigger(Hls.Events.MANIFEST_LOADED);
+        s.hls.trigger(Hls.Events.LEVEL_LOADING);
+        s.advance(60000);
+        s.video.fire('playing');
+        assert.deepEqual(s.events, [], `${ms} ms`);
+    }
+});
+
+// A session seek before the start loads the source again (session-seek.js).
+// hls.js drops the old source's playlist request without an event: it is
+// not waited for any more.
+test('a new master is waited for from its own request, and the old source\'s playlist no longer', () => {
+    const s = askedForMaster();
+    s.advance(100000);
+    s.hls.trigger(Hls.Events.MANIFEST_LOADED);
+    s.hls.trigger(Hls.Events.LEVEL_LOADING);
+    s.hls.trigger(Hls.Events.AUDIO_TRACK_LOADING);
+    s.hls.trigger(Hls.Events.MANIFEST_LOADING);
+    s.advance(TOLD_MS - 2 * CHECK_EVERY_MS);
+    assert.equal(s.events.length, 0, 'the new request\'s own 150 s');
+    s.advance(2 * CHECK_EVERY_MS);
+    assert.equal(dead(s.events).length, 1);
+});
+
+test('the wait for the master leaves the hidden time out', () => {
+    const s = askedForMaster();
+    s.advance(60000);
+    s.doc.setHidden(true);
+    s.advance(10 * 60000);
+    s.doc.setHidden(false);
+    s.advance(TOLD_MS - 60000 - 2 * CHECK_EVERY_MS);
+    assert.equal(s.events.length, 0, '60 s seen before, and the rest of the 150 after');
+    s.advance(2 * CHECK_EVERY_MS);
+    assert.equal(dead(s.events).length, 1);
+});
+
+test('a master asked for in a hidden tab is waited for from when it is visible', () => {
+    // Mounted there, or hidden a minute before the request.
+    const mounted = fakeDoc();
+    mounted.hidden = true;
+    const before = (s) => { s.doc.setHidden(true); s.advance(60000); };
+    for (const s of [askedForMaster({ doc: mounted }), askedForMaster({ before })]) {
+        s.advance(10 * 60000);
+        s.doc.setHidden(false);
+        s.advance(TOLD_MS - 2 * CHECK_EVERY_MS);
+        assert.equal(s.events.length, 0);
+        s.advance(2 * CHECK_EVERY_MS);
+        assert.equal(dead(s.events).length, 1);
+    }
 });
 
 test('before the first fragment, playlist reloads are hls.js waiting for the first segment', () => {
@@ -346,17 +432,14 @@ test('dispose lets go of the element and of hls.js', () => {
 
 // hls-manager.js createHls hands the instance over before its loadSource,
 // which asks for the manifest at once (Player.wiring.test.js has the player).
+// Three times the quiet, short of MANIFEST_WAIT_MS: heard, not taken for
+// nothing pending.
 test('bound before loadSource: the manifest it asks for is waiting; after dispose nothing is bound', () => {
-    const video = fakeVideo();
-    const hls = fakeHls(video);
-    const s = setup({ video, hls });
-    s.watch.bindHls(hls);
-    hls.trigger(Hls.Events.MANIFEST_LOADING);
-    s.video.play();
-    s.advance(3 * 60000);
+    const s = askedForMaster();
+    s.advance(3 * DEAD_AFTER_MS);
     assert.equal(dead(s.events).length, 0);
     s.watch.dispose();
-    const next = fakeHls(video);
+    const next = fakeHls(s.video);
     s.watch.bindHls(next);
     assert.equal(next.listeners(), 0);
 });

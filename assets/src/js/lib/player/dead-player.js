@@ -15,7 +15,11 @@
 //   - a playlist or a fragment request pending: the server is being asked;
 //     and an answer, or bytes. Not the asking itself, nor an hls.js error:
 //     on a lost transcoder session (a rollout) every request gets a 404 and
-//     hls.js asks again for ever, which is no progress at all;
+//     hls.js asks again for ever, which is no progress at all. A pending
+//     master counts only for its first MANIFEST_WAIT_MS: hls.js asks for it
+//     again inside its loader (xhr-loader.ts retry), up to 100 times and
+//     with no event, so a viewer whose master nobody answered was told
+//     nothing for as long as they stayed (up to 44 min);
 //   - a fragment in flight before its headers or receiving bytes
 //     (loader-restart.js loadProgress/loadWork: a 4K segment at the viewer's
 //     cap may take minutes and raises no event while it arrives);
@@ -52,7 +56,8 @@
 //
 // Not watched: a paused player (the resume prompt, the grace hold, the
 // viewer), a hidden tab (throttled, may load nothing: the quiet counts from
-// when it is visible again), a restart a guard has begun (passthrough.js:
+// when it is visible again, and the master's wait leaves the hidden time
+// out), a restart a guard has begun (passthrough.js:
 // counted as hevc-/audio-fallback), an element taken off the page, and
 // everything after the first start (stall-watch.js, loader-restart.js). No
 // timer outlives the report: the revival is heard from the element.
@@ -64,6 +69,11 @@ export const DEAD_EVENT = 'player-dead';
 export const REVIVED_EVENT = 'player-revived';
 export const DEAD_AFTER_MS = 30000;
 export const CHECK_EVERY_MS = 2000;
+// How long a master playlist request counts as waiting on the server; the
+// quiet follows it, so the viewer hears of it ~150 s in. "Slow", not
+// "failed": more than a quarter of such masters came after all, 3.5-15 min
+// on, and the load goes on.
+export const MANIFEST_WAIT_MS = 120000;
 // The clock this far past where the request found it: playing, `playing` seen
 // or not (it may have gone by before the watch began).
 export const STARTED_ADVANCE_S = 0.5;
@@ -131,6 +141,9 @@ export function createDeadPlayerWatch({ video, getHls = () => null, Hls = null, 
     let bound = null;
     // Requests hls.js has out: the manifest, the video and the audio playlist.
     const waiting = { manifest: false, level: false, audio: false };
+    // When the manifest was asked for, the hidden time since left out.
+    let manifestAt = 0;
+    let hiddenAt = doc.hidden ? now() : null;
     let fragIn = false;
     // The element's MediaError since (a check saw it; a reset ends it), and
     // the re-attachments since the play request.
@@ -142,7 +155,13 @@ export function createDeadPlayerWatch({ video, getHls = () => null, Hls = null, 
     // in; after that only for the manifest (a new start: a session seek).
     const counts = (k) => k === 'manifest' || !fragIn;
     const ask = (k) => () => {
-        if (k === 'manifest') fragIn = false;
+        if (k === 'manifest') {
+            fragIn = false;
+            // loadSource drops the old source's requests without an event.
+            waiting.level = false;
+            waiting.audio = false;
+            manifestAt = now();
+        }
         waiting[k] = true;
     };
     const answer = (k) => () => {
@@ -159,7 +178,13 @@ export function createDeadPlayerWatch({ video, getHls = () => null, Hls = null, 
         else if (d.startsWith('audioTrack')) waiting.audio = false;
     };
     const onFrag = () => { fragIn = true; touch(); };
-    const onServer = () => waiting.manifest || ((waiting.level || waiting.audio) && !fragIn);
+    const onServer = () => (waiting.manifest && now() - manifestAt < MANIFEST_WAIT_MS)
+        || ((waiting.level || waiting.audio) && !fragIn);
+    const onVisibility = () => {
+        if (!doc.hidden && hiddenAt !== null) manifestAt += now() - Math.max(hiddenAt, manifestAt);
+        hiddenAt = doc.hidden ? now() : null;
+        touch();
+    };
     const listeners = [
         [E.MANIFEST_LOADING, ask('manifest')], [E.MANIFEST_LOADED, answer('manifest')],
         [E.LEVEL_LOADING, ask('level')], [E.LEVEL_LOADED, answer('level')],
@@ -197,7 +222,7 @@ export function createDeadPlayerWatch({ video, getHls = () => null, Hls = null, 
         video.removeEventListener('timeupdate', onTime);
         video.removeEventListener('emptied', onEmptied);
         for (const ev of ELEMENT_ACTIVITY) video.removeEventListener(ev, touch);
-        doc.removeEventListener('visibilitychange', touch);
+        doc.removeEventListener('visibilitychange', onVisibility);
     };
 
     const state = (t, why) => {
@@ -345,7 +370,7 @@ export function createDeadPlayerWatch({ video, getHls = () => null, Hls = null, 
     video.addEventListener('timeupdate', onTime);
     video.addEventListener('emptied', onEmptied);
     for (const ev of ELEMENT_ACTIVITY) video.addEventListener(ev, touch);
-    doc.addEventListener('visibilitychange', touch);
+    doc.addEventListener('visibilitychange', onVisibility);
     // Autoplay may have asked before the player mounted; or it is in the
     // markup and will ask once there is data.
     if (!safe(() => video.paused, true)) onPlay();
