@@ -5,7 +5,7 @@
      the lower row: the first form of the window is the one that starts
      (lib/saveAtSignIn.js). */}}
 {{ define "vault/pledge-modal/framed" -}}
-<div class="offer-card modal-box bg-w-surface border border-w-line rounded-2xl p-4 max-w-[34rem]">
+<div class="offer-card modal-box bg-w-surface border border-w-line rounded-2xl p-4 max-w-[42rem]">
     {{- if .Data.VaultPledgeRemoveForm }}
     {{ template "vault/pledge-modal/card-remove" withContext .Ctx .Data.VaultPledgeRemoveForm }}
     {{- else }}
@@ -17,6 +17,7 @@
 {{ define "vault/pledge-modal/card" }}
 {{- $l := .Ctx.Lang }}{{ $d := .Data }}
 {{- $own := eq $d.Reason "own" }}
+{{- $in := or $d.Vaulted (and $own (ne $d.Reward.State "pending")) }}
 {{- $file := or (uploadOwned $d.ResourceID) $d.Link }}
 {{- $show := "short" }}
 {{- if eq $d.Status "success" }}{{ $show = "saved" }}
@@ -28,10 +29,22 @@
 {{- else if $d.Reason }}{{ $show = "plan" }}{{ end }}
 <div class="offer-card-in"{{ if eq $show "try" }} data-umami-impression="reward-offered" data-umami-impression-kind="vault" data-umami-impression-surface="modal" data-impression-scope="visit"{{ end }}>
     {{ template "icons" "vault" }}
-    <h3>{{ t $l "vault.keepAvailable" }}</h3>
+    <h3>{{ if ne $show "saved" }}{{ t $l "vault.keepAvailable" }}{{ else if $in }}{{ t $l "vault.supporting" }}{{ else }}{{ t $l "link.vaultCopying" }}{{ end }}</h3>
     <div class="offer-card-text">
         {{- if eq $show "saved" }}
-        {{ template "vault/pledge-modal/saved-text" . }}
+        {{- if and $in (not $own) }}
+        <p>{{ t $l "vault.alreadyStored" }}</p>
+        {{- else if and $file (not $in) }}
+        <p>{{ t $l "vault.pledgeSuccess" }}</p>
+        {{- else if not $in }}
+        <p>{{ t $l "action.noPeers.wait.kept" }}</p>
+        {{- end }}
+        {{- if $own }}{{ template "vault/pledge-modal/reward-line" . }}{{ end }}
+        {{- if uploadOwned $d.ResourceID }}
+        <p class="mt-3 text-xs">{{ t $l "vault.uploadNotice" }}</p>
+        {{- else if $d.FrozenFor }}
+        <p class="mt-3 text-xs">{{ tp $l "vault.plan.frozen" "Period" (duration $l $d.FrozenFor) }}</p>
+        {{- end }}
         {{- else if eq $show "error" }}
         <p>{{ t $l "vault.error" }}</p>
         {{- with $d.ErrKey }}
@@ -50,7 +63,7 @@
         {{- if $d.Link }}
         <p>{{ t $l "link.vaultPledge" }}</p>
         {{- else if not $file }}
-        <p>{{ t $l "vault.plan.lead" }}</p>
+        <p>{{ t $l "vault.reward.lead" }}</p>
         {{- else if $d.UploadIncomplete }}
         <p>{{ t $l "vault.uploadIncomplete" }}</p>
         {{- end }}
@@ -116,10 +129,10 @@
     <a class="btn btn-ghost border border-w-line offer-card-plan" href="{{ langPath $l "/donate" }}" data-async-target="main" data-umami-event="vault-upgrade-clicked">{{ t $l "vault.plan.compare" }}</a>
     {{- end }}
     <form method="dialog">
-        {{- if eq $show "saved" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-confirmed">{{ t $l "vault.gotIt" }}</button>
-        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-error-confirmed">{{ t $l "vault.ok" }}</button>
-        {{- else if eq $show "empty" }}<button class="btn btn-ghost text-w-sub">{{ t $l "vault.ok" }}</button>
-        {{- else }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-cancelled">{{ t $l "vault.cancel" }}</button>{{ end -}}
+        {{- if eq $show "saved" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-confirmed">{{ t $l "action.noPeers.gotIt" }}</button>
+        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-error-confirmed">{{ t $l "action.noPeers.gotIt" }}</button>
+        {{- else if eq $show "empty" }}<button class="btn btn-ghost text-w-sub">{{ t $l "action.noPeers.gotIt" }}</button>
+        {{- else }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-cancelled">{{ t $l "action.noPeers.gotIt" }}</button>{{ end -}}
     </form>
     {{- if and (eq $show "saved") (not $d.FrozenFor) (not (uploadOwned $d.ResourceID)) }}
     <form method="get" action="{{ langPath $l .Ctx.Path }}" data-async-target="#pledge-modal" data-async-push-state="false">
@@ -168,7 +181,7 @@
         {{- else if eq $show "upload" }}
         <p>{{ t $l "vault.uploadNotice" }}</p>
         {{- else if eq $show "frozen" }}
-        {{ template "vault/pledge-modal/frozen-for" . }}
+        <p>{{ tp $l "vault.plan.frozen" "Period" (duration $l $d.FrozenFor) }}</p>
         {{- else }}
         <p>{{ t $l "vault.removeConfirm" }}</p>
         {{- end }}
@@ -184,8 +197,8 @@
 <div class="offer-card-foot">
     <form method="dialog">
         {{- if eq $show "ask" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-remove-cancelled">{{ t $l "vault.cancel" }}</button>
-        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-remove-error-confirmed">{{ t $l "vault.ok" }}</button>
-        {{- else }}<button class="btn btn-ghost text-w-sub"{{ if ne $show "upload" }} data-umami-event="{{ if eq $show "success" }}vault-pledge-remove-success-confirmed{{ else }}vault-pledge-frozen-acknowledged{{ end }}"{{ end }}>{{ t $l "vault.gotIt" }}</button>{{ end -}}
+        {{- else if eq $show "error" }}<button class="btn btn-ghost text-w-sub" data-umami-event="vault-pledge-remove-error-confirmed">{{ t $l "action.noPeers.gotIt" }}</button>
+        {{- else }}<button class="btn btn-ghost text-w-sub"{{ if ne $show "upload" }} data-umami-event="{{ if eq $show "success" }}vault-pledge-remove-success-confirmed{{ else }}vault-pledge-frozen-acknowledged{{ end }}"{{ end }}>{{ t $l "action.noPeers.gotIt" }}</button>{{ end -}}
     </form>
 </div>
 {{- if eq $show "success" }}

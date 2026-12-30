@@ -454,7 +454,7 @@ func checkFace(t *testing.T, name, out string, has, hasNot []string) {
 // cyan, with nothing of the old box; the control group's has none of the frame.
 // The words are there in every language.
 func TestVaultWindowFrame(t *testing.T) {
-	tpl := rewardModal(t)
+	tpl, words := rewardModal(t), i18n.NewHelper(i18n.New(os.DirFS("../../locales")))
 	old := []string{"<table", "bg-w-card", `btn-soft"`, `btn-soft `, "w-pink", "modal-action"}
 	for _, f := range windowFaces() {
 		for _, lang := range allLangs {
@@ -467,6 +467,15 @@ func TestVaultWindowFrame(t *testing.T) {
 			}
 			if in := out[strings.Index(out, "offer-card-in"):]; strings.Index(in, "<svg") > strings.Index(in, "<h3>") {
 				t.Errorf("%s: no icon before the title", name)
+			}
+			// One word closes any of them, the no-seeders card's own, but for the
+			// question whether to remove.
+			closes := "action.noPeers.gotIt"
+			if f.name == "remove" {
+				closes = "vault.cancel"
+			}
+			if foot := out[strings.Index(out, `<form method="dialog">`):]; !strings.Contains(foot[:strings.Index(foot, "</form>")], ">"+template.HTMLEscapeString(words.T(lang, closes))+"</button>") {
+				t.Errorf("%s: closed by another word than %s:\n%s", name, closes, foot)
 			}
 			checkFace(t, name, out, nil, append([]string{"<no value>", "{{", ">vault.", ">action.", ">error.", ".."}, old...))
 		}
@@ -494,7 +503,7 @@ func TestVaultModalSaysWhy(t *testing.T) {
 		trial    = "250" + nb + "ГБ в Vault" + nb + "— 7" + nb + "дней" + nb + "бесплатно"
 		need     = "Для загрузки в Vault (наше облачное хранилище) нужна подписка."
 		more     = "Для дальнейшей загрузки в Vault (наше облачное хранилище) нужна подписка."
-		lead     = "Загрузим торрент в наше облачное хранилище и пришлём письмо. Файлы будут открываться сразу, даже если сиды пропадут. Пробная загрузка — до 20" + nb + "ГБ, хранится 7" + nb + "дней."
+		lead     = "Загрузим торрент в Vault (наше облачное хранилище) и пришлём письмо. Файлы будут открываться сразу, даже если сиды пропадут. Пробная загрузка — до 20" + nb + "ГБ, хранится 7" + nb + "дней."
 	)
 	tpl := rewardModal(t)
 	for name, c := range map[string]struct{ has, hasNot []string }{
@@ -516,8 +525,8 @@ func TestVaultModalSaysWhy(t *testing.T) {
 			planFill + trialURL, trial}, []string{need}},
 		"cached, no trial":             {[]string{need}, []string{"в кэше"}},
 		"cached, no size in the terms": {[]string{need}, []string{"в кэше"}},
-		"own, on its way":              {[]string{"Vault уже пробует", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
-		"own, in":                      {[]string{`Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
+		"own, on its way":              {[]string{">Сохраняем копию в Vault</h3>", "Мы уже загружаем этот торрент в Vault.", "Пробная копия · срок пойдёт", planLine + trialURL, modalScript, removeAsk}, []string{storeForm[8:]}},
+		"own, in":                      {[]string{">Сохранено в Vault</h3>", `Пробная копия · до <time datetime="2026-12-27T15:04:00Z" data-localize-date="date"`, planLine + trialURL}, []string{"останется доступным"}},
 	} {
 		out := face(t, tpl, "ru", name)
 		off := !strings.HasPrefix(name, "try") && !strings.HasPrefix(name, "own")
@@ -563,7 +572,7 @@ func TestVaultModalForAMember(t *testing.T) {
 	compare := `<a class="btn btn-ghost border border-w-line offer-card-plan" href="/ru/donate" data-async-target="main" data-umami-event="vault-upgrade-clicked">Сравнить тарифы</a>`
 	tpl := rewardModal(t)
 	for name, c := range map[string]struct{ has, hasNot []string }{
-		"room": {[]string{"Скачаем торрент и сохраним у нас.", "Займёт 34" + nb + "ГБ", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), keeps + " " + freeze, `/ru/vault/add"`, start,
+		"room": {[]string{">Сохранить в Vault</h3>", "Загрузим торрент в Vault (наше облачное хранилище) и пришлём письмо.", "Займёт 34" + nb + "ГБ", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), keeps + " " + freeze, `/ru/vault/add"`, start,
 			`<button type="submit" class="btn btn-soft-cyan" data-umami-event="vault-store-confirmed" data-umami-event-stored="0">`},
 			[]string{" disabled", "Vault Points", "Сравнить", `name="reward"`, "трекера"}},
 		"room, private": {[]string{"При сохранении весь торрент", `/ru/vault/add"`}, nil},
@@ -573,17 +582,17 @@ func TestVaultModalForAMember(t *testing.T) {
 		"no room, the largest plan":   {[]string{remove + ", чтобы освободить место.", windowAct}, []string{"Сравнить", "побольше"}},
 		"no room anywhere":            {[]string{"торрент займёт 1100" + nb + "ГБ", windowAct}, []string{"Сравнить", "побольше", "Уберите"}},
 		"unlimited":                   {[]string{"Займёт 103" + nb + "ГБ", `/ru/vault/add"`, keeps}, []string{"свободно", "bg-w-muted", " disabled"}},
-		"an upload":                   {[]string{"Не все файлы загрузились до конца.", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), "После сохранения добавлять", stored}, []string{"Скачаем торрент", freeze, start}},
+		"an upload":                   {[]string{"Не все файлы загрузились до конца.", "свободно 181 из 250" + nb + "ГБ", bar("27", "13"), "После сохранения добавлять", stored}, []string{"Загрузим торрент", freeze, start}},
 		"an upload, no room":          {[]string{"недостаточно Vault Points", "Займёт 34" + nb + "ГБ", bar("95", "0"), remove, `disabled>Сохранить в Vault</button>`}, []string{"Не хватает места", start}},
-		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, stored}, []string{"Скачаем торрент", start}},
+		"a link":                      {[]string{"Копия в Vault: ", "Займёт 34" + nb + "ГБ", freeze, stored}, []string{"Загрузим торрент", start}},
 		"an empty upload":             {[]string{"сохранять нечего"}, []string{"/vault/add", "btn-soft-cyan"}},
-		"saved now":                   {[]string{"Файлы отправлены в Vault", freezeNote, "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk}},
-		"saved":                       {[]string{"Это уже в Vault", removeAsk, "vault-pledge-confirmed"}, []string{freezeNote}},
-		"an upload, saved":            {[]string{"data-upload-delete", "После сохранения добавлять"}, []string{removeAsk}},
+		"saved now":                   {[]string{">Сохраняем копию в Vault</h3>", "Мы уже загружаем этот торрент в Vault.", "Через 13" + nb + "ч" + nb + "20" + nb + "мин можно будет убрать из Vault.", "vault-pledge-confirmed", `querySelector("#pledge-button").reload()`}, []string{removeAsk, freezeNote, "Вклад"}},
+		"saved":                       {[]string{">Сохранено в Vault</h3>", "Это уже в Vault", removeAsk, "vault-pledge-confirmed"}, []string{freezeNote}},
+		"an upload, saved":            {[]string{">Сохраняем копию в Vault</h3>", "Файлы отправлены в Vault", "data-upload-delete", "После сохранения добавлять"}, []string{removeAsk}},
 		"refused":                     {[]string{"не удалось сохранить в Vault из-за ошибки", "недостаточно Vault Points", "vault-pledge-error-confirmed"}, []string{"/vault/add", "vault-private-refused-shown"}},
 		"refused, private":            {[]string{`data-umami-impression="vault-private-refused-shown" data-umami-impression-code="private_torrent" data-umami-impression-reason="no_record"`, modalScript}, nil},
 		"remove":                      {[]string{"Вы уверены", `/ru/vault/remove"`, "vault-pledge-remove-confirmed", "vault-pledge-remove-cancelled"}, []string{"/vault/add"}},
-		"remove, frozen":              {[]string{"Вклад заморожен ещё на 13", "vault-pledge-frozen-acknowledged"}, []string{"/vault/remove"}},
+		"remove, frozen":              {[]string{"Через 13" + nb + "ч" + nb + "20" + nb + "мин можно будет убрать из Vault.", "vault-pledge-frozen-acknowledged"}, []string{"/vault/remove"}},
 		"remove, an upload":           {[]string{"После сохранения добавлять"}, []string{"/vault/remove", "vault-pledge-"}},
 		"removed":                     {[]string{"Торрент убран из Vault", "vault-pledge-remove-success-confirmed", `querySelector("#pledge-button").reload()`}, []string{"/vault/remove"}},
 		"not removed":                 {[]string{"не удалось убрать из Vault из-за ошибки", "vault-pledge-remove-error-confirmed"}, []string{"/vault/remove", ".reload()"}},

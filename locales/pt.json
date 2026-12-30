@@ -746,9 +746,8 @@
         "many": "{{.Count}} dias",
         "other": "{{.Count}} dias"
     },
-    "vault.reward.lead": "Vamos baixar o torrent no nosso armazenamento em nuvem e enviar um e-mail para você. Os arquivos vão abrir na hora, mesmo que os seeders sumam.",
+    "vault.reward.lead": "Vamos baixar o torrent no Vault (nosso armazenamento em nuvem) e enviar um e-mail para você. Os arquivos vão abrir na hora, mesmo que os seeders sumam.",
     "vault.reward.terms": "Download de teste: até {{.GB}} GB, fica salvo por {{.Keep}}.",
-    "vault.reward.kept": "A cópia fica salva por {{.Keep}}.",
     "vault.reward.limit": "O download de teste vai até {{.GB}} GB, e este torrent tem {{.Size}} GB.",
     "vault.reward.pending": "Cópia de teste · os dias contam a partir do momento em que ela estiver pronta",
     "vault.reward.until": "Cópia de teste · até {{.Date}}",
@@ -765,11 +764,11 @@
     "vault.plan.cached": "Este torrent já está em cache e abre na hora. Guarde o download de teste para outro; para manter este salvo, você precisa de uma assinatura.",
     "vault.plan.needMore": "Para baixar mais torrents no Vault (nosso armazenamento em nuvem), você precisa de uma assinatura.",
     "vault.plan.compare": "Comparar planos",
-    "vault.plan.lead": "Vamos baixar o torrent e guardá-lo com a gente. Os arquivos vão abrir na hora, mesmo que os seeders sumam.",
     "vault.plan.takes": "Vai ocupar {{.Size}} GB",
     "vault.plan.free": "{{.Free}} de {{.Total}} GB livres",
     "vault.plan.keeps": "Fica salvo enquanto sua assinatura estiver ativa.",
     "vault.plan.freeze": "Você pode removê-lo depois de {{.Period}} para liberar o espaço.",
+    "vault.plan.frozen": "Depois de {{.Period}} você poderá removê-lo do Vault.",
     "vault.plan.short": "Falta espaço: o torrent ocupa {{.Size}} GB, e seu Vault tem {{.Free}} de {{.Total}} GB livres.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Remova algo do Vault</a> ou escolha um plano maior: nele cabem {{.GB}} GB.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Remova algo do Vault</a> para liberar espaço.",
@@ -826,11 +825,6 @@
     "action.noPeers.altSearch": "ou tente outro torrent com mais seeders",
     "action.noPeers.altSearchAlone": "Tente outro torrent com mais seeders",
     "action.noPeers.wait.title": "Não há seeders agora. Baixamos quando aparecer um",
-    "action.noPeers.wait.use": {
-        "one": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dia e avisaremos quando terminar de baixar.",
-        "many": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar.",
-        "other": "Salve o torrent no Vault e não espere aqui: ele vai tentar por {{.Count}} dias e avisaremos quando terminar de baixar."
-    },
     "action.noPeers.wait.free": {
         "one": "Vamos tentar baixar este torrent no Vault (nosso armazenamento em nuvem) por {{.Count}} dia e enviaremos um e-mail quando conseguirmos.",
         "many": "Vamos tentar baixar este torrent no Vault (nosso armazenamento em nuvem) por {{.Count}} dias e enviaremos um e-mail quando conseguirmos.",

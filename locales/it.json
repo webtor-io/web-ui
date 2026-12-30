@@ -746,9 +746,8 @@
         "many": "{{.Count}} giorni",
         "other": "{{.Count}} giorni"
     },
-    "vault.reward.lead": "Scaricheremo il torrent nel nostro spazio cloud e ti scriveremo un'email. I file si apriranno subito, anche se i seeder spariscono.",
+    "vault.reward.lead": "Scaricheremo il torrent in Vault (il nostro spazio cloud) e ti scriveremo un'email. I file si apriranno subito, anche se i seeder spariscono.",
     "vault.reward.terms": "Download di prova: fino a {{.GB}} GB, conservato per {{.Keep}}.",
-    "vault.reward.kept": "La copia resta salvata per {{.Keep}}.",
     "vault.reward.limit": "Il download di prova arriva a {{.GB}} GB e questo torrent è di {{.Size}} GB.",
     "vault.reward.pending": "Copia di prova · i giorni partono quando è pronta",
     "vault.reward.until": "Copia di prova · fino a: {{.Date}}",
@@ -765,11 +764,11 @@
     "vault.plan.cached": "Questo torrent è già in cache e si apre subito. Tieni il download di prova per un altro; per conservare questo serve un abbonamento.",
     "vault.plan.needMore": "Per scaricare altri torrent in Vault (il nostro spazio cloud) serve un abbonamento.",
     "vault.plan.compare": "Confronta i piani",
-    "vault.plan.lead": "Scaricheremo il torrent e lo terremo da noi. I file si apriranno subito, anche se i seeder spariscono.",
     "vault.plan.takes": "Occuperà {{.Size}} GB",
     "vault.plan.free": "{{.Free}} su {{.Total}} GB liberi",
     "vault.plan.keeps": "Resta salvato finché l'abbonamento è attivo.",
     "vault.plan.freeze": "Potrai rimuoverlo dopo {{.Period}} per liberare lo spazio.",
+    "vault.plan.frozen": "Dopo {{.Period}} potrai rimuoverlo da Vault.",
     "vault.plan.short": "Spazio insufficiente: il torrent occupa {{.Size}} GB e nel tuo Vault sono liberi {{.Free}} su {{.Total}} GB.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Togli qualcosa da Vault</a> o scegli un piano più grande: contiene {{.GB}} GB.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Togli qualcosa da Vault</a> per liberare spazio.",
@@ -826,11 +825,6 @@
     "action.noPeers.altSearch": "oppure prova un altro torrent con più seeder",
     "action.noPeers.altSearchAlone": "Prova un altro torrent con più seeder",
     "action.noPeers.wait.title": "Al momento non ci sono seeder. Lo scaricheremo appena ne appare uno",
-    "action.noPeers.wait.use": {
-        "one": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorno e ti avviseremo appena l'avrà scaricato.",
-        "many": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorni e ti avviseremo appena l'avrà scaricato.",
-        "other": "Salva il torrent in Vault e non aspettare qui: ci proverà per {{.Count}} giorni e ti avviseremo appena l'avrà scaricato."
-    },
     "action.noPeers.wait.free": {
         "one": "Proveremo a scaricare questo torrent in Vault (il nostro spazio cloud) per {{.Count}} giorno e ti scriveremo un'email appena ci riusciremo.",
         "many": "Proveremo a scaricare questo torrent in Vault (il nostro spazio cloud) per {{.Count}} giorni e ti scriveremo un'email appena ci riusciremo.",

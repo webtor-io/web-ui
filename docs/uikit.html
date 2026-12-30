@@ -1225,7 +1225,7 @@ log
     <p class="desc">
       Shown when stream/download warm-up times out (no active seeders). Two-card structure:
       free user gets a Vault-as-value pitch + a CTA to the promo plan (a dead swarm is not a speed problem, so the button sells Vault, never Mbps); paid user gets the action prompt to use Vault directly (no upsell), in the next-steps treatment with the button that does it.
-      Uses the clock icon to convey "wait for peers" rather than a paywall framing.
+      The icon is a clock ("wait for peers" rather than a paywall framing), in the treatment the Vault's layers where a copy is offered.
       Source: <code>templates/views/action/errors/no_peers.html</code> (the control group and an embed), <code>templates/partials/no_peers/card.html</code> (the next-steps treatment).
     </p>
 
@@ -1238,9 +1238,9 @@ log
 
       <div class="offer-card mx-5 mt-1">
         <div class="offer-card-in">
-          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
           <h3>No seeders right now. We'll grab it when one shows up</h3>
-          <p class="offer-card-text">We'll keep trying to fetch this torrent to Vault (our cloud storage) for 7&nbsp;days and email you once it's there. The copy is kept for 3&nbsp;days.</p>
+          <p class="offer-card-text">We'll keep trying to fetch this torrent to Vault (our cloud storage) for 7&nbsp;days and email you once it's there. Trial download: up to 20&nbsp;GB, kept for 3&nbsp;days.</p>
           <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
           <p class="offer-card-hint">Or try another torrent with more seeders</p>
         </div>
@@ -1264,7 +1264,7 @@ log
 
       <div class="offer-card mx-5 mt-1">
         <div class="offer-card-in">
-          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
           <h3>This torrent has no active seeders right now</h3>
           <p class="offer-card-text">Trial downloads are limited to 20&nbsp;GB, and this torrent is 24&nbsp;GB. You need a subscription to fetch torrents to Vault (our cloud storage).</p>
           <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan" disabled><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
@@ -1325,9 +1325,9 @@ log
 
       <div class="offer-card mx-5 mt-1">
         <div class="offer-card-in">
-          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>
           <h3>This torrent has no active seeders right now</h3>
-          <p class="offer-card-text">Save it to Vault and don't wait here: it keeps trying for 7&nbsp;days, and we'll let you know once it has the torrent.</p>
+          <p class="offer-card-text">We'll keep trying to fetch this torrent to Vault (our cloud storage) for 7&nbsp;days and email you once it's there.</p>
           <div class="offer-card-act"><button type="button" class="btn btn-soft-cyan"><span>Fetch in the background and notify me&nbsp;<svg fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" class="ml-1 inline-block size-4 align-text-bottom" aria-hidden="true"><path d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg></span></button></div>
           <p class="offer-card-hint">Or try another torrent with more seeders</p>
         </div>
@@ -1338,7 +1338,7 @@ log
       </div>
     </div>
     <div class="uikit-label mb-6">
-      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its title is the plain one &middot; once the viewer has asked for this torrent, the words of <code>wait.kept</code> or <code>wait.ready</code> and "Try again" as the main button &middot; their copy not read: this text and "Try again"
+      The button opens the page's Save to Vault window, which says whether the points suffice: the card does not know, so its title is the plain one &middot; once the viewer has asked for this torrent, the words of <code>wait.kept</code> or <code>wait.ready</code> and "Try again" as the main button &middot; their copy not read: <code>vaultUse</code> and "Try again"
     </div>
 
     <!-- State B1: Paid + no peers, control group -->
@@ -1376,12 +1376,12 @@ log
       <code>free && no promo plan (or one without Vault)</code> &rarr; no pitch and no CTA, just the retry and "try another torrent"<br>
       <code>TierName!="free"</code> &rarr; <code>vaultUse</code> copy + dismiss-only<br>
       <strong>Decision matrix, treatment</strong> (<code>partials/no_peers/card.html</code>, in the frame of &sect;29, by <code>FreeCopy.Reason</code>; the whole table: docs/warmup.md, "Four no-peers reasons"):<br>
-      <code>free: try</code> &rarr; <code>wait.title</code>, <code>wait.free</code> + <code>vault.reward.kept</code>, the action, the plan button outlined<br>
+      <code>free: try</code> &rarr; <code>wait.title</code>, <code>wait.free</code> + <code>vault.reward.terms</code>, the action, the plan button outlined<br>
       <code>free: too-big, used, plan or not read</code> &rarr; the plain title, what stands in the way, the action disabled, the plan button filled<br>
       <code>own</code> &rarr; <code>wait.kept</code> under <code>wait.title</code>, or <code>wait.ready</code> under the plain title; "Try again" is the action, the plan button outlined for a free viewer<br>
-      <code>on a plan: try</code> &rarr; the plain title, <code>wait.use</code>, the action opens the Save to Vault window; no plan button<br>
+      <code>on a plan: try</code> &rarr; the plain title, <code>wait.free</code>, the action opens the Save to Vault window; no plan button<br>
       <code>slow, timeout</code> &rarr; the same rows under <code>slowTitle</code> / <code>timeoutTitle</code>, surface <code>slow-peers</code>; where nothing can be had or was read: <code>slowBody</code> / <code>timeoutBody</code> and "Try again"<br>
-      <strong>Icon</strong>: a clock (feather, 24x24, 1.8 stroke; <code>text-w-pinkL</code> in control, cyan by the frame) &mdash; "wait for peers" framing rather than warning/paywall<br>
+      <strong>Icon</strong>: in control a clock (feather, 24x24, 1.8 stroke, <code>text-w-pinkL</code>) &mdash; "wait for peers" framing rather than warning/paywall; in the treatment the Vault's layers wherever the card speaks of a copy, as in the Save to Vault window, and the clock where it does not<br>
       <strong>Alt suggestion</strong> ("or try another torrent with more seeders") shown to both tiers as a soft secondary: <code>text-xs text-w-muted</code>, in the treatment <code>offer-card-hint</code><br>
       <strong>Umami</strong>: <code>data-umami-event="donate-no-peers"</code> + <code>data-umami-event-tier</code> + <code>data-umami-event-reason</code> + <code>data-umami-event-target</code>; the trial copy: <code>reward-offered</code>, <code>reward-offer-click</code> with <code>surface=no-peers</code>; on a plan: <code>vault-clicked</code> with <code>location=no-peers</code>
     </div>
@@ -3455,7 +3455,7 @@ web.RedirectWithSuccessAndMessage(c, "Settings saved")
         </div>
       </div>
       </div>
-    <div class="uikit-label">The window: div.offer-card.modal-box.bg-w-surface.border.border-w-line.rounded-2xl.p-4.max-w-[34rem]. The bar: div.mt-2.flex.h-2.overflow-hidden.rounded-full.bg-white/10[aria-hidden] &gt; span.bg-w-muted (taken) + span.bg-w-cyan (this one), widths in percent; the words above it say the same</div>
+    <div class="uikit-label">The window: div.offer-card.modal-box.bg-w-surface.border.border-w-line.rounded-2xl.p-4.max-w-[42rem], wide enough for the action to stand beside the title. The bar: div.mt-2.flex.h-2.overflow-hidden.rounded-full.bg-white/10[aria-hidden] &gt; span.bg-w-muted (taken) + span.bg-w-cyan (this one), widths in percent; the words above it say the same</div>
     <div class="uikit-label">div.offer-card &gt; (div.offer-card-in &gt; svg + h3 + p.offer-card-text + (div.offer-card-act &gt; button.btn.btn-soft-cyan) + p.offer-card-hint) + (div.offer-card-foot &gt; a.btn.btn-soft-cyan.btn-line.btn-glint.offer-card-plan + button.btn.btn-ghost.text-w-sub + (form &gt; button.btn.btn-ghost.border.border-w-line))</div>
     <div class="uikit-note">
       <table class="w-full text-sm">

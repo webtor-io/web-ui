@@ -743,9 +743,8 @@
         "one": "{{.Count}} dag",
         "other": "{{.Count}} dagen"
     },
-    "vault.reward.lead": "We halen de torrent op naar onze cloudopslag en mailen je. De bestanden gaan meteen open, ook als de seeders verdwijnen.",
+    "vault.reward.lead": "We halen de torrent op naar Vault (onze cloudopslag) en mailen je. De bestanden gaan meteen open, ook als de seeders verdwijnen.",
     "vault.reward.terms": "Proefdownload: tot {{.GB}} GB, blijft {{.Keep}} bewaard.",
-    "vault.reward.kept": "De kopie blijft {{.Keep}} bewaard.",
     "vault.reward.limit": "Een proefdownload gaat tot {{.GB}} GB en deze torrent is {{.Size}} GB.",
     "vault.reward.pending": "Proefkopie · de dagen gaan in zodra de kopie klaar is",
     "vault.reward.until": "Proefkopie · tot {{.Date}}",
@@ -761,11 +760,11 @@
     "vault.plan.cached": "Deze torrent staat al in de cache en gaat meteen open. Bewaar de proefdownload voor een andere; om deze te bewaren heb je een abonnement nodig.",
     "vault.plan.needMore": "Om meer torrents op te halen naar Vault (onze cloudopslag) heb je een abonnement nodig.",
     "vault.plan.compare": "Plannen vergelijken",
-    "vault.plan.lead": "We downloaden de torrent en bewaren hem bij ons. De bestanden gaan meteen open, ook als de seeders verdwijnen.",
     "vault.plan.takes": "Neemt {{.Size}} GB in",
     "vault.plan.free": "{{.Free}} van {{.Total}} GB vrij",
     "vault.plan.keeps": "Blijft bewaard zolang je abonnement loopt.",
     "vault.plan.freeze": "Na {{.Period}} kun je hem verwijderen om de ruimte vrij te maken.",
+    "vault.plan.frozen": "Na {{.Period}} kun je hem uit Vault verwijderen.",
     "vault.plan.short": "Niet genoeg ruimte: de torrent neemt {{.Size}} GB in en in je Vault is {{.Free}} van {{.Total}} GB vrij.",
     "vault.plan.removeOr": "<a href='{{.VaultURL}}' class='underline'>Verwijder iets uit Vault</a> of neem een groter plan: daar past {{.GB}} GB in.",
     "vault.plan.remove": "<a href='{{.VaultURL}}' class='underline'>Verwijder iets uit Vault</a> om ruimte vrij te maken.",
@@ -822,10 +821,6 @@
     "action.noPeers.altSearch": "of probeer een andere torrent met meer seeders",
     "action.noPeers.altSearchAlone": "Probeer een andere torrent met meer seeders",
     "action.noPeers.wait.title": "Nu geen seeders. We halen de torrent op zodra er een verschijnt",
-    "action.noPeers.wait.use": {
-        "one": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dag proberen en we laten het je weten zodra hij binnen is.",
-        "other": "Bewaar de torrent in Vault, dan hoef je hier niet te wachten: Vault blijft het {{.Count}} dagen proberen en we laten het je weten zodra hij binnen is."
-    },
     "action.noPeers.wait.free": {
         "one": "We blijven {{.Count}} dag proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is.",
         "other": "We blijven {{.Count}} dagen proberen deze torrent op te halen naar Vault (onze cloudopslag) en mailen je zodra hij binnen is."

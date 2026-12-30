@@ -906,12 +906,10 @@
         "one": "{{.Count}} day",
         "other": "{{.Count}} days"
     },
-    "@vault.reward.days": "How long a trial copy is kept: {{.Keep}} inside vault.reward.terms and vault.reward.kept",
-    "vault.reward.lead": "We'll fetch the torrent to our cloud storage and email you. The files will open right away, even if the seeders disappear.",
+    "@vault.reward.days": "How long a trial copy is kept: {{.Keep}} inside vault.reward.terms",
+    "vault.reward.lead": "We'll fetch the torrent to Vault (our cloud storage) and email you. The files will open right away, even if the seeders disappear.",
     "vault.reward.terms": "Trial download: up to {{.GB}} GB, kept for {{.Keep}}.",
     "@vault.reward.terms": "Right after vault.reward.lead in the same paragraph, or after onboarding.vault.desc in the checklist. {{.GB}}: the largest torrent the trial takes; {{.Keep}} is vault.reward.days: how long the copy is kept",
-    "@vault.reward.kept": "Said right after action.noPeers.wait.free. {{.Keep}} is vault.reward.days: how long the trial copy is kept once it is downloaded",
-    "vault.reward.kept": "The copy is kept for {{.Keep}}.",
     "@vault.reward.limit": "Why the trial is not possible here. {{.GB}}: the largest torrent it takes, {{.Size}}: this one. vault.plan.need follows",
     "vault.reward.limit": "Trial downloads are limited to {{.GB}} GB, and this torrent is {{.Size}} GB.",
     "vault.reward.pending": "Trial copy · the days start once we have it",
@@ -935,8 +933,6 @@
     "@vault.plan.needMore": "The same for somebody whose trial was already taken: another torrent needs a subscription",
     "vault.plan.needMore": "You need a subscription to fetch more torrents to Vault (our cloud storage).",
     "vault.plan.compare": "Compare plans",
-    "@vault.plan.lead": "The Save to Vault window of a member with room for the torrent; then vault.plan.takes and vault.plan.free on one line, over a bar of the space",
-    "vault.plan.lead": "We'll download the torrent and keep it with us. The files will open right away, even if the seeders disappear.",
     "@vault.plan.takes": "\"It\" is the torrent, a file or a link: {{.Size}} of the space it will take",
     "vault.plan.takes": "Takes {{.Size}} GB",
     "@vault.plan.free": "On the right of the same line, a small letter first: {{.Free}} of the {{.Total}} the plan gives",
@@ -945,6 +941,8 @@
     "vault.plan.keeps": "Kept while your subscription is active.",
     "@vault.plan.freeze": "{{.Period}} is a duration such as \"24 h\", never last in the sentence: in some languages the unit ends with a dot. \"It\" is the torrent, a file or a link",
     "vault.plan.freeze": "You can remove it after {{.Period}} to free the space.",
+    "@vault.plan.frozen": "Said of a copy that cannot be taken out yet, on its way or saved. {{.Period}} is what is left, a duration such as \"23 h 46 min\", never last in the sentence. \"It\" is the torrent, a file or a link",
+    "vault.plan.frozen": "After {{.Period}} you can remove it from Vault.",
     "@vault.plan.short": "The window of a member without room for the torrent; vault.plan.removeOr, .remove or .larger follows",
     "vault.plan.short": "Not enough space: the torrent takes {{.Size}} GB, and your Vault has {{.Free}} of {{.Total}} GB free.",
     "@vault.plan.removeOr": "The link opens My Vault. {{.GB}} is the Vault of the smallest larger plan that has room",
@@ -1027,10 +1025,6 @@
     "action.noPeers.altSearchAlone": "Try another torrent with more seeders",
     "@action.noPeers.wait.title": "Heading of the no-seeders card for a viewer who can have a trial copy, and for anyone whose torrent Vault is already trying to fetch: we fetch it once a seeder appears. The next one is the body for a viewer on a plan (Vault is theirs; the heading is action.noPeers.title, or that of a slow swarm: action.noPeers.slowTitle, action.noPeers.timeoutTitle). Count is how many days Vault keeps trying.",
     "action.noPeers.wait.title": "No seeders right now. We'll grab it when one shows up",
-    "action.noPeers.wait.use": {
-        "one": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} day, and we'll let you know once it has the torrent.",
-        "other": "Save it to Vault and don't wait here: it keeps trying for {{.Count}} days, and we'll let you know once it has the torrent."
-    },
     "@action.noPeers.wait.free": "Body of the no-seeders card, and of the same card on a slow swarm (action.noPeers.slowTitle: say nothing of seeders), with vault.startInBackground beside it: a trial copy of ONE torrent. Promises no result. Count is how many days we keep trying",
     "action.noPeers.wait.free": {
         "one": "We'll keep trying to fetch this torrent to Vault (our cloud storage) for {{.Count}} day and email you once it's there.",
