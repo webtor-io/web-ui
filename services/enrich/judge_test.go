@@ -1166,15 +1166,17 @@ func TestEnrichYearApart(t *testing.T) {
 		{[]string{film}, "wrong", "", 1},
 		{[]string{film}, "unsure", "", 1},
 		{[]string{film}, failed, "", 1},
-		{[]string{"/Quiet Ferry (1987)/Interview WEB-DL.mkv"}, "right", ferryID, 1},      // the folder's title
-		{box, "right", "", 0},                                                            // a folder of works
-		{[]string{"/Harbour Nights 1987 DVDRip.mkv"}, "right", "", 0},                    // rule E too
-		{[]string{"/Quiet Ferry 1987 XXX DVDRip.mkv"}, "right", "", 0},                   // adult
-		{[]string{"/Ox 1987 DVDRip.mkv"}, "right", "", 0},                                // rule LS
-		{[]string{film, "/holiday.mp4"}, "right", ferryID, 1},                            // no film signs beside it
-		{[]string{"/Night Kites 1987 DVDRip.mkv"}, "right", "tt9000960", 1},              // OMDB's, TMDB's by its id
-		{[]string{"/Lamps Row (1987)/Quiet Ferry 1987 WEB-DL.mkv"}, "right", lampsID, 1}, // something better
-		{[]string{"/26 08 2001 WEBDL 1080p.mp4"}, "right", "", 0},                        // a clip's date
+		{[]string{"/Quiet Ferry (1987)/Interview WEB-DL.mkv"}, "right", ferryID, 1},            // the folder's title
+		{box, "right", "", 0},                                                                  // a folder of works
+		{[]string{"/Harbour Nights 1987 DVDRip.mkv"}, "right", "", 0},                          // rule E too
+		{[]string{"/Quiet Ferry 1987 XXX DVDRip.mkv"}, "right", "", 0},                         // adult
+		{[]string{"/Ox 1987 DVDRip.mkv"}, "right", "", 0},                                      // rule LS
+		{[]string{film, "/holiday.mp4"}, "right", ferryID, 1},                                  // no film signs beside it
+		{[]string{"/Night Kites 1987 DVDRip.mkv"}, "right", "tt9000960", 1},                    // OMDB's, TMDB's by its id
+		{[]string{"/Lamps Row (1987)/Quiet Ferry 1987 WEB-DL.mkv"}, "right", lampsID, 1},       // something better
+		{[]string{"/26 08 2001 WEBDL 1080p.mp4"}, "right", "", 0},                              // a clip's date
+		{[]string{"/Porch Lamp_26.08.2001_WEBDL_1080p.mp4"}, "right", "", 0},                   // the same after a title
+		{[]string{"/Quiet Ferry (1987)/Night Kites 1987 WEB-DL.mkv"}, "right", "tt9000960", 1}, // the file's title before the folder's
 	}
 	id := func(i int) string { return fmt.Sprintf("%040x", 0xf500+i) }
 	files := map[string][]string{private: {film, "/Night Kites 1987 DVDRip.mkv"}}
@@ -1184,6 +1186,7 @@ func TestEnrichYearApart(t *testing.T) {
 	ai := &judgeAI{}
 	mapper := &titleAwareMapper{name: tmdbName, byT: map[string]*models.VideoMetadata{
 		"26 08":          {VideoID: ferryID, Title: "26 08", Year: new(int16(2015))},
+		"Porch Lamp 26":  {VideoID: ferryID, Title: "Porch Lamp", Year: new(int16(2015))},
 		"Quiet Ferry":    {VideoID: ferryID, Title: "Quiet Ferry", OriginalTitle: "Stille Fähre", Year: new(int16(2001))},
 		"Harbour Nights": {VideoID: tideID, Title: "Harbour Nights: Tide", Year: new(int16(2001))},
 		"Ox":             {VideoID: ferryID, Title: "Ox", Year: new(int16(2001))},
@@ -1191,6 +1194,7 @@ func TestEnrichYearApart(t *testing.T) {
 		byID: map[string]*models.VideoMetadata{
 			"tt9000960": {VideoID: "tt9000960", Title: "Night Kites", OriginalTitle: "Stille Drachen", Year: new(int16(2001)), PosterURL: "/k.jpg"}}}
 	omdb := &titleAwareMapper{name: omdbName, byT: map[string]*models.VideoMetadata{
+		"Quiet Ferry": {VideoID: "tt9000961", Title: "Quiet Ferry", Year: new(int16(2010))}, // TMDB's comes first
 		"Night Kites": {VideoID: "tt9000960", Title: "Night Kites", Year: new(int16(2001))}}}
 	enrich, e := judgeFixture(t, files, ai, mapper, omdb)
 	for i, c := range cases {

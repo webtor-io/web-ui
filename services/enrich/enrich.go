@@ -1548,8 +1548,9 @@ func (s *Enricher) enrichMediaInfo(ctx context.Context, db *pg.DB, hash string, 
 		for _, earlier := range earlierOf(earlierFilms, moviePath) {
 			run.keepEarlier(vc, s.movieLink(db, run, m, moviePath, earlier, trustWeak), &m.MovieMetadataID)
 		}
-		// A clip's dated or unreadable name stays away from the AI (keepEarlier).
-		if run.apart != nil && s.aiResolver != nil && !isGarbageTitle(m.Title) {
+		// A clip's unreadable or dated name stays away from the AI, as in keepEarlier.
+		if run.apart != nil && s.aiResolver != nil && !isGarbageTitle(m.Title) &&
+			hasYear(clipDateRe.ReplaceAllString(moviePath, ""), m.Year) {
 			l := s.movieLink(db, run, m, moviePath, run.apart, trustWeak)
 			l.apart = true
 			run.earlier = append(run.earlier, earlierLink{l, &m.MovieMetadataID, true})
